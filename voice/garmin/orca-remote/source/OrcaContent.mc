@@ -4,12 +4,15 @@
 
 import Toybox.Lang;
 import Toybox.Media;
+import Toybox.System;
 
 class OrcaContentDelegate extends Media.ContentDelegate {
     var _iterator;
+    var _openedAt;
 
     function initialize() {
         ContentDelegate.initialize();
+        _openedAt = System.getTimer();
         _iterator = new OrcaContentIterator();
         OrcaLog.add("odtwarzacz start");
         // Orca answers with the current session list.
@@ -27,8 +30,17 @@ class OrcaContentDelegate extends Media.ContentDelegate {
 
     function onSong(refId, songEvent, playbackPosition) {
         var name = songEventName(songEvent);
+        // Play is the reply button. Pressed on a stopped player it reports a start,
+        // which a skip or the player opening also does, so a start counts only
+        // when neither happened in the last seconds.
+        var now = System.getTimer();
+        var startPressed = songEvent == Media.SONG_EVENT_START
+            && now - _openedAt > 5000 && now - OrcaSessions.skippedAt() > 3000;
         if (songEvent == Media.SONG_EVENT_PAUSE || songEvent == Media.SONG_EVENT_RESUME) {
             OrcaSignal.send(name);
+        } else if (startPressed) {
+            // The phone treats it as a resume: a request to reply.
+            OrcaSignal.send("wznow");
         } else {
             OrcaLog.add("utwor " + name);
         }
@@ -92,6 +104,7 @@ class OrcaContentIterator extends Media.ContentIterator {
     function next() {
         var i = OrcaSessions.wrap(OrcaSessions.index() + 1);
         OrcaSessions.setIndex(i);
+        OrcaSessions.markSkip();
         OrcaSignal.send("nastepna");
         return content(i);
     }
@@ -99,6 +112,7 @@ class OrcaContentIterator extends Media.ContentIterator {
     function previous() {
         var i = OrcaSessions.wrap(OrcaSessions.index() - 1);
         OrcaSessions.setIndex(i);
+        OrcaSessions.markSkip();
         OrcaSignal.send("poprzednia");
         return content(i);
     }

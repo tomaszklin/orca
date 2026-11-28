@@ -4,6 +4,7 @@
 
 import Toybox.Application.Storage;
 import Toybox.Lang;
+import Toybox.System;
 
 module OrcaSessions {
     const KEY_LIST = "sessions";
@@ -63,6 +64,16 @@ module OrcaSessions {
 
     function currentKey() {
         return key(index());
+    }
+
+    var _skippedAt = -100000;
+
+    function markSkip() {
+        _skippedAt = System.getTimer();
+    }
+
+    function skippedAt() {
+        return _skippedAt;
     }
 
     // The one downloaded track every session plays (a short tick, then silence).
