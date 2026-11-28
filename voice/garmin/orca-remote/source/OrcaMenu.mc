@@ -1,5 +1,5 @@
-// The provider's own screens: start playback, download the track, read the
-// log of what happened, send a test signal.
+// The provider's own screens: start playback, choose a session by project,
+// download the tracks, read the log of what happened, test the microphone.
 
 import Toybox.Communications;
 import Toybox.Graphics;
@@ -13,6 +13,7 @@ module OrcaMenu {
         OrcaSignal.send("hello");
         var menu = new WatchUi.Menu2({:title => "Orca Remote"});
         menu.addItem(new WatchUi.MenuItem("Graj", OrcaSessions.current(), :play, null));
+        menu.addItem(new WatchUi.MenuItem("Projekty", "wybierz sesje", :projects, null));
         menu.addItem(new WatchUi.MenuItem("Dziennik", null, :log, null));
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? "jest" : "brak", :sync, null));
@@ -30,6 +31,8 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
         var id = item.getId();
         if (id == :play) {
             Media.startPlayback(null);
+        } else if (id == :projects) {
+            OrcaFolders.showProjects();
         } else if (id == :log) {
             var view = new OrcaLogView();
             WatchUi.pushView(view, new OrcaLogDelegate(view), WatchUi.SLIDE_LEFT);
@@ -43,6 +46,68 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :clear) {
             OrcaLog.clear();
         }
+    }
+}
+
+// Projects as folders, their sessions inside (owner's request, 2026-11-29). Choosing
+// a session only selects it, as next and previous do; the player and its buttons
+// work as before.
+module OrcaFolders {
+    function projects() {
+        var names = [];
+        var list = OrcaSessions.list();
+        for (var i = 0; i < list.size(); i++) {
+            if (names.indexOf(list[i][2]) < 0) {
+                names.add(list[i][2]);
+            }
+        }
+        return names;
+    }
+
+    function showProjects() {
+        var menu = new WatchUi.Menu2({:title => "Projekty"});
+        var names = projects();
+        for (var i = 0; i < names.size(); i++) {
+            menu.addItem(new WatchUi.MenuItem(names[i], null, names[i], null));
+        }
+        WatchUi.pushView(menu, new OrcaProjectsDelegate(), WatchUi.SLIDE_LEFT);
+    }
+
+    function showSessions(project) {
+        var menu = new WatchUi.Menu2({:title => project});
+        var list = OrcaSessions.list();
+        for (var i = 0; i < list.size(); i++) {
+            if (list[i][2].equals(project)) {
+                var mark = i == OrcaSessions.index() ? "wybrana" : null;
+                menu.addItem(new WatchUi.MenuItem(list[i][1], mark, i, null));
+            }
+        }
+        WatchUi.pushView(menu, new OrcaSessionsDelegate(), WatchUi.SLIDE_LEFT);
+    }
+}
+
+class OrcaProjectsDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item) {
+        OrcaFolders.showSessions(item.getId());
+    }
+}
+
+class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
+    function initialize() {
+        Menu2InputDelegate.initialize();
+    }
+
+    function onSelect(item) {
+        OrcaSessions.setIndex(item.getId());
+        // The phone takes the selection from the key every signal carries.
+        OrcaSignal.send("wybor");
+        // Back to the provider's menu, two levels up.
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        WatchUi.popView(WatchUi.SLIDE_RIGHT);
     }
 }
 
