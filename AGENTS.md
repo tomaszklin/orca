@@ -64,3 +64,7 @@ Every change must consider these areas:
 ## Git / GitHub
 
 If changing code around `git`, `gh`, source-control, or review behavior read [`docs/agents-md-refs/git-workflow.md`](./docs/agents-md-refs/git-workflow.md).
+
+## Orca Voice fork: installing on the owner's phone
+
+When you install an APK on the owner's phone over USB, always run `adb install -r -i com.android.vending <apk>`. A plain `adb install` clears the Google Play installer mark, and then Android Auto hides Orca's car screens. After the install, check that `adb shell dumpsys package com.stably.orca.mobile | grep installerPackageName` shows `com.android.vending`.
