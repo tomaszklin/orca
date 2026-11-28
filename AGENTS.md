@@ -67,4 +67,4 @@ If changing code around `git`, `gh`, source-control, or review behavior read [`d
 
 ## Orca Voice fork: installing on the owner's phone
 
-When you install an APK on the owner's phone over USB, always run `adb install -r -i com.android.vending <apk>`. A plain `adb install` clears the Google Play installer mark, and then Android Auto hides Orca's car screens. After the install, check that `adb shell dumpsys package com.stably.orca.mobile | grep installerPackageName` shows `com.android.vending`.
+When you install an APK on the owner's phone over USB, always run `adb install -r -i com.android.vending <apk>`. A plain `adb install` clears the Google Play installer mark, and then Android Auto hides Orca's car screens. After the install, check that `adb shell dumpsys package com.stably.orca.mobile | grep installerPackageName` shows `com.android.vending`. This keeps Orca's media player in Android Auto. Orca's full-screen car app (Car App Library) may also need the install to start from the system installer, not from the shell (UnknownAuto's README, Android 11+). The in-app update through UnknownAuto does that.
