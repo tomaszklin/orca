@@ -7,6 +7,7 @@ import { latestHostWorktrees, type AutoReadAgentRow } from './auto-read-agent-ro
 import { setCarSessionActive } from './background-reading-state'
 import { loadCarHistory, readForCar, refreshCarHistory } from './car-history-store'
 import { newSessionFromCar } from './car-new-session'
+import { isCarWorktreeHidden, refreshCarHiddenProjects } from './car-hidden-projects'
 import { carProjects } from './car-projects'
 import { replyFromCar } from './car-replies'
 import {
@@ -70,14 +71,31 @@ export function publishCarData(
     return
   }
   refreshHostNames()
+  refreshCarHiddenProjects(hosts)
+  // Projects hidden in Orca stay hidden in the car, with their sessions (owner, 2026-11-28).
+  const shownWorktrees = (hostId: string) =>
+    latestHostWorktrees(hostId).filter((worktree) => !isCarWorktreeHidden(hostId, worktree))
+  const hiddenWorktrees = new Set(
+    hosts.flatMap(({ hostId }) =>
+      latestHostWorktrees(hostId)
+        .filter((worktree) => isCarWorktreeHidden(hostId, worktree))
+        .map((worktree) => projectKey(hostId, worktree.worktreeId))
+    )
+  )
+  const hostOf = (row: AutoReadAgentRow) =>
+    row.paneKey.slice(0, row.paneKey.length - row.rawPaneKey.length - 1)
+  const mainRows = rows.filter(
+    (row) =>
+      !row.parentPaneKey &&
+      !(row.worktreeId && hiddenWorktrees.has(projectKey(hostOf(row), row.worktreeId)))
+  )
   // Most recent work first; the car lists projects in the order their sessions come.
   const lastActive = (row: AutoReadAgentRow) =>
     Math.max(row.updatedAt ?? 0, row.mainAgent?.stateStartedAt ?? row.stateStartedAt)
-  const sessionRows = rows
-    .filter((row) => !row.parentPaneKey)
+  const sessionRows = [...mainRows]
     .sort((a, b) => lastActive(b) - lastActive(a))
     .map((row) => {
-      const hostId = row.paneKey.slice(0, row.paneKey.length - row.rawPaneKey.length - 1)
+      const hostId = hostOf(row)
       const address = row.address ?? null
       const chatSessionId = structuredSessionId(row.rawPaneKey)
       const stamp = lastActive(row)
@@ -100,17 +118,15 @@ export function publishCarData(
           chatSessionId !== null || (address !== null && parseOrcaSessionAddress(address) === null)
       }
     })
-  const activity = rows
-    .filter((row) => !row.parentPaneKey)
-    .map((row) => ({
-      hostId: row.paneKey.slice(0, row.paneKey.length - row.rawPaneKey.length - 1),
-      project: row.project ?? 'Orca',
-      lastActive: lastActive(row),
-      worktreeId: row.worktreeId
-    }))
+  const activity = mainRows.map((row) => ({
+    hostId: hostOf(row),
+    project: row.project ?? 'Orca',
+    lastActive: lastActive(row),
+    worktreeId: row.worktreeId
+  }))
   const projects = carProjects(
     hosts.map(({ hostId }) => hostId),
-    latestHostWorktrees,
+    shownWorktrees,
     activity
   )
   for (const project of projects) {

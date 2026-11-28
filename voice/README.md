@@ -1507,3 +1507,15 @@ Puck.js odpowiada głosem na sesję wybraną na zegarku, czyta i przełącza ses
 mruganiem mówi, że agent odpisał. Program na Pucka, gesty i wgrywanie: `voice/puck/README.md`.
 Telefon: `PuckRemote.kt` (skanowanie ogłoszeń Bluetooth) i `RemoteSelection` (sesja wspólna
 z zegarkiem).
+
+## Auto: ukryte projekty, rozpoznawanie mowy bez gubienia słów (build 96, 2026-11-28)
+
+- Projekty, których właściciel nie widzi w Orce, nie pokazują się w aucie (z ich sesjami):
+  ukryte przez „Hide project” (`hiddenAt` w `repo.list`) i należące do grupy projektów zwiniętej
+  w pasku bocznym (`project-group:<id>` w `ui.get` → `collapsedGroups`; u właściciela grupa
+  Marketplace z wtyczkami). `car-hidden-projects.ts`, odczyt co minutę.
+- `CarVoiceInput.kt`: przy dźwięku podawanym przez `EXTRA_AUDIO_SOURCE` wynik końcowy bywa pusty
+  na Pixelu właściciela (ustalone przez sesję Garmina), więc bierze ostatni wynik cząstkowy
+  (`EXTRA_PARTIAL_RESULTS`); wcześniej takie zdanie liczyło się jako cisza i przepadało.
+- Odpowiedź w odtwarzaczu dalej idzie przez dyktowanie Android Auto (urywa się przy pauzach);
+  odtwarzacz nie ma dostępu do mikrofonu auta. Bez urywania odpowiada pełny ekran Orki.

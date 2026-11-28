@@ -63,6 +63,9 @@ export type HostWorktree = {
   project: string
   isMain: boolean
   lastActivityAt: number
+  /** For hidden projects: the repo, and the execution host the row is stamped with. */
+  repoId: string | null
+  hostId: string | null
 }
 
 const hostWorktrees = new Map<string, readonly HostWorktree[]>()
@@ -78,14 +81,16 @@ function worktreesFromWorktreePs(worktrees: readonly unknown[]): HostWorktree[] 
     if (!isRecord(worktree) || !project || worktree.isArchived === true) {
       return []
     }
-    const { worktreeId, isMainWorktree, lastActivityAt } = worktree
+    const { worktreeId, isMainWorktree, lastActivityAt, repoId, hostId } = worktree
     return typeof worktreeId === 'string'
       ? [
           {
             worktreeId,
             project,
             isMain: isMainWorktree === true,
-            lastActivityAt: typeof lastActivityAt === 'number' ? lastActivityAt : 0
+            lastActivityAt: typeof lastActivityAt === 'number' ? lastActivityAt : 0,
+            repoId: typeof repoId === 'string' ? repoId : null,
+            hostId: typeof hostId === 'string' ? hostId : null
           }
         ]
       : []

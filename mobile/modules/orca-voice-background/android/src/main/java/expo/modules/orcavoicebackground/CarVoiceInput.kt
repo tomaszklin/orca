@@ -26,6 +26,8 @@ class CarVoiceInput(private val carContext: CarContext) {
     var recognizer: SpeechRecognizer? = null
     var record: CarAudioRecord? = null
     @Volatile var pumping = false
+    // With piped audio the final result can be empty (owner's Pixel); the last partial stands in.
+    var lastPartial: String? = null
     private var finished = false
 
     fun finish(text: String?, error: String?) {
@@ -64,6 +66,7 @@ class CarVoiceInput(private val carContext: CarContext) {
     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
       .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
       .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+      .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && carContext.carAppApiLevel >= 5) {
       // Without the car's microphone (no permission, an old host) the recognizer's own one may do.
       runCatching { pipeCarMicrophone(current, intent) }.onFailure { current.release() }
@@ -74,12 +77,15 @@ class CarVoiceInput(private val carContext: CarContext) {
       override fun onResults(results: Bundle?) {
         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
           ?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
-        current.finish(text, null)
+        current.finish(text ?: current.lastPartial, null)
       }
 
       override fun onError(error: Int) {
         val nothingHeard = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-        current.finish(null, if (nothingHeard) null else "${CarWords.recognizerFailed} ($error)")
+        // A pause after words: what was heard so far still counts.
+        val heard = current.lastPartial
+        if (heard != null) current.finish(heard, null)
+        else current.finish(null, if (nothingHeard) null else "${CarWords.recognizerFailed} ($error)")
       }
 
       override fun onEndOfSpeech() {
@@ -90,7 +96,10 @@ class CarVoiceInput(private val carContext: CarContext) {
       override fun onBeginningOfSpeech() = Unit
       override fun onRmsChanged(rmsdB: Float) = Unit
       override fun onBufferReceived(buffer: ByteArray?) = Unit
-      override fun onPartialResults(partialResults: Bundle?) = Unit
+      override fun onPartialResults(partialResults: Bundle?) {
+        partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()
+          ?.takeIf { it.isNotEmpty() }?.let { current.lastPartial = it }
+      }
       override fun onEvent(eventType: Int, params: Bundle?) = Unit
     })
     speech.startListening(intent)
