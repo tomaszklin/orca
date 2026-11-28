@@ -31,7 +31,7 @@ import java.util.UUID
  * months on a coin cell, and the press reaches Orca, not the app that last played media. Orca
  * connects only to light its LED when an agent replied.
  *
- * Gestures: hold = speak a reply to the selected session, sent when the Puck is let go; one press =
+ * Gestures: hold = speak a reply to the selected session, sent at the next press; one press =
  * stop reading, or read the selected session's last reply; two presses = next session, three =
  * the previous one; a press, then a hold = say which session is selected.
  */
@@ -45,6 +45,7 @@ object PuckRemote {
   private const val RELEASE = 4
   private const val TRIPLE = 5
   private const val WHICH = 6
+  private const val PRESS = 7
   private const val PERMISSION_REQUEST = 0x5055
 
   // Espruino's console over Nordic UART: Orca writes one JS call to it.
@@ -131,13 +132,18 @@ object PuckRemote {
   private fun handle(gesture: Int) {
     val context = appContext ?: return
     GarminRemote.note(context, "Puck: gesture $gesture")
+    // Any press ends a recording, also when the Puck's immediate PRESS was missed.
+    if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
     when (gesture) {
       HOLD -> {
         val target = RemoteSelection.current()
         if (target == null) GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
         else PhoneVoiceTest.listen(context, target, pushToTalk = true)
       }
-      RELEASE -> PhoneVoiceTest.release()
+      // Like the watch (owner's request, 2026-11-29): letting go keeps recording, the next
+      // press ends it. The Puck reports each press at once, before it knows the gesture.
+      RELEASE -> Unit
+      PRESS -> Unit
       CLICK -> {
         if (PhoneVoiceTest.isBusy) return
         if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")

@@ -6,9 +6,9 @@ która ostatnio odpisała.
 
 ## Gesty
 
-- **Trzymanie:** Orka mówi „<sesja>, słucham”, potem nagrywa. Po puszczeniu odpowiedź idzie do sesji
-  i Orka czyta ją na głos („Wysłałem do …”). Gdy Pucka puścisz przed „słucham”, nagranie kończy się
-  na pauzie w mowie, tak jak z zegarka. Podczas trzymania świeci niebieska dioda.
+- **Trzymanie:** długi sygnał, potem nagranie, jak z zegarka. Pucka możesz puścić. Nagranie kończy
+  kolejne naciśnięcie: krótki podwójny sygnał, odpowiedź idzie do sesji i Orka czyta ją na głos
+  („Wysłałem do …”).
 - **Jedno naciśnięcie:** zatrzymuje czytanie albo czyta ostatnią odpowiedź wybranej sesji.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
 - **Trzy naciśnięcia:** poprzednia sesja.
