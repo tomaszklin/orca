@@ -21,9 +21,9 @@ import android.speech.SpeechRecognizer
 import androidx.core.content.ContextCompat
 
 /**
- * Orca Voice fork, prototype: a press on the Garmin watch makes the phone listen once through the
- * headset's microphone, with the screen off, and say back what it understood. Nothing is sent to
- * an agent. It answers whether Orca can take a spoken reply while the phone is in a pocket.
+ * Orca Voice fork: a press on the Garmin watch makes the phone listen once through the headset's
+ * microphone, with the screen off. A reply to a session is sent at once and read back ("Wysłałem
+ * do …"); the watch menu's microphone test only repeats what it heard.
  *
  * Orca records the audio itself and pipes it to the recognizer (Android 13+), as [CarVoiceInput]
  * does with the car's microphone: a recognizer recording on its own would not get the microphone
@@ -40,13 +40,17 @@ object PhoneVoiceTest {
   private var recognizer: SpeechRecognizer? = null
   private var record: AudioRecord? = null
 
-  fun listen(context: Context) {
+  /** The session a reply goes to; null for the microphone test, which sends nothing. */
+  private var target: CarData.Session? = null
+
+  fun listen(context: Context, to: CarData.Session?) {
     // A test that never finished (a speech engine that never answered) frees itself after a minute.
     if (busy && System.currentTimeMillis() - busySince < 60_000) return
     busy = true
     busySince = System.currentTimeMillis()
-    GarminRemote.note(context, "Voice test: start (mic type in service: ${ReadAloudService.hasMicrophone})")
-    GarminRemote.say(context, "Słucham") { record(context) }
+    target = to
+    GarminRemote.note(context, "Voice test: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
+    GarminRemote.say(context, if (to == null) "Słucham" else "${to.title}, słucham") { record(context) }
   }
 
   @SuppressLint("MissingPermission")
@@ -161,14 +165,19 @@ object PhoneVoiceTest {
         (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice()
       }
       GarminRemote.note(context, "Voice test: ${text ?: error ?: "nothing heard"}")
-      val reply = when {
-        text != null -> "Usłyszałem: $text"
-        error != null -> error
-        else -> "Nic nie usłyszałem"
-      }
+      val to = target
+      target = null
       // A moment for the headset to leave the call mode before speaking again.
       main.postDelayed({
-        GarminRemote.say(context, reply) { busy = false }
+        when {
+          text != null && to != null -> CarData.reply(to.paneKey, text) { ok, message ->
+            GarminRemote.note(context, "Reply to ${to.paneKey}: $ok $message")
+            val said = if (ok) "Wysłałem do ${to.title}: $text" else "Nie wysłałem do ${to.title}. $message Treść: $text"
+            GarminRemote.say(context, said) { busy = false }
+          }
+          text != null -> GarminRemote.say(context, "Usłyszałem: $text") { busy = false }
+          else -> GarminRemote.say(context, error ?: "Nic nie usłyszałem") { busy = false }
+        }
       }, 400)
     }
   }

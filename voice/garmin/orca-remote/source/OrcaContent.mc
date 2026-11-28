@@ -1,5 +1,6 @@
 // The player side: every session is the same downloaded track under the
-// session's name. Moving through the list and the buttons become signals.
+// session's name. Next and previous select a session; pause, resume or thumbs
+// up make Orca on the phone listen for a reply to it.
 
 import Toybox.Lang;
 import Toybox.Media;
@@ -11,6 +12,8 @@ class OrcaContentDelegate extends Media.ContentDelegate {
         ContentDelegate.initialize();
         _iterator = new OrcaContentIterator();
         OrcaLog.add("odtwarzacz start");
+        // Orca answers with the current session list.
+        OrcaSignal.send("hello");
     }
 
     function getContentIterator() {
@@ -25,26 +28,26 @@ class OrcaContentDelegate extends Media.ContentDelegate {
     function onSong(refId, songEvent, playbackPosition) {
         var name = songEventName(songEvent);
         if (songEvent == Media.SONG_EVENT_PAUSE || songEvent == Media.SONG_EVENT_RESUME) {
-            OrcaSignal.send(name, OrcaSessions.current());
+            OrcaSignal.send(name);
         } else {
             OrcaLog.add("utwor " + name);
         }
     }
 
     function onThumbsUp(refId) {
-        OrcaSignal.send("kciuk-gora", OrcaSessions.current());
+        OrcaSignal.send("kciuk-gora");
     }
 
     function onThumbsDown(refId) {
-        OrcaSignal.send("kciuk-dol", OrcaSessions.current());
+        OrcaSignal.send("kciuk-dol");
     }
 
     function onShuffle() {
-        OrcaSignal.send("losowo", OrcaSessions.current());
+        OrcaSignal.send("losowo");
     }
 
     function onRepeat() {
-        OrcaSignal.send("powtorz", OrcaSessions.current());
+        OrcaSignal.send("powtorz");
     }
 
     function songEventName(e) {
@@ -89,14 +92,14 @@ class OrcaContentIterator extends Media.ContentIterator {
     function next() {
         var i = OrcaSessions.wrap(OrcaSessions.index() + 1);
         OrcaSessions.setIndex(i);
-        OrcaSignal.send("nastepna", OrcaSessions.name(i));
+        OrcaSignal.send("nastepna");
         return content(i);
     }
 
     function previous() {
         var i = OrcaSessions.wrap(OrcaSessions.index() - 1);
         OrcaSessions.setIndex(i);
-        OrcaSignal.send("poprzednia", OrcaSessions.name(i));
+        OrcaSignal.send("poprzednia");
         return content(i);
     }
 
@@ -133,7 +136,7 @@ class OrcaContentIterator extends Media.ContentIterator {
         }
         var metadata = new Media.ContentMetadata();
         metadata.title = OrcaSessions.name(i);
-        metadata.artist = "Orca";
+        metadata.artist = OrcaSessions.project(i);
         metadata.album = "Sesja " + (i + 1) + "/" + OrcaSessions.count();
         metadata.trackNumber = i + 1;
         return new Media.ActiveContent(new Media.ContentRef(id, Media.CONTENT_TYPE_AUDIO), metadata, 0);

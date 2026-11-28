@@ -1,21 +1,40 @@
-// The sessions the player steps through. Fixed names for the prototype; Orca
-// on the phone will send the real list later.
+// The sessions the player steps through, as Orca on the phone sent them:
+// [[key, title, project], ...], most recently active first. Until the phone
+// answers, one placeholder stands in.
 
 import Toybox.Application.Storage;
 import Toybox.Lang;
 
 module OrcaSessions {
-    const NAMES = ["orca-voice", "agents-skills", "zakupy"];
+    const KEY_LIST = "sessions";
     const KEY_INDEX = "index";
     const KEY_REF = "ref";
 
+    function list() {
+        var l = Storage.getValue(KEY_LIST);
+        if (l instanceof Array && l.size() > 0) {
+            return l;
+        }
+        return [["", "Czekam na Orke", "Orca"]];
+    }
+
+    // Called with the phone's list; `current` (or null) is the session to select.
+    function setList(sessions, current) {
+        Storage.setValue(KEY_LIST, sessions);
+        if (current instanceof Number) {
+            setIndex(current);
+        } else if (index() >= sessions.size()) {
+            setIndex(0);
+        }
+    }
+
     function count() {
-        return NAMES.size();
+        return list().size();
     }
 
     function index() {
         var i = Storage.getValue(KEY_INDEX);
-        return (i instanceof Number && i >= 0 && i < NAMES.size()) ? i : 0;
+        return (i instanceof Number && i >= 0 && i < count()) ? i : 0;
     }
 
     function setIndex(i) {
@@ -23,15 +42,27 @@ module OrcaSessions {
     }
 
     function wrap(i) {
-        return (i + NAMES.size()) % NAMES.size();
+        return (i + count()) % count();
     }
 
     function name(i) {
-        return NAMES[i];
+        return list()[i][1];
+    }
+
+    function project(i) {
+        return list()[i][2];
+    }
+
+    function key(i) {
+        return list()[i][0];
     }
 
     function current() {
-        return NAMES[index()];
+        return name(index());
+    }
+
+    function currentKey() {
+        return key(index());
     }
 
     // The one downloaded track every session plays (a short tick, then silence).

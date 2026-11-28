@@ -9,10 +9,12 @@ import Toybox.WatchUi;
 
 module OrcaMenu {
     function build() {
+        // Orca answers with the current session list.
+        OrcaSignal.send("hello");
         var menu = new WatchUi.Menu2({:title => "Orca Remote"});
         menu.addItem(new WatchUi.MenuItem("Graj", OrcaSessions.current(), :play, null));
         menu.addItem(new WatchUi.MenuItem("Dziennik", null, :log, null));
-        menu.addItem(new WatchUi.MenuItem("Test sygnalu", "bez odtwarzania", :test, null));
+        menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.refId() == null ? "brak" : "jest", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
         return [menu, new OrcaMenuDelegate()];
@@ -32,7 +34,7 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
             var view = new OrcaLogView();
             WatchUi.pushView(view, new OrcaLogDelegate(view), WatchUi.SLIDE_LEFT);
         } else if (id == :test) {
-            OrcaSignal.send("test", OrcaSessions.current());
+            OrcaSignal.send("test");
             var view = new OrcaLogView();
             WatchUi.pushView(view, new OrcaLogDelegate(view), WatchUi.SLIDE_LEFT);
         } else if (id == :sync) {

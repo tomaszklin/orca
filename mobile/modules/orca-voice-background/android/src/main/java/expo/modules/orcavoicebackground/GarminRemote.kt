@@ -13,9 +13,10 @@ import com.garmin.android.connectiq.IQDevice
 import java.util.Locale
 
 /**
- * Orca Voice fork, prototype: hears the Orca Remote watch app (voice/garmin/orca-remote), which
- * sits on a Garmin watch's music controls, and says aloud what was pressed. It only proves that
- * the presses reach the phone during a run; nothing acts on them yet.
+ * Orca Voice fork: Orca Remote, a Garmin watch app (voice/garmin/orca-remote) on the watch's
+ * music controls. The watch shows the sessions this sends it; next and previous select one, and
+ * pause, resume or thumbs up record a spoken reply to it ([PhoneVoiceTest]), which is sent at once
+ * and read back.
  */
 object GarminRemote {
   private const val TAG = "OrcaGarmin"
@@ -25,12 +26,14 @@ object GarminRemote {
 
   private val main = Handler(Looper.getMainLooper())
   private var connectIQ: ConnectIQ? = null
+  private var appContext: Context? = null
   private var speech: TextToSpeech? = null
   private var speechReady = false
   private var pending: Pair<String, (() -> Unit)?>? = null
 
   fun start(context: Context) {
     val app = context.applicationContext
+    appContext = app
     main.post {
       if (connectIQ != null) return@post
       val ciq = ConnectIQ.getInstance(app, ConnectIQ.IQConnectType.WIRELESS)
@@ -124,39 +127,81 @@ object GarminRemote {
   private var lastMessage: String? = null
   private var lastMessageAt = 0L
 
+  // The watch that last spoke, for sending it the session list, and when.
+  private var watch: Pair<IQDevice, IQApp>? = null
+  private var watchSeenAt = 0L
+  private var sentList: List<List<String>>? = null
+
   private fun handle(context: Context, ciq: ConnectIQ, device: IQDevice, app: IQApp, message: Any?) {
     val map = message as? Map<*, *> ?: return
     val event = map["event"] as? String ?: return
     val session = map["session"] as? String ?: ""
-    // Both delivery paths may carry the same message; say it once.
+    val paneKey = (map["key"] as? String)?.takeIf { it.isNotEmpty() }
+    // Both delivery paths may carry the same message; act on it once.
     val key = "$event/$session"
     val now = System.currentTimeMillis()
     if (key == lastMessage && now - lastMessageAt < 1500) return
     lastMessage = key
     lastMessageAt = now
-    // Tells the watch's log that the phone got it, whatever happens to the speech.
-    try {
-      ciq.sendMessage(device, app, mapOf("ack" to event)) { _, _, status ->
-        note(context, "Ack $event: $status")
+    watch = device to app
+    watchSeenAt = now
+    // Tells the watch's log that the phone got it, whatever happens next.
+    send(context, mapOf("ack" to event))
+    when (event) {
+      "hello" -> sendSessions(context, select = true)
+      // A spoken reply to the selected session, sent at once and then read back.
+      "pauza", "wznow", "kciuk-gora" -> main.post {
+        val target = paneKey?.let { CarData.session(it) }
+        if (target == null) say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
+        else PhoneVoiceTest.listen(context, target)
       }
-    } catch (e: Exception) {
-      note(context, "Ack failed: $e")
+      // The microphone test from the watch's menu: hears and repeats, sends nothing.
+      "test" -> main.post { PhoneVoiceTest.listen(context, null) }
+      "nastepna", "poprzednia" -> main.post { say(context, session) }
+      else -> note(context, "Unhandled watch event $event")
     }
-    // The voice test: these presses make the phone listen and say what it understood.
-    if (event in LISTEN_EVENTS) {
-      main.post { PhoneVoiceTest.listen(context) }
-      return
-    }
-    val text = when (event) {
-      "nastepna" -> "Następna sesja: $session"
-      "poprzednia" -> "Poprzednia sesja: $session"
-      "kciuk-dol" -> "Kciuk w dół, sesja $session"
-      else -> "Zegarek: $event"
-    }
-    main.post { say(context, text) }
   }
 
-  private val LISTEN_EVENTS = setOf("test", "pauza", "wznow", "kciuk-gora")
+  private fun send(context: Context, payload: Map<String, Any?>) {
+    val ciq = connectIQ ?: return
+    val (device, app) = watch ?: return
+    try {
+      ciq.sendMessage(device, app, payload) { _, _, status ->
+        if (status != ConnectIQ.IQMessageStatus.SUCCESS) note(context, "Send to watch: $status")
+      }
+    } catch (e: Exception) {
+      note(context, "Send to watch failed: $e")
+    }
+  }
+
+  /**
+   * Sends the watch the sessions it can reply to, most recently active first. [select] also
+   * moves the watch to the session whose reply came last (the one most likely just read).
+   */
+  fun sendSessions(context: Context, select: Boolean) {
+    val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
+    val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
+    if (!select && list == sentList) return
+    sentList = list
+    val lastReplied = CarData.recent.firstOrNull()?.paneKey
+    val payload = mutableMapOf<String, Any?>("sessions" to list)
+    if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == lastReplied }.coerceAtLeast(0)
+    note(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
+    send(context, payload)
+  }
+
+  /** CarData changed: a watch heard from in the last hours gets the new list. */
+  fun sessionsChanged() {
+    val context = appContext ?: return
+    main.post {
+      if (watch != null && System.currentTimeMillis() - watchSeenAt < WATCH_ACTIVE_MS) {
+        sendSessions(context, select = false)
+      }
+    }
+  }
+
+  private const val MAX_SESSIONS = 8
+  private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
   private var utterances = 0

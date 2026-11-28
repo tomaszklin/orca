@@ -103,6 +103,7 @@ object CarData {
       snapshot = next
       redraw()
       CarMediaBrowser.refresh()
+      GarminRemote.sessionsChanged()
     }
   }
 

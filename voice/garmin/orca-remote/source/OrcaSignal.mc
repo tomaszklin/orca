@@ -1,27 +1,22 @@
-// Sends one event to Orca on the phone and records whether it got there.
-// The web request checks, separately, whether the player may reach the
-// network at all while it plays.
+// Sends one event about the selected session to Orca on the phone and
+// records whether it left the watch.
 
 import Toybox.Communications;
 import Toybox.Lang;
 
 module OrcaSignal {
-    const CHECK_URL = "https://api.github.com/zen";
-
-    function send(event, session) {
+    function send(event) {
+        var session = OrcaSessions.current();
         OrcaLog.add(event + " " + session);
         try {
-            Communications.transmit({"orca" => 1, "event" => event, "session" => session}, null, new OrcaTransmitListener(event));
+            Communications.transmit({
+                "orca" => 1,
+                "event" => event,
+                "session" => session,
+                "key" => OrcaSessions.currentKey()
+            }, null, new OrcaTransmitListener(event));
         } catch (e) {
             OrcaLog.add("tx wyjatek " + e.getErrorMessage());
-        }
-        try {
-            Communications.makeWebRequest(CHECK_URL, null, {
-                :method => Communications.HTTP_REQUEST_METHOD_GET,
-                :responseType => Communications.HTTP_RESPONSE_CONTENT_TYPE_TEXT_PLAIN
-            }, new OrcaWebCheck(event).method(:onResponse));
-        } catch (e) {
-            OrcaLog.add("web wyjatek " + e.getErrorMessage());
         }
     }
 }
@@ -40,17 +35,5 @@ class OrcaTransmitListener extends Communications.ConnectionListener {
 
     function onError() {
         OrcaLog.add("tx blad " + _event);
-    }
-}
-
-class OrcaWebCheck {
-    var _event;
-
-    function initialize(event) {
-        _event = event;
-    }
-
-    function onResponse(code, data) {
-        OrcaLog.add("web " + code + " " + _event);
     }
 }

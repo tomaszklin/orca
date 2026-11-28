@@ -1486,3 +1486,17 @@ liczy się ostatni wynik częściowy (`EXTRA_PARTIAL_RESULTS`); build 91 przez t
   startuje na ekranie; z tła Android odmawia i usługa działa bez mikrofonu (`hasMicrophone`).
 - W dzienniku `garmin-remote.log`: czy usługa ma mikrofon, który mikrofon, najgłośniejsza próbka
   (0 = Android wyciszył mikrofon) i wynik.
+
+## Odpowiedzi z zegarka do sesji (build 93, 2026-11-28)
+
+**Stan: zbudowane, niesprawdzone.** Decyzja właściciela: wysyłać od razu, potem przeczytać, co poszło.
+
+- Zegarek mówi „hello” przy starcie odtwarzacza i przy otwarciu menu; telefon odsyła listę sesji
+  (`sessions`: `[paneKey, tytuł, projekt]`, do 8, te z `canReply`, od ostatnio aktywnej) i wybiera
+  tę z ostatnią odpowiedzią agenta (`CarData.recent`). Nowa lista idzie też po każdej zmianie
+  `CarData`, jeśli zegarek odezwał się w ciągu 3 godzin.
+- Następny/poprzedni: telefon mówi nazwę sesji. Pauza, wznowienie albo kciuk w górę: „<sesja>,
+  słucham”, nagranie, wysłanie przez `CarData.reply` (ta sama droga co odpowiedź z auta) i
+  „Wysłałem do <sesja>: <tekst>” albo powód, czemu nie poszło, z treścią.
+- „Test mikrofonu” w menu zegarka tylko powtarza, co usłyszał.
+- Zegarek nie sprawdza już sieci (`web`); każdy sygnał niesie klucz sesji (`key`).

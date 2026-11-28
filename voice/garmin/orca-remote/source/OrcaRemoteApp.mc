@@ -18,10 +18,14 @@ class OrcaRemoteApp extends Application.AudioContentProviderApp {
         }
     }
 
-    // Orca on the phone confirms each signal it got; the log shows it as "tel ...".
+    // Orca on the phone confirms each signal it got ("tel ok ...") and sends the
+    // session list whenever the watch says hello or the list changes.
     function onPhone(msg) {
         var data = msg.data;
-        if (data instanceof Dictionary && data["ack"] != null) {
+        if (data instanceof Dictionary && data["sessions"] instanceof Array) {
+            OrcaSessions.setList(data["sessions"], data["current"]);
+            OrcaLog.add("tel lista " + data["sessions"].size() + ", " + OrcaSessions.current());
+        } else if (data instanceof Dictionary && data["ack"] != null) {
             OrcaLog.add("tel ok " + data["ack"]);
         } else {
             OrcaLog.add("tel " + data);
