@@ -1519,3 +1519,30 @@ z zegarkiem).
   (`EXTRA_PARTIAL_RESULTS`); wcześniej takie zdanie liczyło się jako cisza i przepadało.
 - Odpowiedź w odtwarzaczu dalej idzie przez dyktowanie Android Auto (urywa się przy pauzach);
   odtwarzacz nie ma dostępu do mikrofonu auta. Bez urywania odpowiada pełny ekran Orki.
+
+## Odtwarzacz w aucie do wyłączenia (build 97, 2026-11-28)
+
+- W aucie dalej był tylko odtwarzacz. Instalacja 95 przez UnknownAuto ma przy tym oznaczenie
+  Sklepu Play (`adb shell dumpsys package com.stably.orca.mobile`:
+  `installerPackageName=com.android.vending`,
+  `initiatingPackageName=com.google.android.packageinstaller`). Android Auto ma też włączone
+  nieznane źródła (`dumpsys activity service com.google.android.projection.gearhead`:
+  `allow_unknown_sources: true`).
+- 95 zainstalowała się w trakcie połączenia z autem. Android Auto ocenia aplikacje przy
+  połączeniu, więc ta jazda nic nie rozstrzygnęła. Poprzednia instalacja (94) szła przez
+  `adb install -i com.android.vending`. Dla pełnego ekranu to za mało, bo jako inicjujący
+  instalację zostaje zapisana powłoka (README UnknownAuto). Pełny ekran wymaga instalacji przez
+  UnknownAuto.
+- Pomysł właściciela: Android Auto pokazuje jedną Orkę na aplikację i wybiera odtwarzacz.
+  Przełącznik jest w Ustawienia → Read aloud → ANDROID AUTO → „Media player in the car”.
+  - Wyłączony wyłącza komponent `CarMediaBrowser` (`setComponentEnabledSetting`,
+    `DONT_KILL_APP`). Android pamięta ten stan przez aktualizacje.
+  - Po zmianie trzeba od nowa połączyć telefon z Android Auto. Przy połączeniu bez kabla
+    wystarczy wyłączyć i włączyć Bluetooth w telefonie.
+  - Jeśli po wyłączeniu Orki nie ma w aucie wcale, Android Auto odrzuca pełny ekran i nie chodzi
+    o konflikt z odtwarzaczem.
+- Werdykt Android Auto o aplikacji (`CAR.VALIDATOR`) trafia do logcat tylko w chwili połączenia.
+  - Zrzut `gearhead` trzyma ostatnie 500 wierszy.
+  - Domyślny bufor logcat (256 KiB) nie przetrwa jazdy.
+  - Na czas testu: `adb logcat -G 16M` oraz zapis `logcat -f /data/local/tmp/... -s CAR.VALIDATOR
+    GH.CAR.AUTH`. Oba działają do restartu telefonu.
