@@ -18,6 +18,7 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? "jest" : "brak", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
+        menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", " + OrcaVersion.DATE, :version, null));
         return [menu, new OrcaMenuDelegate()];
     }
 }
@@ -46,6 +47,20 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
         } else if (id == :clear) {
             OrcaLog.clear();
         }
+    }
+}
+
+// Which build this is: the store's beta or the one copied by cable. Each jungle
+// leaves out the other's annotation.
+module OrcaKind {
+    (:beta)
+    function label() {
+        return "beta";
+    }
+
+    (:sideload)
+    function label() {
+        return "kabel";
     }
 }
 

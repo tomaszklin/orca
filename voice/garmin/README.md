@@ -28,6 +28,12 @@ Prototyp ma sprawdzić trzy rzeczy:
 
 ## Budowanie
 
+- `pwsh -File voice\garminuild-watch.ps1`: podnosi numer w `watch-build-number.txt`, generuje
+  `source/OrcaVersion.mc` i buduje wersję na kabel (`%TEMP%\orca-remote-build\OrcaRemote.prg`) oraz
+  paczkę prywatnej bety do sklepu Connect IQ (`voice\dist\OrcaRemote-beta.iq`, osobny identyfikator
+  z `manifest-beta.xml`). Menu Orca Remote na zegarku pokazuje „Wersja: beta w5, data” albo
+  „kabel w5, data”.
+
 - SDK Connect IQ: `%APPDATA%\Garmin\ConnectIQ\Sdks\connectiq-sdk-win-9.3.0-…` (pobrane bez
   logowania). Pliki urządzeń (`fr970`) wymagają logowania do konta Garmin w SDK Managerze
   (`%APPDATA%\Garmin\ConnectIQ\SdkManager\sdkmanager.exe`, zakładka Devices).
