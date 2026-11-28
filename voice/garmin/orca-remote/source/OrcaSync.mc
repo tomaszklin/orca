@@ -1,12 +1,13 @@
 // Downloads the one track all sessions play. The watch syncs it over Wi-Fi
-// (or through the phone) when "Pobierz dzwiek" is chosen in the menu.
+// (or through the phone) when "Pobierz dzwiek" is chosen in the menu, or by
+// itself once the track's address changes.
 
 import Toybox.Communications;
 import Toybox.Lang;
 import Toybox.Media;
 
 class OrcaSyncDelegate extends Communications.SyncDelegate {
-    const TRACK_URL = "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@113a5e8e71a44009067ec510a4589abd86958dff/voice/garmin/audio/orca-remote-track.mp3";
+    const TRACK_URL = OrcaSessions.TRACK_URL;
 
     function initialize() {
         SyncDelegate.initialize();

@@ -10,6 +10,11 @@ module OrcaSessions {
     const KEY_LIST = "sessions";
     const KEY_INDEX = "index";
     const KEY_REF = "ref";
+    const KEY_REF_URL = "refUrl";
+    // 44.1 kHz stereo MP3 on the fork's garmin-assets branch. The first track
+    // (22 kHz mono, 16 kb/s) downloaded but never played: no start or pause
+    // events ever came. A new address makes the watch download again.
+    const TRACK_URL = "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@8806bd22093cf84efac65495ded3fa5c34a89f78/orca-remote-track-44k.mp3";
 
     function list() {
         var l = Storage.getValue(KEY_LIST);
@@ -78,14 +83,16 @@ module OrcaSessions {
 
     // The one downloaded track every session plays (a short tick, then silence).
     function refId() {
-        return Storage.getValue(KEY_REF);
+        return TRACK_URL.equals(Storage.getValue(KEY_REF_URL)) ? Storage.getValue(KEY_REF) : null;
     }
 
     function setRefId(id) {
         if (id == null) {
             Storage.deleteValue(KEY_REF);
+            Storage.deleteValue(KEY_REF_URL);
         } else {
             Storage.setValue(KEY_REF, id);
+            Storage.setValue(KEY_REF_URL, TRACK_URL);
         }
     }
 }
