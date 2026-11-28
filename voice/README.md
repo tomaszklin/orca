@@ -1472,9 +1472,11 @@ spróbować pełnego ekranu bez Sklepu Play przez UnknownAuto (Shizuku), potem w
   Od buildu 90 wiadomości przychodzą (do ogólnego słuchacza, bez nazwy zegarka). Dziennik telefonu:
   `/sdcard/Android/data/com.stably.orca.mobile/files/garmin-remote.log` (adb).
 
-## Test dyktowania z zegarka (build 91, 2026-11-28)
+## Test dyktowania z zegarka (build 91–92, 2026-11-28)
 
-**Stan: zbudowane, niesprawdzone.**
+**Stan (build 92): działa przy włączonym i wyłączonym ekranie** (np. „test na wyłączonym ekranie”,
+mikrofon OpenRun Pro). Rozpoznawanie z `EXTRA_AUDIO_SOURCE` oddaje pusty wynik końcowy (`[]`), więc
+liczy się ostatni wynik częściowy (`EXTRA_PARTIAL_RESULTS`); build 91 przez to mówił „nic nie usłyszałem”.
 
 - Cel: sprawdzić, czy Orka nagra odpowiedź przy zgaszonym ekranie, przez mikrofon Shokzów.
 - `PhoneVoiceTest.kt`: „Test sygnalu”, pauza/wznowienie albo kciuk w górę na zegarku powodują, że
