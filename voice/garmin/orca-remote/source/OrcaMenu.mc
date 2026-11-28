@@ -14,12 +14,23 @@ module OrcaMenu {
         var menu = new WatchUi.Menu2({:title => "Orca Remote"});
         menu.addItem(new WatchUi.MenuItem("Graj", OrcaSessions.current(), :play, null));
         menu.addItem(new WatchUi.MenuItem("Projekty", "wybierz sesje", :projects, null));
+        // Shown up here only when it is needed.
+        if (OrcaSessions.missingTrack() != null) {
+            menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", "wymaga pobrania", :sync, null));
+        }
+        menu.addItem(new WatchUi.MenuItem("Narzedzia", null, :tools, null));
+        return [menu, new OrcaMenuDelegate()];
+    }
+
+    // The rarely used items, in a folder of their own (owner, 2026-11-29).
+    function showTools() {
+        var menu = new WatchUi.Menu2({:title => "Narzedzia"});
         menu.addItem(new WatchUi.MenuItem("Dziennik", null, :log, null));
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? null : "wymaga pobrania", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
         menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", " + OrcaVersion.DATE, :version, null));
-        return [menu, new OrcaMenuDelegate()];
+        WatchUi.pushView(menu, new OrcaMenuDelegate(), WatchUi.SLIDE_LEFT);
     }
 }
 
@@ -34,6 +45,8 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
             Media.startPlayback(null);
         } else if (id == :projects) {
             OrcaFolders.showProjects();
+        } else if (id == :tools) {
+            OrcaMenu.showTools();
         } else if (id == :log) {
             var view = new OrcaLogView();
             WatchUi.pushView(view, new OrcaLogDelegate(view), WatchUi.SLIDE_LEFT);
