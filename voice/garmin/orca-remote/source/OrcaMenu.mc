@@ -16,7 +16,7 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Projekty", "wybierz sesje", :projects, null));
         menu.addItem(new WatchUi.MenuItem("Dziennik", null, :log, null));
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
-        menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? "jest" : "brak", :sync, null));
+        menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? null : "wymaga pobrania", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
         menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", " + OrcaVersion.DATE, :version, null));
         return [menu, new OrcaMenuDelegate()];
