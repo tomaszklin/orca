@@ -29,7 +29,7 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? null : "wymaga pobrania", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
-        menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", " + OrcaVersion.DATE, :version, null));
+        menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", Orca " + OrcaVersion.PHONE + ", " + OrcaVersion.DATE, :version, null));
         WatchUi.pushView(menu, new OrcaMenuDelegate(), WatchUi.SLIDE_LEFT);
     }
 }
