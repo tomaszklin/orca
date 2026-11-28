@@ -13,6 +13,7 @@ import { useOtherTurnReplies } from './user-turn-guard'
 import { useAutoReadRepliesPreference } from './auto-read-preference'
 import { useBuiltInPagePreference } from './built-in-page-preference'
 import { useBackgroundReadingPreference } from './background-reading'
+import { CarMediaSetting } from './car-media-setting'
 import {
   CHIME_MODES,
   FILE_READINGS,
@@ -298,6 +299,8 @@ export default function ReadAloudSettingsScreen() {
           <SwitchRow label="Auto-read new messages" value={autoRead} onValueChange={setAutoRead} />
         </View>
         <AutoReadOptions enabled={autoRead} choices={choices} onOpenChoice={openChoiceDrawer} />
+
+        <CarMediaSetting />
 
         {voiceNativeModule() !== null ? (
           <>

@@ -99,6 +99,10 @@ export type VoiceNativeModule = {
   carNewSessionResult(requestId: string, ok: boolean, value: string): void
   /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */
   isCarSessionActive(): boolean
+  /** Whether Android Auto lists Orca as a media player too, besides the full screen. */
+  isCarMediaEnabled(): boolean
+  /** Off: the player is gone from the car until it is turned on again. */
+  setCarMediaEnabled(on: boolean): void
   addListener(
     event: 'onCarSession',
     listener: (payload: { active: boolean }) => void

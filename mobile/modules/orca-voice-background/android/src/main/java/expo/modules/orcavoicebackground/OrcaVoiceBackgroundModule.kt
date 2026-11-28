@@ -73,6 +73,15 @@ class OrcaVoiceBackgroundModule : Module() {
     /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */
     Function("isCarSessionActive") { CarData.sessionActive }
 
+    /** Whether Android Auto lists Orca as a media player too, besides the full screen. */
+    Function("isCarMediaEnabled") {
+      appContext.reactContext?.let { CarMediaBrowser.isEnabled(it) } ?: true
+    }
+
+    Function("setCarMediaEnabled") { on: Boolean ->
+      appContext.reactContext?.let { CarMediaBrowser.setEnabled(it, on) }
+    }
+
     /** False when Android refused the service, e.g. a start attempted from the background. */
     Function("start") { tickMs: Double ->
       val context = appContext.reactContext ?: return@Function false

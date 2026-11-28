@@ -1,6 +1,9 @@
 package expo.modules.orcavoicebackground
 
+import android.content.ComponentName
+import android.content.Context
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.media.MediaDescription
 import android.media.browse.MediaBrowser
 import android.os.Bundle
@@ -159,6 +162,19 @@ class CarMediaBrowser : MediaBrowserService() {
     private val shown = mutableSetOf<String>()
 
     private fun id(vararg parts: String) = parts.joinToString(SEPARATOR)
+
+    // The owner's test (2026-11-28): Android Auto may show one Orca per app, the player before the
+    // full screen. Off, the player is gone from the car; Android keeps the choice across updates.
+    private fun component(context: Context) = ComponentName(context, CarMediaBrowser::class.java)
+
+    fun isEnabled(context: Context): Boolean =
+      context.packageManager.getComponentEnabledSetting(component(context)) !=
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+
+    fun setEnabled(context: Context, on: Boolean) {
+      val state = if (on) PackageManager.COMPONENT_ENABLED_STATE_DEFAULT else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+      context.packageManager.setComponentEnabledSetting(component(context), state, PackageManager.DONT_KILL_APP)
+    }
 
     fun refresh() {
       main.post {
