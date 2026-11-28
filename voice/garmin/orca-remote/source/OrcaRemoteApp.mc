@@ -53,7 +53,8 @@ class OrcaRemoteApp extends Application.AudioContentProviderApp {
         return OrcaMenu.build();
     }
 
+    // Orca's icon in the watch's music player (the one Orca Mobile uses).
     function getProviderIconInfo() {
-        return null;
+        return new Media.ProviderIconInfo(Rez.Drawables.ProviderIcon, 0xFFFFFF);
     }
 }
