@@ -45,7 +45,11 @@ class OrcaContentDelegate extends Media.ContentDelegate {
             && now - _openedAt > 3000 && (talk || now - OrcaSessions.skipPressedAt() > 1500);
         if (playPressed) {
             OrcaSignal.send("wznow");
-        } else if (songEvent == Media.SONG_EVENT_PAUSE) {
+        } else if (songEvent == Media.SONG_EVENT_PAUSE
+            || (songEvent == Media.SONG_EVENT_STOP && OrcaSessions.isTalkRef(refId))) {
+            // A stop of the talk track (the watch put on its cable, the player
+            // left) ends the reply as pause does: build 101 recorded on for its
+            // 3 minutes after the cable stopped the player without a pause.
             OrcaSignal.send("pauza");
         } else {
             OrcaLog.add("utwor " + name + (talk ? " (mowa)" : ""));

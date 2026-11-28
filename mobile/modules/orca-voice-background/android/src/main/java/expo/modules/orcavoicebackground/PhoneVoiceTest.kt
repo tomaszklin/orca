@@ -58,6 +58,9 @@ object PhoneVoiceTest {
   private var record: AudioRecord? = null
   private var focus: AudioFocusRequest? = null
 
+  // The recording reached its 3 minutes: said instead of "nothing heard".
+  private var timedOut = false
+
   /** The session a reply goes to; null for the microphone test, which sends nothing. */
   private var target: CarData.Session? = null
 
@@ -75,6 +78,7 @@ object PhoneVoiceTest {
     busySince = System.currentTimeMillis()
     target = to
     isRecording = true
+    timedOut = false
     holdFocus(context)
     GarminRemote.note(context, "Voice: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return finish(context, null, "Za stary Android")
@@ -148,7 +152,12 @@ object PhoneVoiceTest {
       // All zeros means Android silenced the microphone for an app in the background.
       GarminRemote.note(context, "Voice: recording ended, loudest sample $loudest")
       // Three minutes without a second press: the recording ends as if it had come.
-      main.post { if (isRecording) stop() }
+      main.post {
+        if (isRecording) {
+          timedOut = true
+          stop()
+        }
+      }
     }.start()
 
     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -242,7 +251,10 @@ object PhoneVoiceTest {
             GarminRemote.say(context, said) { done(context) }
           }
           text != null -> GarminRemote.say(context, "Usłyszałem: $text") { done(context) }
-          else -> GarminRemote.say(context, error ?: "Nic nie usłyszałem") { done(context) }
+          else -> GarminRemote.say(
+            context,
+            error ?: if (timedOut) "Nagrywanie przerwane po 3 minutach, nic nie wysłałem" else "Nic nie usłyszałem"
+          ) { done(context) }
         }
       }, 1_000)
     }
