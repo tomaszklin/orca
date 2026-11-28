@@ -1,6 +1,7 @@
-// The player side: every session is the same 2 s track under the session's
-// name, which stops by itself. Next and previous select a session; play,
-// pause, resume or thumbs up make Orca on the phone listen for a reply to it.
+// The player side: every session is shown under its name with one of two
+// tracks (OrcaSessions.TRACKS). Next and previous select a session and play
+// the short skip track, so the player stops at once. Play starts a reply to
+// the selected session (the long talk track plays meanwhile); pause ends it.
 
 import Toybox.Lang;
 import Toybox.Media;
@@ -30,24 +31,24 @@ class OrcaContentDelegate extends Media.ContentDelegate {
 
     function onSong(refId, songEvent, playbackPosition) {
         var name = songEventName(songEvent);
-        // Play is the reply button. Pressed on a stopped player it reports a start,
-        // which a skip or the player opening also does, so a start counts only
-        // when neither happened in the last seconds.
-        var now = System.getTimer();
-        var startPressed = songEvent == Media.SONG_EVENT_START
-            && now - _openedAt > 5000 && now - OrcaSessions.skippedAt() > 3000;
         if (songEvent == Media.SONG_EVENT_SKIP_NEXT || songEvent == Media.SONG_EVENT_SKIP_PREVIOUS) {
             // The press comes before the iterator's next() or previous(), which
-            // tells a skip from the end of the 2 s track.
+            // tells a skip from the end of a track.
             OrcaSessions.markSkipPress();
         }
-        if (songEvent == Media.SONG_EVENT_PAUSE || songEvent == Media.SONG_EVENT_RESUME) {
-            OrcaSignal.send(name);
-        } else if (startPressed) {
-            // The phone treats it as a resume: a request to reply.
+        // Play starts a reply, pause ends it. Play plays the talk track; a start
+        // of the skip track is the player moving on after a skip, unless no skip
+        // came just before it (the player may replay the current track on play).
+        var now = System.getTimer();
+        var talk = OrcaSessions.isTalkRef(refId);
+        var playPressed = (songEvent == Media.SONG_EVENT_START || songEvent == Media.SONG_EVENT_RESUME)
+            && now - _openedAt > 3000 && (talk || now - OrcaSessions.skipPressedAt() > 1500);
+        if (playPressed) {
             OrcaSignal.send("wznow");
+        } else if (songEvent == Media.SONG_EVENT_PAUSE) {
+            OrcaSignal.send("pauza");
         } else {
-            OrcaLog.add("utwor " + name);
+            OrcaLog.add("utwor " + name + (talk ? " (mowa)" : ""));
         }
     }
 
@@ -102,13 +103,14 @@ class OrcaContentIterator extends Media.ContentIterator {
         return Media.REPEAT_MODE_OFF;
     }
 
+    // Play (from a stopped player) asks for the current track: the talk track.
     function get() {
-        return content(OrcaSessions.index());
+        return content(OrcaSessions.index(), OrcaSessions.TALK);
     }
 
     function next() {
-        // The 2 s track ended by itself: the player stops, which leaves the
-        // headset to the phone (a playing watch kept the phone's voice out).
+        // A track ended by itself: the player stops, which leaves the headset
+        // to the phone (a playing watch kept the phone's voice out).
         if (System.getTimer() - OrcaSessions.skipPressedAt() > 1500) {
             OrcaLog.add("koniec utworu, stop");
             return null;
@@ -117,7 +119,7 @@ class OrcaContentIterator extends Media.ContentIterator {
         OrcaSessions.setIndex(i);
         OrcaSessions.markSkip();
         OrcaSignal.send("nastepna");
-        return content(i);
+        return content(i, OrcaSessions.SKIP);
     }
 
     function previous() {
@@ -125,15 +127,15 @@ class OrcaContentIterator extends Media.ContentIterator {
         OrcaSessions.setIndex(i);
         OrcaSessions.markSkip();
         OrcaSignal.send("poprzednia");
-        return content(i);
+        return content(i, OrcaSessions.SKIP);
     }
 
     function peekNext() {
-        return content(OrcaSessions.wrap(OrcaSessions.index() + 1));
+        return content(OrcaSessions.wrap(OrcaSessions.index() + 1), OrcaSessions.SKIP);
     }
 
     function peekPrevious() {
-        return content(OrcaSessions.wrap(OrcaSessions.index() - 1));
+        return content(OrcaSessions.wrap(OrcaSessions.index() - 1), OrcaSessions.SKIP);
     }
 
     function getPlaybackProfile() {
@@ -153,8 +155,8 @@ class OrcaContentIterator extends Media.ContentIterator {
         return profile;
     }
 
-    function content(i) {
-        var id = OrcaSessions.refId();
+    function content(i, kind) {
+        var id = OrcaSessions.refId(kind);
         if (id == null) {
             OrcaLog.add("brak dzwieku, zrob Pobierz");
             return null;

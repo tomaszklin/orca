@@ -15,7 +15,7 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Graj", OrcaSessions.current(), :play, null));
         menu.addItem(new WatchUi.MenuItem("Dziennik", null, :log, null));
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
-        menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.refId() == null ? "brak" : "jest", :sync, null));
+        menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? "jest" : "brak", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
         return [menu, new OrcaMenuDelegate()];
     }
@@ -38,7 +38,7 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
             var view = new OrcaLogView();
             WatchUi.pushView(view, new OrcaLogDelegate(view), WatchUi.SLIDE_LEFT);
         } else if (id == :sync) {
-            OrcaSessions.setRefId(null);
+            OrcaSessions.clearRefs();
             Communications.startSync();
         } else if (id == :clear) {
             OrcaLog.clear();

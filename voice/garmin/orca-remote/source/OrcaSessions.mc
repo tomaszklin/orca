@@ -90,18 +90,46 @@ module OrcaSessions {
         return _skipPressedAt;
     }
 
-    // The one downloaded track every session plays (a short tick, then silence).
-    function refId() {
-        return TRACK_URL.equals(Storage.getValue(KEY_REF_URL)) ? Storage.getValue(KEY_REF) : null;
+    // The tracks, by kind, on the fork's garmin-assets branch (44.1 kHz stereo
+    // MP3). SKIP: 0.4 s of silence, played after a skip, so the player stops at
+    // once and its button shows play. TALK: a tick and 3 minutes of silence,
+    // played after play, so pause can end the reply. A new address makes the
+    // watch download that track again.
+    const SKIP = 0;
+    const TALK = 1;
+    const TRACKS = [
+        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@114c316c6d95a655dab86c9cdf32aad628eca467/orca-remote-skip.mp3",
+        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@114c316c6d95a655dab86c9cdf32aad628eca467/orca-remote-talk.mp3"
+    ];
+
+    function refId(kind) {
+        return TRACKS[kind].equals(Storage.getValue("refUrl" + kind)) ? Storage.getValue("ref" + kind) : null;
     }
 
-    function setRefId(id) {
-        if (id == null) {
-            Storage.deleteValue(KEY_REF);
-            Storage.deleteValue(KEY_REF_URL);
-        } else {
-            Storage.setValue(KEY_REF, id);
-            Storage.setValue(KEY_REF_URL, TRACK_URL);
+    function setRefId(kind, id) {
+        Storage.setValue("ref" + kind, id);
+        Storage.setValue("refUrl" + kind, TRACKS[kind]);
+    }
+
+    function clearRefs() {
+        for (var kind = 0; kind < TRACKS.size(); kind++) {
+            Storage.deleteValue("ref" + kind);
+            Storage.deleteValue("refUrl" + kind);
         }
+    }
+
+    // The first track still to download, or null when both are there.
+    function missingTrack() {
+        for (var kind = 0; kind < TRACKS.size(); kind++) {
+            if (refId(kind) == null) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    function isTalkRef(id) {
+        var talk = refId(TALK);
+        return talk != null && id != null && talk.toString().equals(id.toString());
     }
 }

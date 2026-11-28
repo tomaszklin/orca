@@ -1561,3 +1561,7 @@ doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pau
   muzyka grana z zegarka zagłuszała dźwięki telefonu. Z tego samego powodu nazwa sesji po zmianie
   na zegarku pada 1,3 s później (zegarek gra wtedy swój 2-sekundowy utwór).
 - Zegarek (build 99 i nowsze): utwór ma 2 s i sam staje, więc odtwarzacz zwykle stoi.
+- Build 101 (zegarek i telefon): play nagrywa, pauza kończy i wysyła (prośba właściciela). Zegarek
+  ma dwa utwory: po zmianie sesji 0,4 s ciszy (odtwarzacz od razu staje i pokazuje play), po play
+  tyknięcie i 3 minuty ciszy (gra w trakcie nagrywania, więc jest pauza). Start w ciągu 3 s od
+  otwarcia odtwarzacza się nie liczy (otwarcie z menu albo restart przez Pucka).
