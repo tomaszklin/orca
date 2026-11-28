@@ -33,7 +33,7 @@ import java.util.UUID
  *
  * Gestures: hold = speak a reply to the selected session, sent when the Puck is let go; one press =
  * stop reading, or read the selected session's last reply; two presses = next session, three =
- * the previous one.
+ * the previous one; a press, then a hold = say which session is selected.
  */
 @SuppressLint("MissingPermission")
 object PuckRemote {
@@ -44,6 +44,7 @@ object PuckRemote {
   private const val HOLD = 3
   private const val RELEASE = 4
   private const val TRIPLE = 5
+  private const val WHICH = 6
   private const val PERMISSION_REQUEST = 0x5055
 
   // Espruino's console over Nordic UART: Orca writes one JS call to it.
@@ -141,6 +142,11 @@ object PuckRemote {
         if (PhoneVoiceTest.isBusy) return
         if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
         else CarData.read(RemoteSelection.current()?.paneKey)
+      }
+      WHICH -> {
+        if (PhoneVoiceTest.isBusy) return
+        val selected = RemoteSelection.current()
+        GarminRemote.say(context, selected?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
       }
       DOUBLE, TRIPLE -> {
         if (PhoneVoiceTest.isBusy) return
