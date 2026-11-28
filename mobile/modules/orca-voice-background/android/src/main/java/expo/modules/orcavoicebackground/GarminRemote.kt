@@ -170,8 +170,8 @@ object GarminRemote {
         PhoneVoiceTest.listen(context, null)
         main.postDelayed({ PhoneVoiceTest.stop() }, 8_500)
       }
-      // After a skip the watch plays its short skip track, which holds the headset a moment.
-      "nastepna", "poprzednia" -> main.postDelayed({ say(context, session) }, SKIP_SAY_DELAY_MS)
+      // The watch shows the session's name; saying it too was noise (owner, 2026-11-28).
+      "nastepna", "poprzednia" -> Unit
       else -> note(context, "Unhandled watch event $event")
     }
   }
@@ -241,7 +241,6 @@ object GarminRemote {
   }
 
   const val MAX_SESSIONS = 8
-  private const val SKIP_SAY_DELAY_MS = 600L
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
   private val afterSpeech = mutableMapOf<String, () -> Unit>()

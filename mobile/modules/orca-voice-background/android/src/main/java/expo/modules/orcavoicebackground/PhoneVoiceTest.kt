@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
@@ -44,8 +45,10 @@ object PhoneVoiceTest {
   private const val MAX_MS = 180_000L
   // The headset's call mode needs a moment before a tone played into it is heard.
   private const val ROUTE_SETTLE_MS = 600L
-  private const val START_TONE_MS = 800
-  private const val END_TONE_MS = 120
+  // The start: one soft note (G5); the end: two falling notes (E5, C5).
+  private val START_TONE = listOf(784 to 700)
+  private val END_TONE = listOf(659 to 150, 523 to 220)
+  private const val START_TONE_MS = 700
 
   private val main = Handler(Looper.getMainLooper())
   private var busy = false
@@ -53,6 +56,7 @@ object PhoneVoiceTest {
   @Volatile private var pumping = false
   private var recognizer: SpeechRecognizer? = null
   private var record: AudioRecord? = null
+  private var focus: AudioFocusRequest? = null
 
   /** The session a reply goes to; null for the microphone test, which sends nothing. */
   private var target: CarData.Session? = null
@@ -71,6 +75,7 @@ object PhoneVoiceTest {
     busySince = System.currentTimeMillis()
     target = to
     isRecording = true
+    holdFocus(context)
     GarminRemote.note(context, "Voice: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return finish(context, null, "Za stary Android")
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -86,7 +91,7 @@ object PhoneVoiceTest {
     // The tone goes through the call channel, which the headset prefers over the watch's music.
     main.postDelayed({
       if (!isRecording) return@postDelayed
-      tone(listOf(START_TONE_MS))
+      tone(START_TONE)
       main.postDelayed({ if (isRecording) record(context) }, START_TONE_MS + 100L)
     }, if (routed) ROUTE_SETTLE_MS else 0L)
   }
@@ -220,7 +225,7 @@ object PhoneVoiceTest {
       recognizer = null
       GarminRemote.note(context, "Voice: ${text ?: error ?: "nothing heard"}")
       // The end tone, still in the call channel, then speech in the normal one.
-      if (!wasRecording || text != null) tone(listOf(END_TONE_MS, END_TONE_MS))
+      if (!wasRecording || text != null) tone(END_TONE)
       main.postDelayed({
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
           (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice()
@@ -234,32 +239,70 @@ object PhoneVoiceTest {
           text != null && to != null -> CarData.reply(to.paneKey, text) { ok, message ->
             GarminRemote.note(context, "Reply to ${to.paneKey}: $ok $message")
             val said = if (ok) "Wysłałem do ${to.title}: $text" else "Nie wysłałem do ${to.title}. $message Treść: $text"
-            GarminRemote.say(context, said) { busy = false }
+            GarminRemote.say(context, said) { done(context) }
           }
-          text != null -> GarminRemote.say(context, "Usłyszałem: $text") { busy = false }
-          else -> GarminRemote.say(context, error ?: "Nic nie usłyszałem") { busy = false }
+          text != null -> GarminRemote.say(context, "Usłyszałem: $text") { done(context) }
+          else -> GarminRemote.say(context, error ?: "Nic nie usłyszałem") { done(context) }
         }
       }, 1_000)
     }
   }
 
-  /** 1 kHz tones of the given lengths (ms) with short gaps, in the call channel. */
-  private fun tone(lengths: List<Int>) {
+  private fun done(context: Context) {
+    busy = false
+    releaseFocus(context)
+  }
+
+  /**
+   * Holds the sound for the whole reply, as a call does: YouTube, music and Orca's own reading
+   * pause (owner's request, 2026-11-28) and come back once the reply has been read back.
+   */
+  private fun holdFocus(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+      .setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+      )
+      .setOnAudioFocusChangeListener { }
+      .build()
+    focus = request
+    GarminRemote.note(context, "Voice: focus ${audio.requestAudioFocus(request)}")
+  }
+
+  private fun releaseFocus(context: Context) {
+    val request = focus ?: return
+    focus = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(request)
+    }
+  }
+
+  /**
+   * Soft tones of the given pitches (Hz) and lengths (ms) with short gaps, in the call channel.
+   * Build 100's loud 1 kHz beep was unpleasant (owner, 2026-11-28): lower, quieter, slow fades.
+   */
+  private fun tone(notes: List<Pair<Int, Int>>) {
     Thread {
       runCatching {
         val rate = 16_000
-        val gap = rate / 10
-        val total = lengths.sumOf { it * rate / 1000 } + gap * (lengths.size - 1)
+        val gap = rate / 12
+        val total = notes.sumOf { it.second * rate / 1000 } + gap * (notes.size - 1)
         val pcm = ShortArray(total)
         var at = 0
-        lengths.forEachIndexed { index, ms ->
+        notes.forEachIndexed { index, (hz, ms) ->
           val n = ms * rate / 1000
+          val edge = rate * 40 / 1000
           for (i in 0 until n) {
-            // Short fades keep the tone from clicking.
-            val fade = minOf(1.0, i / 160.0, (n - i) / 160.0)
-            pcm[at + i] = (sin(2 * PI * 1000 * i / rate) * 9000 * fade).toInt().toShort()
+            // 40 ms fades in and out, and a softer second harmonic, for a round tone.
+            val fade = minOf(1.0, i.toDouble() / edge, (n - i).toDouble() / edge)
+            val wave = sin(2 * PI * hz * i / rate) + 0.25 * sin(4 * PI * hz * i / rate)
+            pcm[at + i] = (wave * 3200 * fade).toInt().toShort()
           }
-          at += n + if (index < lengths.size - 1) gap else 0
+          at += n + if (index < notes.size - 1) gap else 0
         }
         val track = AudioTrack.Builder()
           .setAudioAttributes(

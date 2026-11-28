@@ -1565,3 +1565,7 @@ doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pau
   ma dwa utwory: po zmianie sesji 0,4 s ciszy (odtwarzacz od razu staje i pokazuje play), po play
   tyknięcie i 3 minuty ciszy (gra w trakcie nagrywania, więc jest pauza). Start w ciągu 3 s od
   otwarcia odtwarzacza się nie liczy (otwarcie z menu albo restart przez Pucka).
+- Build 102 (telefon, prośby właściciela): łagodne tony zamiast piszczenia 1 kHz (start: jedna nuta
+  G5 0,7 s; koniec: E5 i C5 w dół, ciszej, z 40 ms wejściem i wyjściem); na czas odpowiedzi Orka
+  bierze dźwięk na wyłączność (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`), więc YouTube i czytanie stają
+  i wracają po „Wysłałem do …”; telefon nie mówi już nazwy sesji przy przełączaniu na zegarku.
