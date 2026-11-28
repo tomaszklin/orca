@@ -178,16 +178,20 @@ object GarminRemote {
 
   /**
    * Sends the watch the sessions it can reply to, most recently active first. [select] also
-   * moves the watch to the session whose reply came last (the one most likely just read).
+   * moves the watch to the chosen session ([RemoteSelection]: the watch's or the Puck's last
+   * choice, else the session whose reply came last).
    */
   fun sendSessions(context: Context, select: Boolean) {
     val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
     val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
     if (!select && list == sentList) return
     sentList = list
-    val lastReplied = CarData.recent.firstOrNull()?.paneKey
+    // The session already chosen (on the watch or the Puck) wins over the last reply: build 93
+    // sent the last reply's session on every hello, and each restart of the watch's player by a
+    // Puck choice jumped back to it (watch log 2026-11-28 19:30).
+    val chosen = RemoteSelection.current()?.paneKey
     val payload = mutableMapOf<String, Any?>("sessions" to list)
-    if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == lastReplied }.coerceAtLeast(0)
+    if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == chosen }.coerceAtLeast(0)
     note(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
     send(context, payload)
   }

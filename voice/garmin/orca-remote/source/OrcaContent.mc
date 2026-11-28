@@ -148,11 +148,28 @@ class OrcaContentIterator extends Media.ContentIterator {
             OrcaLog.add("brak dzwieku, zrob Pobierz");
             return null;
         }
-        var metadata = new Media.ContentMetadata();
+        // The system's own object for the cached file, as Garmin's MonkeyMusic sample returns it:
+        // an ActiveContent built here from a bare ContentRef (builds 86-97) showed its title but
+        // never played (no start or pause events at all), with either track.
+        var cached = null;
+        try {
+            cached = Media.getCachedContentObj(new Media.ContentRef(id, Media.CONTENT_TYPE_AUDIO));
+        } catch (e) {
+            OrcaLog.add("dzwiek niedostepny " + e.getErrorMessage());
+        }
+        if (cached == null) {
+            OrcaLog.add("brak dzwieku w pamieci, zrob Pobierz");
+            return null;
+        }
+        var metadata = cached.getMetadata();
+        if (metadata == null) {
+            metadata = new Media.ContentMetadata();
+        }
         metadata.title = OrcaSessions.name(i);
         metadata.artist = OrcaSessions.project(i);
         metadata.album = "Sesja " + (i + 1) + "/" + OrcaSessions.count();
         metadata.trackNumber = i + 1;
-        return new Media.ActiveContent(new Media.ContentRef(id, Media.CONTENT_TYPE_AUDIO), metadata, 0);
+        cached.setMetadata(metadata);
+        return cached;
     }
 }
