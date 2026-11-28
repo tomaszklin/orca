@@ -1546,3 +1546,18 @@ z zegarkiem).
   - Domyślny bufor logcat (256 KiB) nie przetrwa jazdy.
   - Na czas testu: `adb logcat -G 16M` oraz zapis `logcat -f /data/local/tmp/... -s CAR.VALIDATOR
     GH.CAR.AUTH`. Oba działają do restartu telefonu.
+
+## Odpowiedź jak automatyczna sekretarka (build 100, 2026-11-28)
+
+**Stan: zbudowane, niesprawdzone.** Prośba właściciela po pierwszym udanym teście („test test”
+doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pauzie w mówieniu.
+
+- Play albo pauza na zegarku (wszystko jedno, co pokazuje przycisk): długi ton 1 kHz (0,8 s),
+  nagrywanie, następne naciśnięcie kończy, krótki podwójny ton, wysłanie i „Wysłałem do …”. Bez
+  końca na ciszy; najdłużej 3 minuty. Puck: puszczenie kończy tak samo.
+- Rozpoznawanie w sesji segmentowanej (`EXTRA_SEGMENTED_SESSION` = źródło dźwięku): nie kończy
+  się na pauzie, tylko na końcu dźwięku; tekst to segmenty plus ostatni wynik częściowy.
+- Tony idą kanałem rozmowy (`USAGE_VOICE_COMMUNICATION`) po włączeniu mikrofonu słuchawek, bo
+  muzyka grana z zegarka zagłuszała dźwięki telefonu. Z tego samego powodu nazwa sesji po zmianie
+  na zegarku pada 1,3 s później (zegarek gra wtedy swój 2-sekundowy utwór).
+- Zegarek (build 99 i nowsze): utwór ma 2 s i sam staje, więc odtwarzacz zwykle stoi.

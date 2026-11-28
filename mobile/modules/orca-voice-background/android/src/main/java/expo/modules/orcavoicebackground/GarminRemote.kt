@@ -151,15 +151,25 @@ object GarminRemote {
     send(context, mapOf("ack" to event))
     when (event) {
       "hello" -> sendSessions(context, select = true)
-      // A spoken reply to the selected session, sent at once and then read back.
+      // Play/pause, whichever the button shows: the first press starts a reply to the selected
+      // session (a long tone, then the recording), the next one ends it and sends it.
       "pauza", "wznow", "kciuk-gora" -> main.post {
+        if (PhoneVoiceTest.isRecording) {
+          PhoneVoiceTest.stop()
+          return@post
+        }
+        if (PhoneVoiceTest.isBusy) return@post
         val target = paneKey?.let { CarData.session(it) }
         if (target == null) say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
         else PhoneVoiceTest.listen(context, target)
       }
-      // The microphone test from the watch's menu: hears and repeats, sends nothing.
-      "test" -> main.post { PhoneVoiceTest.listen(context, null) }
-      "nastepna", "poprzednia" -> main.post { say(context, session) }
+      // The microphone test from the watch's menu: hears for 7 s and repeats, sends nothing.
+      "test" -> main.post {
+        PhoneVoiceTest.listen(context, null)
+        main.postDelayed({ PhoneVoiceTest.stop() }, 8_500)
+      }
+      // After a skip the watch plays its 2 s track, which holds the headset; the name waits.
+      "nastepna", "poprzednia" -> main.postDelayed({ say(context, session) }, SKIP_SAY_DELAY_MS)
       else -> note(context, "Unhandled watch event $event")
     }
   }
@@ -229,6 +239,7 @@ object GarminRemote {
   }
 
   const val MAX_SESSIONS = 8
+  private const val SKIP_SAY_DELAY_MS = 1_300L
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
