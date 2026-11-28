@@ -28,7 +28,7 @@ Prototyp ma sprawdzić trzy rzeczy:
 
 ## Budowanie
 
-- `pwsh -File voice\garminuild-watch.ps1`: podnosi numer w `watch-build-number.txt`, generuje
+- `pwsh -File voice\garmin\build-watch.ps1`: podnosi numer w `watch-build-number.txt`, generuje
   `source/OrcaVersion.mc` i buduje wersję na kabel (`%TEMP%\orca-remote-build\OrcaRemote.prg`) oraz
   paczkę prywatnej bety do sklepu Connect IQ (`voice\dist\OrcaRemote-beta.iq`, osobny identyfikator
   z `manifest-beta.xml`). Menu Orca Remote na zegarku pokazuje „Wersja: beta w5, data” albo
