@@ -22,7 +22,12 @@ object GarminRemote {
   private const val TAG = "OrcaGarmin"
 
   // The watch app's id from its manifest (the SDK strips dashes, so one form is enough).
-  private val APP_IDS = listOf("95cae03779794fb2a2083a15b2848da5")
+  // The sideloaded build, and the private beta from the Connect IQ store (manifest-beta.xml),
+  // which the watch installs and updates without a cable.
+  private val APP_IDS = listOf("95cae03779794fb2a2083a15b2848da5", "3e4df82c1b0041fbbf44481f2c209d37")
+
+  // The one found installed on the watch; the first until Garmin Connect says.
+  @Volatile private var installedAppId = APP_IDS[0]
 
   private val main = Handler(Looper.getMainLooper())
   private var connectIQ: ConnectIQ? = null
@@ -82,16 +87,20 @@ object GarminRemote {
     for (device in devices) {
       note(context, "${device.friendlyName}: ${runCatching { ciq.getDeviceStatus(device) }.getOrNull()}")
       register(ciq, device, onMessage)
-      try {
-        ciq.getApplicationInfo(APP_IDS[0], device, object : ConnectIQ.IQApplicationInfoListener {
-          override fun onApplicationInfoReceived(app: IQApp) =
-            note(context, "Watch app ${app.status} v${app.version()} on ${device.friendlyName}")
+      for (id in APP_IDS) {
+        try {
+          ciq.getApplicationInfo(id, device, object : ConnectIQ.IQApplicationInfoListener {
+            override fun onApplicationInfoReceived(app: IQApp) {
+              note(context, "Watch app $id ${app.status} v${app.version()} on ${device.friendlyName}")
+              if (app.status == IQApp.IQAppStatus.INSTALLED) installedAppId = id
+            }
 
-          override fun onApplicationNotInstalled(id: String) =
-            note(context, "Watch app not installed on ${device.friendlyName}")
-        })
-      } catch (e: Exception) {
-        note(context, "App info failed: $e")
+            override fun onApplicationNotInstalled(applicationId: String) =
+              note(context, "Watch app $id not installed on ${device.friendlyName}")
+          })
+        } catch (e: Exception) {
+          note(context, "App info failed: $e")
+        }
       }
       try {
         ciq.registerForDeviceEvents(device) { changed, status ->
@@ -105,10 +114,12 @@ object GarminRemote {
   }
 
   private fun register(ciq: ConnectIQ, device: IQDevice, onMessage: ConnectIQ.IQApplicationEventListener) {
-    try {
-      ciq.registerForAppEvents(device, IQApp(APP_IDS[0]), onMessage)
-    } catch (e: Exception) {
-      Log.w(TAG, "Could not listen on ${device.friendlyName}", e)
+    for (id in APP_IDS) {
+      try {
+        ciq.registerForAppEvents(device, IQApp(id), onMessage)
+      } catch (e: Exception) {
+        Log.w(TAG, "Could not listen for $id on ${device.friendlyName}", e)
+      }
     }
   }
 
@@ -219,7 +230,7 @@ object GarminRemote {
       if (watch == null) {
         val ciq = connectIQ ?: return@post
         val device = runCatching { ciq.connectedDevices.orEmpty().firstOrNull() }.getOrNull() ?: return@post
-        watch = device to IQApp(APP_IDS[0])
+        watch = device to IQApp(installedAppId)
       }
       val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
       val index = sessions.indexOfFirst { it.paneKey == RemoteSelection.paneKey }
