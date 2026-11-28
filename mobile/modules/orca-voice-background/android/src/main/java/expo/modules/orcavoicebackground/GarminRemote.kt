@@ -251,7 +251,8 @@ object GarminRemote {
     }
   }
 
-  const val MAX_SESSIONS = 8
+  // Owner, 2026-11-29: 8 left out active sessions; projects hidden or collapsed in Orca stay out.
+  const val MAX_SESSIONS = 20
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
