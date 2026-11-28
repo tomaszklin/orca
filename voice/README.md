@@ -1487,7 +1487,7 @@ liczy się ostatni wynik częściowy (`EXTRA_PARTIAL_RESULTS`); build 91 przez t
 - W dzienniku `garmin-remote.log`: czy usługa ma mikrofon, który mikrofon, najgłośniejsza próbka
   (0 = Android wyciszył mikrofon) i wynik.
 
-## Odpowiedzi z zegarka do sesji (build 93, 2026-11-28)
+## Odpowiedzi z zegarka do sesji (build 94, 2026-11-28)
 
 **Stan: zbudowane, niesprawdzone.** Decyzja właściciela: wysyłać od razu, potem przeczytać, co poszło.
 
@@ -1501,7 +1501,7 @@ liczy się ostatni wynik częściowy (`EXTRA_PARTIAL_RESULTS`); build 91 przez t
 - „Test mikrofonu” w menu zegarka tylko powtarza, co usłyszał.
 - Zegarek nie sprawdza już sieci (`web`); każdy sygnał niesie klucz sesji (`key`).
 
-## Puck.js jako przycisk mówienia (build 93, 2026-11-28)
+## Puck.js jako przycisk mówienia (build 94, 2026-11-28)
 
 Puck.js odpowiada głosem na sesję wybraną na zegarku, czyta i przełącza sesje, a zielonym
 mruganiem mówi, że agent odpisał. Program na Pucka, gesty i wgrywanie: `voice/puck/README.md`.

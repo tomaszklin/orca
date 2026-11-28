@@ -1,4 +1,4 @@
-# Puck.js jako przycisk Orki (od buildu 93, 2026-11-28)
+# Puck.js jako przycisk Orki (od buildu 94, 2026-11-28)
 
 Puck.js (przycisk Bluetooth z Espruino) służy do mówienia do agenta w biegu. Zegarek Garmin pokazuje
 i przełącza sesje, a Puck odpowiada na sesję wybraną na zegarku. Bez zegarka Puck odpowiada na sesję,
