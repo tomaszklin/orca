@@ -192,16 +192,25 @@ object GarminRemote {
     send(context, payload)
   }
 
-  /** The Puck moved to another session ([RemoteSelection]): the watch, if active, moves too. */
+  /**
+   * The Puck moved to another session ([RemoteSelection]): the watch moves too. `show` makes the
+   * watch restart its player, whose title does not follow the phone otherwise. Since a fresh start
+   * of Orca no watch has spoken yet, so the first connected one gets it.
+   */
   fun showSelected() {
     val context = appContext ?: return
     main.post {
-      if (watch == null || System.currentTimeMillis() - watchSeenAt >= WATCH_ACTIVE_MS) return@post
+      if (watch == null) {
+        val ciq = connectIQ ?: return@post
+        val device = runCatching { ciq.connectedDevices.orEmpty().firstOrNull() }.getOrNull() ?: return@post
+        watch = device to IQApp(APP_IDS[0])
+      }
       val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
       val index = sessions.indexOfFirst { it.paneKey == RemoteSelection.paneKey }
       if (index < 0) return@post
       sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
-      send(context, mapOf("sessions" to sentList, "current" to index))
+      note(context, "Puck selection to watch: $index")
+      send(context, mapOf("sessions" to sentList, "current" to index, "show" to 1))
     }
   }
 

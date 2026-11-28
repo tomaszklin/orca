@@ -11,6 +11,7 @@ która ostatnio odpisała.
   na pauzie w mowie, tak jak z zegarka. Podczas trzymania świeci niebieska dioda.
 - **Jedno naciśnięcie:** zatrzymuje czytanie albo czyta ostatnią odpowiedź wybranej sesji.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
+- **Trzy naciśnięcia:** poprzednia sesja.
 - **Zielone mruganie:** agent odpisał. Dioda mruga co 3 sekundy do naciśnięcia (najwyżej 10 minut).
 
 ## Jak to działa

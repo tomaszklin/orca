@@ -25,6 +25,11 @@ class OrcaRemoteApp extends Application.AudioContentProviderApp {
         if (data instanceof Dictionary && data["sessions"] instanceof Array) {
             OrcaSessions.setList(data["sessions"], data["current"]);
             OrcaLog.add("tel lista " + data["sessions"].size() + ", " + OrcaSessions.current());
+            // The Puck chose this session: the player shows a new title only once restarted.
+            if (data["show"] != null && Media has :startPlayback) {
+                OrcaLog.add("tel pokaz");
+                Media.startPlayback(null);
+            }
         } else if (data instanceof Dictionary && data["ack"] != null) {
             OrcaLog.add("tel ok " + data["ack"]);
         } else {

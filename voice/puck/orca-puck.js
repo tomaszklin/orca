@@ -3,7 +3,8 @@
 //
 // Each gesture goes into the Puck's advertisement for 3 seconds:
 // Espruino's manufacturer id 0x0590, then "OR", the gesture and a counter.
-// Gestures: 1 = one press, 2 = two presses, 3 = hold started, 4 = hold ended.
+// Gestures: 1 = one press, 2 = two presses, 3 = hold started, 4 = hold ended,
+// 5 = three presses.
 // Orca calls orcaReplied() over Bluetooth when an agent replied.
 
 var HOLD_MS = 450
@@ -106,7 +107,7 @@ setWatch(
       var n = clicks
       clicks = 0
       flash(LED1, 60)
-      send(n >= 2 ? 2 : 1)
+      send(n >= 3 ? 5 : n === 2 ? 2 : 1)
     }, DOUBLE_MS)
   },
   BTN,

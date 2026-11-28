@@ -32,7 +32,8 @@ import java.util.UUID
  * connects only to light its LED when an agent replied.
  *
  * Gestures: hold = speak a reply to the selected session, sent when the Puck is let go; one press =
- * stop reading, or read the selected session's last reply; two presses = next session.
+ * stop reading, or read the selected session's last reply; two presses = next session, three =
+ * the previous one.
  */
 @SuppressLint("MissingPermission")
 object PuckRemote {
@@ -42,6 +43,7 @@ object PuckRemote {
   private const val DOUBLE = 2
   private const val HOLD = 3
   private const val RELEASE = 4
+  private const val TRIPLE = 5
   private const val PERMISSION_REQUEST = 0x5055
 
   // Espruino's console over Nordic UART: Orca writes one JS call to it.
@@ -140,9 +142,9 @@ object PuckRemote {
         if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
         else CarData.read(RemoteSelection.current()?.paneKey)
       }
-      DOUBLE -> {
+      DOUBLE, TRIPLE -> {
         if (PhoneVoiceTest.isBusy) return
-        val next = RemoteSelection.next()
+        val next = RemoteSelection.step(if (gesture == DOUBLE) 1 else -1)
         GarminRemote.say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.")
       }
     }
@@ -222,12 +224,12 @@ object RemoteSelection {
       ?: sessions.firstOrNull()
   }
 
-  /** Moves to the next session and shows it on the watch. */
-  fun next(): CarData.Session? {
+  /** Moves [by] sessions on (-1: back) and shows the session on the watch. */
+  fun step(by: Int): CarData.Session? {
     val sessions = choices()
     if (sessions.isEmpty()) return null
-    val at = sessions.indexOf(current())
-    val next = sessions[(at + 1) % sessions.size]
+    val at = sessions.indexOf(current()).coerceAtLeast(0)
+    val next = sessions[((at + by) % sessions.size + sessions.size) % sessions.size]
     paneKey = next.paneKey
     GarminRemote.showSelected()
     return next
