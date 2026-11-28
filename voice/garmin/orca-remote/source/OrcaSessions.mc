@@ -80,6 +80,20 @@ module OrcaSessions {
         return _skippedAt;
     }
 
+    var _completedAt = -100000;
+
+    function markComplete() {
+        _completedAt = System.getTimer();
+    }
+
+    function completedAt() {
+        return _completedAt;
+    }
+
+    // A reply runs: from the press of play until pause (or a stop).
+    var replying = false;
+    var replyStartedAt = -100000;
+
     var _skipPressedAt = -100000;
 
     function markSkipPress() {

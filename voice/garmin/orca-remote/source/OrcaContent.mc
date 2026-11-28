@@ -36,20 +36,32 @@ class OrcaContentDelegate extends Media.ContentDelegate {
             // tells a skip from the end of a track.
             OrcaSessions.markSkipPress();
         }
-        // Play starts a reply, pause ends it. Play plays the talk track; a start
-        // of the skip track is the player moving on after a skip, unless no skip
-        // came just before it (the player may replay the current track on play).
+        if (songEvent == Media.SONG_EVENT_COMPLETE) {
+            OrcaSessions.markComplete();
+        }
+        // Play starts a reply, pause ends it. A start right after a skip (next,
+        // previous, also when pressed on a stopped player) or the player opening
+        // is not a press of play; nor is a start while a reply runs (the player
+        // moving from the short track it replayed on to the talk track).
         var now = System.getTimer();
         var talk = OrcaSessions.isTalkRef(refId);
-        var playPressed = (songEvent == Media.SONG_EVENT_START || songEvent == Media.SONG_EVENT_RESUME)
-            && now - _openedAt > 3000 && (talk || now - OrcaSessions.skipPressedAt() > 1500);
-        if (playPressed) {
-            OrcaSignal.send("wznow");
-        } else if (songEvent == Media.SONG_EVENT_PAUSE
-            || (songEvent == Media.SONG_EVENT_STOP && OrcaSessions.isTalkRef(refId))) {
+        var skipped = now - OrcaSessions.skipPressedAt() < 1500 || now - OrcaSessions.skippedAt() < 1500;
+        if (songEvent == Media.SONG_EVENT_START || songEvent == Media.SONG_EVENT_RESUME) {
+            if (now - _openedAt < 3000 || skipped || OrcaSessions.replying) {
+                OrcaLog.add("utwor " + name + (talk ? " (mowa)" : ""));
+            } else {
+                OrcaSessions.replying = true;
+                OrcaSessions.replyStartedAt = now;
+                OrcaSignal.send("wznow");
+            }
+        } else if (songEvent == Media.SONG_EVENT_PAUSE && !talk && OrcaSessions.replying
+            && now - OrcaSessions.replyStartedAt < 2500) {
+            // The short track that play replayed ended; the talk track follows.
+            OrcaLog.add("utwor koniec krotkiego, dalej mowa");
+        } else if (songEvent == Media.SONG_EVENT_PAUSE || (songEvent == Media.SONG_EVENT_STOP && talk)) {
             // A stop of the talk track (the watch put on its cable, the player
-            // left) ends the reply as pause does: build 101 recorded on for its
-            // 3 minutes after the cable stopped the player without a pause.
+            // left) ends the reply as pause does.
+            OrcaSessions.replying = false;
             OrcaSignal.send("pauza");
         } else {
             OrcaLog.add("utwor " + name + (talk ? " (mowa)" : ""));
@@ -113,9 +125,15 @@ class OrcaContentIterator extends Media.ContentIterator {
     }
 
     function next() {
-        // A track ended by itself: the player stops, which leaves the headset
-        // to the phone (a playing watch kept the phone's voice out).
-        if (System.getTimer() - OrcaSessions.skipPressedAt() > 1500) {
+        // A track ended by itself. During a reply the talk track plays on (play
+        // may have replayed the short skip track); otherwise the player stops,
+        // which leaves the headset to the phone.
+        var now = System.getTimer();
+        if (now - OrcaSessions.completedAt() < 1500 || now - OrcaSessions.skipPressedAt() > 1500) {
+            if (OrcaSessions.replying) {
+                OrcaLog.add("koniec utworu, dalej mowa");
+                return content(OrcaSessions.index(), OrcaSessions.TALK);
+            }
             OrcaLog.add("koniec utworu, stop");
             return null;
         }

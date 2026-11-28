@@ -57,6 +57,7 @@ object PhoneVoiceTest {
   private var recognizer: SpeechRecognizer? = null
   private var record: AudioRecord? = null
   private var focus: AudioFocusRequest? = null
+  private var listenContext: Context? = null
 
   // The recording reached its 3 minutes: said instead of "nothing heard".
   private var timedOut = false
@@ -73,6 +74,7 @@ object PhoneVoiceTest {
   /** [pushToTalk]: the Puck is held; letting it go ([release]) ends the reply, as [stop] does. */
   @Suppress("UNUSED_PARAMETER")
   fun listen(context: Context, to: CarData.Session?, pushToTalk: Boolean = false) {
+    listenContext = context.applicationContext
     if (isBusy) return
     busy = true
     busySince = System.currentTimeMillis()
@@ -106,6 +108,12 @@ object PhoneVoiceTest {
     isRecording = false
     pumping = false
     val speech = recognizer
+    // Ended before the tone, while nothing records yet: nothing to send. Build 104 waited here
+    // for a recognizer that never started and ignored every press for 4 minutes.
+    if (speech == null && record == null) {
+      listenContext?.let { finish(it, null, "Anulowano") }
+      return
+    }
     // The end of the audio closes the recognizer's session; this is in case it does not.
     main.postDelayed({ if (recognizer === speech) speech?.stopListening() }, 4_000)
   }
