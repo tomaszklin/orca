@@ -56,7 +56,15 @@ object PhoneVoiceTest {
     target = to
     holding = pushToTalk
     GarminRemote.note(context, "Voice test: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
-    GarminRemote.say(context, if (to == null) "Słucham" else "${to.title}, słucham") { record(context) }
+    // A short tone instead of "<session>, słucham": the spoken prompt added a second or two to
+    // every reply, and the session's name is heard when it is chosen and in "Wysłałem do …".
+    runCatching {
+      android.media.ToneGenerator(AudioManager.STREAM_MUSIC, 80).also { tone ->
+        tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 200)
+        main.postDelayed({ tone.release() }, 600)
+      }
+    }
+    main.postDelayed({ record(context) }, 250)
   }
 
   /**

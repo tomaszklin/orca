@@ -11,10 +11,9 @@ module OrcaSessions {
     const KEY_INDEX = "index";
     const KEY_REF = "ref";
     const KEY_REF_URL = "refUrl";
-    // 44.1 kHz stereo MP3 on the fork's garmin-assets branch. The first track
-    // (22 kHz mono, 16 kb/s) downloaded but never played: no start or pause
-    // events ever came. A new address makes the watch download again.
-    const TRACK_URL = "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@8806bd22093cf84efac65495ded3fa5c34a89f78/orca-remote-track-44k.mp3";
+    // 2 s, 44.1 kHz stereo MP3 (a tick, then silence) on the fork's
+    // garmin-assets branch. A new address makes the watch download again.
+    const TRACK_URL = "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@366f77d5ba1e88d10a72338cab951ae47026ec5f/orca-remote-tick-2s.mp3";
 
     function list() {
         var l = Storage.getValue(KEY_LIST);
@@ -79,6 +78,16 @@ module OrcaSessions {
 
     function skippedAt() {
         return _skippedAt;
+    }
+
+    var _skipPressedAt = -100000;
+
+    function markSkipPress() {
+        _skipPressedAt = System.getTimer();
+    }
+
+    function skipPressedAt() {
+        return _skipPressedAt;
     }
 
     // The one downloaded track every session plays (a short tick, then silence).

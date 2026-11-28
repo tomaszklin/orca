@@ -1,6 +1,6 @@
-// The player side: every session is the same downloaded track under the
-// session's name. Next and previous select a session; pause, resume or thumbs
-// up make Orca on the phone listen for a reply to it.
+// The player side: every session is the same 2 s track under the session's
+// name, which stops by itself. Next and previous select a session; play,
+// pause, resume or thumbs up make Orca on the phone listen for a reply to it.
 
 import Toybox.Lang;
 import Toybox.Media;
@@ -36,6 +36,11 @@ class OrcaContentDelegate extends Media.ContentDelegate {
         var now = System.getTimer();
         var startPressed = songEvent == Media.SONG_EVENT_START
             && now - _openedAt > 5000 && now - OrcaSessions.skippedAt() > 3000;
+        if (songEvent == Media.SONG_EVENT_SKIP_NEXT || songEvent == Media.SONG_EVENT_SKIP_PREVIOUS) {
+            // The press comes before the iterator's next() or previous(), which
+            // tells a skip from the end of the 2 s track.
+            OrcaSessions.markSkipPress();
+        }
         if (songEvent == Media.SONG_EVENT_PAUSE || songEvent == Media.SONG_EVENT_RESUME) {
             OrcaSignal.send(name);
         } else if (startPressed) {
@@ -94,7 +99,7 @@ class OrcaContentIterator extends Media.ContentIterator {
     }
 
     function repeatMode() {
-        return Media.REPEAT_MODE_ONE;
+        return Media.REPEAT_MODE_OFF;
     }
 
     function get() {
@@ -102,6 +107,12 @@ class OrcaContentIterator extends Media.ContentIterator {
     }
 
     function next() {
+        // The 2 s track ended by itself: the player stops, which leaves the
+        // headset to the phone (a playing watch kept the phone's voice out).
+        if (System.getTimer() - OrcaSessions.skipPressedAt() > 1500) {
+            OrcaLog.add("koniec utworu, stop");
+            return null;
+        }
         var i = OrcaSessions.wrap(OrcaSessions.index() + 1);
         OrcaSessions.setIndex(i);
         OrcaSessions.markSkip();
