@@ -145,6 +145,8 @@ object GarminRemote {
     lastMessageAt = now
     watch = device to app
     watchSeenAt = now
+    // The Puck replies to the session the watch shows.
+    if (paneKey != null) RemoteSelection.paneKey = paneKey
     // Tells the watch's log that the phone got it, whatever happens next.
     send(context, mapOf("ack" to event))
     when (event) {
@@ -190,6 +192,19 @@ object GarminRemote {
     send(context, payload)
   }
 
+  /** The Puck moved to another session ([RemoteSelection]): the watch, if active, moves too. */
+  fun showSelected() {
+    val context = appContext ?: return
+    main.post {
+      if (watch == null || System.currentTimeMillis() - watchSeenAt >= WATCH_ACTIVE_MS) return@post
+      val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
+      val index = sessions.indexOfFirst { it.paneKey == RemoteSelection.paneKey }
+      if (index < 0) return@post
+      sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
+      send(context, mapOf("sessions" to sentList, "current" to index))
+    }
+  }
+
   /** CarData changed: a watch heard from in the last hours gets the new list. */
   fun sessionsChanged() {
     val context = appContext ?: return
@@ -200,7 +215,7 @@ object GarminRemote {
     }
   }
 
-  private const val MAX_SESSIONS = 8
+  const val MAX_SESSIONS = 8
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
   private val afterSpeech = mutableMapOf<String, () -> Unit>()

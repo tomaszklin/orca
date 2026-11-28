@@ -1,0 +1,116 @@
+// Orca Puck: the Puck.js button for Orca Voice (mobile/.../PuckRemote.kt).
+// Upload with the Espruino Web IDE and save to flash (see README.md).
+//
+// Each gesture goes into the Puck's advertisement for 3 seconds:
+// Espruino's manufacturer id 0x0590, then "OR", the gesture and a counter.
+// Gestures: 1 = one press, 2 = two presses, 3 = hold started, 4 = hold ended.
+// Orca calls orcaReplied() over Bluetooth when an agent replied.
+
+var HOLD_MS = 450
+var DOUBLE_MS = 350
+var BURST_MS = 3000
+
+var count = 0
+var burstTimer
+var holdTimer
+var clickTimer
+var clicks = 0
+var held = false
+var blinkTimer
+
+function advertise(gesture, interval) {
+  NRF.setAdvertising(
+    {},
+    {
+      manufacturer: 0x0590,
+      manufacturerData: [0x4f, 0x52, gesture, count],
+      interval: interval
+    }
+  )
+}
+
+function send(gesture) {
+  count = (count + 1) & 255
+  advertise(gesture, 20)
+  if (burstTimer) {
+    clearTimeout(burstTimer)
+  }
+  burstTimer = setTimeout(function () {
+    burstTimer = undefined
+    advertise(0, 500)
+  }, BURST_MS)
+}
+
+function flash(led, ms) {
+  led.set()
+  setTimeout(function () {
+    led.reset()
+  }, ms)
+}
+
+function stopBlink() {
+  if (blinkTimer) {
+    clearInterval(blinkTimer)
+  }
+  blinkTimer = undefined
+  LED2.reset()
+}
+
+// An agent replied: blink green every 3 seconds, for up to 10 minutes or until pressed.
+// eslint-disable-next-line no-unused-vars -- Orca calls it over Bluetooth.
+function orcaReplied() {
+  stopBlink()
+  var left = 200
+  flash(LED2, 150)
+  blinkTimer = setInterval(function () {
+    if (--left <= 0) {
+      return stopBlink()
+    }
+    flash(LED2, 80)
+  }, 3000)
+}
+
+setWatch(
+  function (e) {
+    stopBlink()
+    if (e.state) {
+      holdTimer = setTimeout(function () {
+        holdTimer = undefined
+        held = true
+        clicks = 0
+        if (clickTimer) {
+          clearTimeout(clickTimer)
+        }
+        clickTimer = undefined
+        LED3.set() // blue while talking
+        send(3)
+      }, HOLD_MS)
+      return
+    }
+    if (holdTimer) {
+      clearTimeout(holdTimer)
+      holdTimer = undefined
+    }
+    if (held) {
+      held = false
+      LED3.reset()
+      send(4)
+      return
+    }
+    clicks++
+    if (clickTimer) {
+      clearTimeout(clickTimer)
+    }
+    clickTimer = setTimeout(function () {
+      clickTimer = undefined
+      var n = clicks
+      clicks = 0
+      flash(LED1, 60)
+      send(n >= 2 ? 2 : 1)
+    }, DOUBLE_MS)
+  },
+  BTN,
+  { edge: 'both', repeat: true, debounce: 30 }
+)
+
+advertise(0, 500)

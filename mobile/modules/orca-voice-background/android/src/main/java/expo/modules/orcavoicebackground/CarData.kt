@@ -100,6 +100,9 @@ object CarData {
     val first = updatedAt == 0L
     updatedAt = System.currentTimeMillis()
     if (first || next != snapshot) {
+      // A new agent reply: the Puck's LED blinks green.
+      val newest = next.recent.firstOrNull()?.id
+      if (!first && newest != null && newest != snapshot.recent.firstOrNull()?.id) PuckRemote.agentReplied()
       snapshot = next
       redraw()
       CarMediaBrowser.refresh()

@@ -41,7 +41,13 @@ class OrcaVoiceBackgroundModule : Module() {
         ReadAloudOutput.watch(it)
         UpdateInstaller.dismissUpdated(it)
         GarminRemote.start(it)
+        PuckRemote.start(it, appContext.currentActivity)
       }
+    }
+
+    // Again on screen: the "Nearby devices" answer, or Bluetooth turned on since, starts the Puck.
+    OnActivityEntersForeground {
+      appContext.reactContext?.let { PuckRemote.start(it, appContext.currentActivity) }
     }
 
     /** What Orca's Android Auto screens show, as JSON: hosts, sessions, recent and live. */

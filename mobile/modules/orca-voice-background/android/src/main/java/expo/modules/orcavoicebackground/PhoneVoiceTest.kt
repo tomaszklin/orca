@@ -43,14 +43,36 @@ object PhoneVoiceTest {
   /** The session a reply goes to; null for the microphone test, which sends nothing. */
   private var target: CarData.Session? = null
 
-  fun listen(context: Context, to: CarData.Session?) {
+  // The Puck's hold-to-talk: recording ends when the Puck is let go, not on a pause in speech.
+  private var holding = false
+
+  val isBusy get() = busy && System.currentTimeMillis() - busySince < 60_000
+
+  fun listen(context: Context, to: CarData.Session?, pushToTalk: Boolean = false) {
     // A test that never finished (a speech engine that never answered) frees itself after a minute.
     if (busy && System.currentTimeMillis() - busySince < 60_000) return
     busy = true
     busySince = System.currentTimeMillis()
     target = to
+    holding = pushToTalk
     GarminRemote.note(context, "Voice test: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
     GarminRemote.say(context, if (to == null) "Słucham" else "${to.title}, słucham") { record(context) }
+  }
+
+  /**
+   * The Puck was let go. While recording, the reply ends a moment later; let go before the
+   * prompt finished, it ends on a pause in speech as from the watch.
+   */
+  fun release() {
+    if (!busy || !holding) return
+    holding = false
+    val speech = recognizer ?: return
+    main.postDelayed({
+      if (recognizer === speech) {
+        pumping = false
+        speech.stopListening()
+      }
+    }, 400)
   }
 
   @SuppressLint("MissingPermission")
@@ -113,6 +135,8 @@ object PhoneVoiceTest {
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
+    // Held Puck: longer pauses are allowed (recognizers may ignore this and stop sooner).
+    if (holding) intent.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 5_000L)
     val speech = SpeechRecognizer.createSpeechRecognizer(context)
     recognizer = speech
     // Build 91 heard the recognizer finish with speech and still got no text in the final
@@ -140,7 +164,8 @@ object PhoneVoiceTest {
       }
 
       override fun onEndOfSpeech() {
-        pumping = false
+        // With the Puck held, a pause is not the end: the recognizer may still stop on its own.
+        if (!holding) pumping = false
       }
 
       override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -156,6 +181,7 @@ object PhoneVoiceTest {
     main.post {
       if (!busy) return@post
       pumping = false
+      holding = false
       runCatching { record?.stop() }
       record?.release()
       record = null

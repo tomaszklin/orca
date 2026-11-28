@@ -1500,3 +1500,10 @@ liczy się ostatni wynik częściowy (`EXTRA_PARTIAL_RESULTS`); build 91 przez t
   „Wysłałem do <sesja>: <tekst>” albo powód, czemu nie poszło, z treścią.
 - „Test mikrofonu” w menu zegarka tylko powtarza, co usłyszał.
 - Zegarek nie sprawdza już sieci (`web`); każdy sygnał niesie klucz sesji (`key`).
+
+## Puck.js jako przycisk mówienia (build 93, 2026-11-28)
+
+Puck.js odpowiada głosem na sesję wybraną na zegarku, czyta i przełącza sesje, a zielonym
+mruganiem mówi, że agent odpisał. Program na Pucka, gesty i wgrywanie: `voice/puck/README.md`.
+Telefon: `PuckRemote.kt` (skanowanie ogłoszeń Bluetooth) i `RemoteSelection` (sesja wspólna
+z zegarkiem).
