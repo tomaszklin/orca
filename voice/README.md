@@ -1796,3 +1796,15 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   Orki. Gdy Shizuku nie działa albo odmówi, aktualizacja idzie jak dotąd przez UnknownAuto.
 - `canInstallUpdates` jest prawdą także przy samym Shizuku, bo uprawnienie „Instalowanie
   nieznanych aplikacji” jest wtedy niepotrzebne.
+
+## Rdzeń pilotów, krok 1 (build 131, 2026-11-29)
+
+- Właściciel zgodził się na przebudowę z `voice/ARCHITECTURE.md` („Po przebudowie”): jeden rdzeń
+  pilotów, z którym rozmawia każdy pilot.
+- Nowy `RemoteHub.kt` ma listę poleceń (`RemoteCommand`): czytaj ostatnią, stop, wybór sesji, powiedz,
+  która wybrana, nagraj odpowiedź (do wybranej sesji, do routera albo do wskazanej sesji), przekaż
+  do routera, zakończ odpowiedź i test mikrofonu. Rdzeń na razie woła ten sam kod, który piloty
+  wołały same, więc działają tak samo jak wcześniej.
+- Puck, zegarek i przytrzymanie słuchawek wysyłają już polecenia do rdzenia zamiast do
+  `PhoneVoiceTest`, `RemoteSelection` i `ReadAloudControls`. Auto zostaje na razie bez zmian.
+- Dziennik na ekranie „Remote controls” pokazuje każde polecenie, np. „Puck → RecordReply(selected)”.

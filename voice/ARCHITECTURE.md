@@ -1,6 +1,6 @@
 # Jak części forka ze sobą rozmawiają
 
-Stan z 2026-11-29 (build 125). Fork zmienia tylko aplikację na telefon, a na komputerze działa
+Stan z 2026-11-29 (build 131, pierwszy krok przebudowy). Fork zmienia tylko aplikację na telefon, a na komputerze działa
 oficjalna Orka. Historia zmian, z powodami decyzji, jest w [README.md](README.md). Szczegóły zegarka
 są w [garmin/README.md](garmin/README.md), a Pucka w [puck/README.md](puck/README.md).
 
@@ -40,6 +40,7 @@ flowchart TB
     end
     subgraph CORE["Części wspólne"]
       direction LR
+      HUB["RemoteHub<br/>polecenia pilotów"]
       SEL["RemoteSelection<br/>wybrana sesja"]
       VOICE["PhoneVoiceTest<br/>nagranie odpowiedzi"]
       CTL["ReadAloudControls<br/>polecenia czytnika"]
@@ -73,13 +74,14 @@ flowchart TB
   A --> CAR
   T -->|przycisk Read, ustawienia| RD
 
-  GR --> SEL
-  PR --> SEL
-  HV --> SEL
-  GR --> VOICE
-  PR --> VOICE
-  HV --> VOICE
-  PR --> CTL
+  GR --> HUB
+  PR --> HUB
+  HV --> HUB
+  HUB --> SEL
+  HUB --> VOICE
+  HUB --> CTL
+  HUB --> CD
+  HUB --> LOG
   MS --> CTL
   CAR --> CTL
   VOICE --> CD
@@ -91,7 +93,7 @@ flowchart TB
   CD -.->|woła wprost| GR
   CD -.->|woła wprost| PR
   CD -.->|woła wprost| CAR
-  PR -.->|woła wprost| GR
+  PR -.->|dziennik| GR
   VOICE -.->|woła wprost| HV
 
   CTL --> BR
@@ -176,12 +178,14 @@ czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej se
    `GarminRemote.sessionsChanged()` i `CarMediaBrowser.refresh()`. Każdy nowy pilot wymaga zmiany w
    `CarData`. Jako słuchacze (`attach`) zapisują się tylko ekrany auta.
 3. Wspólne nagranie odpowiedzi to `PhoneVoiceTest` („Test” zostało w nazwie z prototypu). Woła
-   wprost `ReplyCall`, czyli część słuchawek.
+   wprost `ReplyCall`, czyli część słuchawek. Od buildu 131 zegarek, Puck i słuchawki nie wołają
+   go same, tylko przez `RemoteHub`.
 4. Wspólny dziennik i mówienie do właściciela są w module zegarka. Z `GarminRemote.note` i
    `GarminRemote.say` korzystają Puck, słuchawki, nagranie i tryb testu.
 5. Wybrana sesja (`RemoteSelection`) jest w pliku Pucka i ma limit zegarka
    (`GarminRemote.MAX_SESSIONS`).
-6. Puck woła zegarek wprost: `GarminRemote.showSelected`, `say` i `note`.
+6. Puck wołał zegarek wprost: `GarminRemote.showSelected`, `say` i `note`. Od buildu 131 woła tylko
+   `note` (dziennik), a wybór sesji i mówienie idą przez `RemoteHub`.
 7. Zdarzenia i funkcje mostu mają nazwy od auta (`onCarReply`, `carReplyResult`, `setCarData`),
    choć korzysta z nich każdy pilot.
 8. Każdy pilot ma gesty zaszyte w kodzie: Puck ma przytrzymanie i 1–3 naciśnięcia, zegarek ma
@@ -364,7 +368,9 @@ tylko JS, router jest zwykłą sesją, a czytnik ma jedną drogę poleceń.
 
 Każdy krok to osobny build, sprawdzony na biegu albo w aucie.
 
-1. `RemoteHub` z listą poleceń, który na razie woła obecny kod. Działanie się nie zmienia.
+1. **Zrobione w buildzie 131:** `RemoteHub` z listą poleceń, który na razie woła obecny kod.
+   Działanie się nie zmienia. Zegarek, Puck i słuchawki wysyłają już polecenia do rdzenia, a auto
+   jeszcze nie. Dziennik pokazuje każde polecenie, np. „Puck → Select(+1)”.
 2. Wybrana sesja, dziennik, mówienie i tryb testu przechodzą do rdzenia.
 3. `CarData` przestaje wołać piloty po nazwie, a piloty słuchają stanu.
 4. Nowe nazwy: `SessionHub`, `VoiceReply`, `onRemote*` (także w JS).

@@ -68,7 +68,7 @@ object PuckRemote {
   private var pressAt = 0L
   private val toRouter = Runnable {
     val context = appContext ?: return@Runnable
-    CarData.sessions.firstOrNull { it.router }?.let { PhoneVoiceTest.toRouter(context, it) }
+    RemoteHub.command(context, RemoteCommand.SendToRouter, "Puck")
   }
   private var puck: BluetoothDevice? = null
 
@@ -149,27 +149,22 @@ object PuckRemote {
     // By name, as the owner reads the log on the phone ("gesture 7" told him nothing).
     GarminRemote.note(context, "Puck: ${RemoteTest.puckName(gesture)}")
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
-    if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
+    if (gesture != RELEASE && RemoteHub.recording) {
+      RemoteHub.command(context, RemoteCommand.FinishReply, "Puck")
+      return
+    }
     // While Orca talks, any short press (one, two or three) stops it and does nothing else
     // (owner, 2026-11-29: presses did not stop it). Orca has two voices: the reader, and
     // Orca Remote's own ("Wysłałem do …"), during which the presses used to be ignored.
-    if (gesture in STOPS_READING) {
-      val reading = CarData.readerState == "reading"
-      val speaking = GarminRemote.isSpeaking()
-      if (reading || speaking) {
-        GarminRemote.note(context, "Puck: stop (reader $reading, own voice $speaking)")
-        if (reading) ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
-        if (speaking) GarminRemote.stopSpeaking()
-        return
-      }
+    if (gesture in STOPS_READING && RemoteHub.talking) {
+      RemoteHub.command(context, RemoteCommand.StopReading, "Puck")
+      return
     }
     when (gesture) {
       HOLD -> {
         val now = SystemClock.elapsedRealtime()
         if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
-        val target = RemoteSelection.current()
-        if (target == null) return GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
-        PhoneVoiceTest.listen(context, target, pushToTalk = true)
+        if (!RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Selected), "Puck")) return
         main.removeCallbacks(toRouter)
         main.postDelayed(toRouter, (pressAt + ROUTER_HOLD_MS - now).coerceAtLeast(0L))
       }
@@ -177,25 +172,12 @@ object PuckRemote {
       // press ends it. The Puck reports each press at once, before it knows the gesture.
       RELEASE -> main.removeCallbacks(toRouter)
       PRESS -> pressAt = SystemClock.elapsedRealtime()
-      CLICK -> {
-        if (PhoneVoiceTest.isBusy) return
-        if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
-        else CarData.read(RemoteSelection.current()?.paneKey)
-      }
-      WHICH -> {
-        if (PhoneVoiceTest.isBusy) return
-        val selected = RemoteSelection.current()
-        GarminRemote.say(context, selected?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
-      }
+      // A press while Orca talks only stopped it, above.
+      CLICK -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.ReadLast, "Puck")
+      WHICH -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.SaySelected, "Puck")
       DOUBLE, TRIPLE -> {
-        if (PhoneVoiceTest.isBusy) return
-        val next = RemoteSelection.step(if (gesture == DOUBLE) 1 else -1)
-        // The name first, the watch after: restarting the watch's player held the speech up
-        // for 5 to 9 seconds (log, 2026-11-29). A press that cuts the name short moves on, and
-        // only the last name said moves the watch.
-        GarminRemote.say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.") {
-          GarminRemote.showSelected()
-        }
+        if (RemoteHub.busy) return
+        RemoteHub.command(context, RemoteCommand.Select(if (gesture == DOUBLE) 1 else -1), "Puck")
       }
     }
   }

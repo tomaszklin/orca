@@ -20,6 +20,8 @@ import java.util.Locale
  */
 object GarminRemote {
   private const val TAG = "OrcaGarmin"
+  // The watch's name in the remotes' log.
+  private const val WATCH = "Zegarek"
 
   // The watch app's id from its manifest (the SDK strips dashes, so one form is enough).
   // The sideloaded build, and the private beta from the Connect IQ store (manifest-beta.xml),
@@ -170,22 +172,21 @@ object GarminRemote {
       // Play starts a reply to the selected session (a long tone, then the recording); pause
       // ends it and sends it. A play during a recording ends it too, in case the watch's button
       // got out of step.
-      "pauza" -> main.post { if (PhoneVoiceTest.isRecording) PhoneVoiceTest.stop() }
+      "pauza" -> main.post {
+        if (RemoteHub.recording) RemoteHub.command(context, RemoteCommand.FinishReply, WATCH)
+      }
       "wznow", "kciuk-gora" -> main.post {
-        if (PhoneVoiceTest.isRecording) {
-          PhoneVoiceTest.stop()
+        if (RemoteHub.recording) {
+          RemoteHub.command(context, RemoteCommand.FinishReply, WATCH)
           return@post
         }
-        if (PhoneVoiceTest.isBusy) return@post
+        if (RemoteHub.busy) return@post
         val target = paneKey?.let { key -> CarData.session(key) ?: newSession?.takeIf { it.paneKey == key } }
         if (target == null) say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
-        else PhoneVoiceTest.listen(context, target)
+        else RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(target)), WATCH)
       }
       // The microphone test from the watch's menu: hears for 7 s and repeats, sends nothing.
-      "test" -> main.post {
-        PhoneVoiceTest.listen(context, null)
-        main.postDelayed({ PhoneVoiceTest.stop() }, 8_500)
-      }
+      "test" -> main.post { RemoteHub.command(context, RemoteCommand.MicrophoneTest, WATCH) }
       // The watch shows the session's name; saying it too was noise (owner, 2026-11-28).
       "nastepna", "poprzednia" -> Unit
       // "+ Nowa sesja" in a project's folder: a new Claude chat there, as the car's "Nowa sesja"
@@ -208,7 +209,9 @@ object GarminRemote {
           sendSessions(context, select = true)
           // The first message at once: the long tone, then the recording; the watch's pause
           // sends it (owner, 2026-11-29: choosing "+ Nowa sesja" should start recording).
-          if (!PhoneVoiceTest.isBusy) PhoneVoiceTest.listen(context, made)
+          if (!RemoteHub.busy) {
+            RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(made)), WATCH)
+          }
         }
       }
       else -> note(context, "Unhandled watch event $event")

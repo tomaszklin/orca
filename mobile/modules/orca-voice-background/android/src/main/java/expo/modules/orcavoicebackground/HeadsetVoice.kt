@@ -38,10 +38,11 @@ internal object HeadsetVoice {
     )
     if (RemoteTest.headset(context, "trzymanie 2 s")) return
     // During a reply the headset is in a call, where Android does not pass the hold on.
-    if (PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
-    if (PhoneVoiceTest.isBusy) return
-    val target = CarData.sessions.firstOrNull { it.router && it.canReply } ?: RemoteSelection.current()
-    if (target == null) GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
-    else PhoneVoiceTest.listen(context, target, pushToTalk = true)
+    if (RemoteHub.recording) {
+      RemoteHub.command(context, RemoteCommand.FinishReply, "Słuchawki")
+      return
+    }
+    if (RemoteHub.busy) return
+    RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.RouterOrSelected), "Słuchawki")
   }
 }
