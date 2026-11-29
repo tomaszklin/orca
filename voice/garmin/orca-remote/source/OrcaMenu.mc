@@ -104,13 +104,17 @@ module OrcaFolders {
     function showSessions(project) {
         var menu = new WatchUi.Menu2({:title => project});
         var list = OrcaSessions.list();
+        var hostKey = null;
         for (var i = 0; i < list.size(); i++) {
             if (list[i][2].equals(project)) {
                 var mark = i == OrcaSessions.index() ? "wybrana" : null;
                 menu.addItem(new WatchUi.MenuItem(list[i][1], mark, i, null));
+                hostKey = list[i][0];
             }
         }
-        WatchUi.pushView(menu, new OrcaSessionsDelegate(), WatchUi.SLIDE_LEFT);
+        // A new Claude chat in this project, last in the list (owner, 2026-11-29).
+        menu.addItem(new WatchUi.MenuItem("+ Nowa sesja", "w tym projekcie", :new, null));
+        WatchUi.pushView(menu, new OrcaSessionsDelegate(project, hostKey), WatchUi.SLIDE_LEFT);
     }
 }
 
@@ -125,14 +129,25 @@ class OrcaProjectsDelegate extends WatchUi.Menu2InputDelegate {
 }
 
 class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
-    function initialize() {
+    var _project;
+    var _hostKey;
+
+    function initialize(project, hostKey) {
         Menu2InputDelegate.initialize();
+        _project = project;
+        _hostKey = hostKey;
     }
 
     function onSelect(item) {
-        OrcaSessions.setIndex(item.getId());
-        // The phone takes the selection from the key every signal carries.
-        OrcaSignal.send("wybor");
+        if (item.getId() == :new) {
+            // The phone makes the chat (on the host of this project's sessions),
+            // says so, and sends a list with the new session selected.
+            OrcaSignal.sendNew(_project, _hostKey);
+        } else {
+            OrcaSessions.setIndex(item.getId());
+            // The phone takes the selection from the key every signal carries.
+            OrcaSignal.send("wybor");
+        }
         // Back to the provider's menu, two levels up.
         WatchUi.popView(WatchUi.SLIDE_RIGHT);
         WatchUi.popView(WatchUi.SLIDE_RIGHT);

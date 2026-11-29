@@ -172,7 +172,7 @@ object GarminRemote {
           return@post
         }
         if (PhoneVoiceTest.isBusy) return@post
-        val target = paneKey?.let { CarData.session(it) }
+        val target = paneKey?.let { key -> CarData.session(key) ?: newSession?.takeIf { it.paneKey == key } }
         if (target == null) say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
         else PhoneVoiceTest.listen(context, target)
       }
@@ -183,6 +183,26 @@ object GarminRemote {
       }
       // The watch shows the session's name; saying it too was noise (owner, 2026-11-28).
       "nastepna", "poprzednia" -> Unit
+      // "+ Nowa sesja" in a project's folder: a new Claude chat there, as the car's "Nowa sesja"
+      // makes, selected on the watch for its first message (owner, 2026-11-29).
+      "nowa" -> main.post {
+        val hostId = paneKey?.let { CarData.session(it)?.hostId }
+        if (hostId == null) {
+          say(context, "Nie wiem, na którym komputerze. Otwórz Orkę na telefonie.")
+          return@post
+        }
+        CarData.newSession(hostId, session, false) { ok, value ->
+          note(context, "New session in $session: $ok $value")
+          if (!ok) {
+            say(context, "Nie udało się utworzyć sesji. $value")
+            return@newSession
+          }
+          newSession = CarData.Session(value, hostId, session, "Nowa sesja", "", null, true)
+          RemoteSelection.paneKey = value
+          sendSessions(context, select = true)
+          say(context, "Nowa sesja w $session. Naciśnij play i powiedz pierwszą wiadomość.")
+        }
+      }
       else -> note(context, "Unhandled watch event $event")
     }
   }
@@ -204,15 +224,21 @@ object GarminRemote {
    * moves the watch to the chosen session ([RemoteSelection]: the watch's or the Puck's last
    * choice, else the session whose reply came last).
    */
+  // A chat made from the watch, under its temporary key until the computer lists it.
+  private var newSession: CarData.Session? = null
+
   fun sendSessions(context: Context, select: Boolean) {
-    val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
+    val listed = CarData.sessions.filter { it.canReply }
+    val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
+    val sessions = (listOfNotNull(fresh) + listed).take(MAX_SESSIONS)
     val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
     if (!select && list == sentList) return
     sentList = list
     // The session already chosen (on the watch or the Puck) wins over the last reply: build 93
     // sent the last reply's session on every hello, and each restart of the watch's player by a
     // Puck choice jumped back to it (watch log 2026-11-28 19:30).
-    val chosen = RemoteSelection.current()?.paneKey
+    val chosen = RemoteSelection.paneKey?.takeIf { key -> sessions.any { it.paneKey == key } }
+      ?: RemoteSelection.current()?.paneKey
     val payload = mutableMapOf<String, Any?>("sessions" to list)
     if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == chosen }.coerceAtLeast(0)
     note(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
