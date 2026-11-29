@@ -20,6 +20,19 @@ var clicks = 0
 var held = false
 var talking = false
 var blinkTimer
+// The last presses, to tune HOLD_MS and DOUBLE_MS: "g" = ms since the last release,
+// "d" = ms held. Read it over the console: print(pressLog.join(" ")).
+var pressLog = []
+
+function logPress(kind, e) {
+  if (e.lastTime === undefined) {
+    return
+  }
+  pressLog.push(kind + Math.round((e.time - e.lastTime) * 1000))
+  if (pressLog.length > 60) {
+    pressLog.shift()
+  }
+}
 
 function advertise(gesture, interval) {
   NRF.setAdvertising(
@@ -76,6 +89,7 @@ function orcaReplied() {
 setWatch(
   function (e) {
     stopBlink()
+    logPress(e.state ? 'g' : 'd', e)
     if (e.state) {
       send(7)
       flash(LED1, 40) // at once: the Puck heard the press
