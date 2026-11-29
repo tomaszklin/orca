@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { UpdateDownloadEvent } from '../speech/voice-native-module'
 import { createVoiceUpdateInstaller } from './voice-update-installer'
 
-const URL_A = 'https://github.com/tomaszklin/orca-voice/releases/download/voice-b44/a.apk'
+const URL_A = 'https://github.com/tomaszklin/orca/releases/download/voice-b44/a.apk'
 
 function harness(opts: { allowed?: boolean; moduleMissing?: boolean } = {}) {
   let emit: (event: UpdateDownloadEvent) => void = () => {}
@@ -75,9 +75,7 @@ describe('the in-app update', () => {
     const h = harness()
     h.installer.install(URL_A)
     h.done()
-    h.installer.install(
-      'https://github.com/tomaszklin/orca-voice/releases/download/voice-b45/b.apk'
-    )
+    h.installer.install('https://github.com/tomaszklin/orca/releases/download/voice-b45/b.apk')
     expect(h.native.installUpdate).toHaveBeenCalledTimes(2)
   })
 

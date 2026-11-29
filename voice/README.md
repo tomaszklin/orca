@@ -1,8 +1,19 @@
-# Orca Voice — własna wersja Orca Mobile z czytaniem odpowiedzi
+# Orca — własna wersja Orca Mobile (dawniej Orca Voice)
 
 Fork [stablyai/orca](https://github.com/stablyai/orca) (licencja MIT), gałąź `voice`. Od 2026-10-25
-publiczny: [tomaszklin/orca-voice](https://github.com/tomaszklin/orca-voice), APK w Releases.
+publiczny: [tomaszklin/orca](https://github.com/tomaszklin/orca) (do 2026-11-29 `tomaszklin/orca-voice`;
+GitHub przekierowuje starą nazwę, więc starsze buildy dalej się aktualizują), APK w Releases.
 Zmieniona jest **tylko aplikacja na telefon**. Desktop zostaje oficjalny i aktualizuje się sam.
+
+**Nazwa (2026-11-29, prośba właściciela):** projekt to już dużo więcej niż czytanie na głos, więc
+nazywa się „Orca”: tak w Orce na komputerze (krótka nazwa jest łatwiejsza dla routera) i na GitHubie.
+Techniczne nazwy zostają, bo zależą od nich starsze buildy i aktualizacja z upstream: gałąź `voice`,
+znaczniki `voice-b<N>` (starsze buildy szukają pod nimi APK), pliki `orca-voice-*.apk`, moduł
+`orca-voice-background`, oznaczenia `Orca Voice fork:` w kodzie i przedrostek commitów `Orca Voice:`.
+Od następnego buildu po 124 odtwarzacz (powiadomienie, ekran auta) podpisuje czytanie „Orca”, nie
+„Orca Voice”, a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder
+`E:\Projects\OrcaVoice` na razie zostaje: przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w
+swoim stanie ścieżkę projektu.
 
 Powód (2026-10-18): Orca nie ma czytania odpowiedzi agenta na głos (prośba
 [#15817](https://github.com/stablyai/orca/issues/15817) bez odzewu). Obejście przez ntfy + SpeakThat!
@@ -935,19 +946,19 @@ kończy się „ninja: manifest 'build.ninja' still dirty after 100 tries” —
 ## Wydania na GitHubie (od buildu 20, 2026-10-25)
 
 Właściciel uznał rozsyłanie z domowego serwera za błąd: fork może być publiczny, z GitHuba pobiera
-się szybko i można się tą wersją dzielić. Fork: [tomaszklin/orca-voice](https://github.com/tomaszklin/orca-voice)
-(prawdziwy fork na GitHubie, gałąź domyślna `voice`).
+się szybko i można się tą wersją dzielić. Fork: [tomaszklin/orca](https://github.com/tomaszklin/orca)
+(prawdziwy fork na GitHubie, gałąź domyślna `voice`; do 2026-11-29 `tomaszklin/orca-voice`).
 
 ```powershell
 pwsh -File E:\Projects\OrcaVoice\voice\build-apk.ps1
 pwsh -File E:\Projects\OrcaVoice\voice\publish-github.ps1
 ```
 
-- `publish-github.ps1` wypycha gałąź `voice` i znacznik `voice-b<N>`, potem tworzy wydanie „Orca Voice
-  build N” z plikami `orca-voice-<wersja>-b<N>.apk` i `version.json` `{build, version, file, date}`,
-  oznaczone jako najnowsze. Najpierw commit, potem publikacja — znacznik idzie na bieżący commit.
+- `publish-github.ps1` wypycha gałąź `voice` i znacznik `voice-b<N>`, potem tworzy wydanie „Orca fork
+  build N” (do buildu 124 „Orca Voice build N”) z plikami `orca-voice-<wersja>-b<N>.apk` i
+  `version.json` `{build, version, file, date}`, oznaczone jako najnowsze. Najpierw commit, potem publikacja — znacznik idzie na bieżący commit.
 - Aplikacja (`app-update/voice-build-update-source.ts`) czyta
-  `https://github.com/tomaszklin/orca-voice/releases/latest/download/version.json`; adres
+  `https://github.com/tomaszklin/orca/releases/latest/download/version.json`; adres
   `latest/download/<plik>` przekierowuje do pliku najnowszego wydania. APK pobiera od buildu 45 z
   adresu konkretnego wydania (`releases/download/voice-b<N>/<plik>`).
 - Build 19 jest na GitHubie, ale sam jeszcze pyta serwer HAL. Build 20 wystawiony też na HAL

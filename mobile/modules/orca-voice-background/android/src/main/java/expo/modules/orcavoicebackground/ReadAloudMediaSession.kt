@@ -147,7 +147,7 @@ internal object ReadAloudMediaSession {
     media.setMetadata(
       MediaMetadata.Builder()
         .putString(MediaMetadata.METADATA_KEY_TITLE, "Orca")
-        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Orca Voice")
+        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Orca")
         .build()
     )
     if (!media.isActive) media.isActive = true
@@ -198,8 +198,8 @@ internal object ReadAloudMediaSession {
     )
     media.setMetadata(
       MediaMetadata.Builder()
-        .putString(MediaMetadata.METADATA_KEY_TITLE, title ?: "Orca Voice")
-        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Orca Voice")
+        .putString(MediaMetadata.METADATA_KEY_TITLE, title ?: "Orca")
+        .putString(MediaMetadata.METADATA_KEY_ARTIST, "Orca")
         .build()
     )
     if (!media.isActive) media.isActive = true

@@ -6,7 +6,9 @@ import type { AppUpdateSource } from './app-update-source'
  * server before). `latest/download/<name>` redirects to that asset of the newest release, which
  * `voice/publish-github.ps1` gives an APK and a `version.json`.
  */
-const VOICE_RELEASES = 'https://github.com/tomaszklin/orca-voice/releases/'
+// The fork was tomaszklin/orca-voice until 2026-11-29; GitHub redirects that name, so older builds
+// still find these releases.
+const VOICE_RELEASES = 'https://github.com/tomaszklin/orca/releases/'
 export const VOICE_UPDATE_BASE = `${VOICE_RELEASES}latest/download/`
 
 // Builds come several a day, and Orca stays alive for days with background reading on.

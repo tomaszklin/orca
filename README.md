@@ -1,5 +1,5 @@
 > [!NOTE]
-> **This is Orca Voice, an unofficial fork of [Orca](https://github.com/stablyai/orca).** It is a personal project, not affiliated with or endorsed by the Orca team. Orca's name and logo belong to their owners. Please do not report problems with this fork to the Orca team.
+> **This is an unofficial fork of [Orca](https://github.com/stablyai/orca)** (called Orca Voice until November 2026). It is a personal project, not affiliated with or endorsed by the Orca team. Orca's name and logo belong to their owners. Please do not report problems with this fork to the Orca team.
 >
 > Only the **Android mobile app** is changed. Use the official Orca desktop app with it. The fork adds:
 >
@@ -10,7 +10,7 @@
 >
 > It follows a released Orca version (now **v1.4.243**); keep the desktop app up to date.
 >
-> **Install:** download the APK from [Releases](https://github.com/tomaszklin/orca-voice/releases/latest) on the phone and open it. It installs over the official Orca app and keeps your pairing. To go back, install the official app again. Change notes are in [voice/README.md](voice/README.md) (Polish). The license stays MIT ([LICENSE](LICENSE)).
+> **Install:** download the APK from [Releases](https://github.com/tomaszklin/orca/releases/latest) on the phone and open it. It installs over the official Orca app and keeps your pairing. To go back, install the official app again. Change notes are in [voice/README.md](voice/README.md) (Polish). The license stays MIT ([LICENSE](LICENSE)).
 
 ---
 
