@@ -67,6 +67,11 @@ class OrcaContentDelegate extends Media.ContentDelegate {
             && now - OrcaSessions.replyStartedAt < 2500) {
             // The short track that play replayed ended; the talk track follows.
             OrcaLog.add("utwor koniec krotkiego, dalej mowa");
+        } else if ((songEvent == Media.SONG_EVENT_PAUSE || (songEvent == Media.SONG_EVENT_STOP && talk))
+            && !OrcaSessions.replying && now - _openedAt < 5000) {
+            // The player being restarted (the phone's "show" after a Puck choice)
+            // pauses on its own; with no reply running that is no press of pause.
+            OrcaLog.add("utwor " + name + " po starcie, pomijam");
         } else if (songEvent == Media.SONG_EVENT_PAUSE || (songEvent == Media.SONG_EVENT_STOP && talk)) {
             // A stop of the talk track (the watch put on its cable, the player
             // left) ends the reply as pause does.
