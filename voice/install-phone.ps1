@@ -4,12 +4,13 @@
 # Użycie:  pwsh -File voice\install-phone.ps1            (ostatni zbudowany build)
 #          pwsh -File voice\install-phone.ps1 -Build 127
 #
-# Przez UnknownAuto, nie przez `adb install`. Pełny ekran Orki w aucie wymaga instalacji zrobionej przez
+# Tylko przez samą Orkę, nie przez `adb install`. Pełny ekran Orki w aucie wymaga instalacji zrobionej przez
 # systemowy instalator (initiatingPackageName=com.google.android.packageinstaller). `adb install`, także z
 # `-i com.android.vending`, zostawia jako inicjatora powłokę. Android Auto odrzuca wtedy pełny ekran
 # ("failed all other checks") i pokazuje Orkę jako komunikator (build 128, 2026-11-29). Skrypt wysyła więc
-# APK do samej Orki (od buildu 132 instaluje się przez Shizuku, jedno Aktualizuj), a gdy ta nie może,
-# do UnknownAuto (Install i Aktualizuj). Bez obu zostaje `adb install -r -i com.android.vending`. Wypisuje na końcu jedną linię "TELEFON: ...".
+# APK do samej Orki (od buildu 132 instaluje się przez Shizuku, jedno Aktualizuj). Gdy Orka go nie przyjmie,
+# nic nie instaluje: bez UnknownAuto (właściciel, 2026-11-29: „to już nieaktualne”) i bez `adb install`,
+# a właściciel aktualizuje w aplikacji. Wypisuje na końcu jedną linię "TELEFON: ...".
 param([int]$Build)
 
 $ErrorActionPreference = 'Stop'
@@ -79,33 +80,11 @@ if ($pushed -match 'pushed') {
     }
 }
 
-$unknownAuto = (adb -s $device shell pm path com.mag.unknownauto 2>$null | Out-String) -match 'package:'
-if ($waiting) {
-} elseif ($unknownAuto) {
-    # UnknownAuto czyta APK z tej ścieżki (--es apk) i podaje je systemowemu instalatorowi.
-    $pending = '/sdcard/Android/data/com.mag.unknownauto/files/pending.apk'
-    Write-Host "Wysyłam build $Build do UnknownAuto na $device..."
-    adb -s $device shell mkdir -p /sdcard/Android/data/com.mag.unknownauto/files 2>$null | Out-Null
-    $pushed = adb -s $device push $apk.FullName $pending 2>&1 | Out-String
-    if ($pushed -notmatch 'pushed') {
-        Write-Host $pushed
-        Write-Host "TELEFON: nie zainstalowano, nie udało się wysłać APK do UnknownAuto"
-        exit 0
-    }
-    # Zamknięty najpierw, bo otwarte okno UnknownAuto nie bierze nowego pliku.
-    adb -s $device shell am force-stop com.mag.unknownauto 2>$null | Out-Null
-    adb -s $device shell am start -n com.mag.unknownauto/.InstallActivity --es apk $pending 2>$null | Out-Null
-    $waiting = 'w UnknownAuto, trzeba nacisnąć Install i Aktualizuj'
-    Wait-Install
-} else {
-    Write-Host "Instaluję build $Build na $device (bez Shizuku i UnknownAuto: pełny ekran w aucie nie zadziała)..."
-    $out = adb -s $device install -r -i com.android.vending $apk.FullName 2>&1 | Out-String
-    if ($out -notmatch 'Success') {
-        Write-Host $out
-        Write-Host "TELEFON: nie zainstalowano, adb install się nie udał"
-        exit 0
-    }
-    $info = Get-PackageInfo
+if (-not $waiting) {
+    # Orka nie przyjęła pliku (np. starszy build albo Shizuku wyłączone). Bez UnknownAuto i bez
+    # `adb install`: aktualizacja zostaje dla samej aplikacji.
+    Write-Host "TELEFON: Nie zainstalowana. Zainstaluj w aplikacji."
+    exit 0
 }
 
 $name = Get-Field $info 'versionName'
