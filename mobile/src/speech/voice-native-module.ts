@@ -102,6 +102,12 @@ export type VoiceNativeModule = {
   /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */
   isCarSessionActive(): boolean
   /** Whether Android Auto lists Orca as a media player too, besides the full screen. */
+  /** The remotes' log (Puck, watch, headset, voice): its last `lines` lines, oldest first. */
+  readRemoteLog(lines: number): string[]
+  clearRemoteLog(): void
+  /** Test mode: presses on the remotes are only logged. Off again when Orca restarts. */
+  setRemoteTest(on: boolean): void
+  isRemoteTest(): boolean
   isCarMediaEnabled(): boolean
   /** Off: the player is gone from the car until it is turned on again. */
   setCarMediaEnabled(on: boolean): void

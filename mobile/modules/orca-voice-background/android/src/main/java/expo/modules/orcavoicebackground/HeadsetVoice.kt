@@ -36,6 +36,7 @@ internal object HeadsetVoice {
       context,
       "Headset: hold (${intent?.action}), mic type in service: ${ReadAloudService.hasMicrophone}"
     )
+    if (RemoteTest.headset(context, "trzymanie 2 s")) return
     // During a reply the headset is in a call, where Android does not pass the hold on.
     if (PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
     if (PhoneVoiceTest.isBusy) return

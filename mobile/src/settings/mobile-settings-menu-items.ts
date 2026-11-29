@@ -2,6 +2,7 @@ import { Platform } from 'react-native'
 import {
   Bell,
   Car,
+  Gamepad2,
   Globe,
   Info,
   MessageSquare,
@@ -60,6 +61,13 @@ export function mobileSettingsMenuItems(push: (route: string) => void): MobileSe
             label: translate('settings.menuItems.androidAuto', 'Android Auto'),
             icon: Car,
             onPress: () => push('/android-auto-settings')
+          },
+          // The Puck, the Garmin watch and the headset: their log and a test mode.
+          {
+            id: 'remoteControls',
+            label: translate('settings.menuItems.remoteControls', 'Remote controls'),
+            icon: Gamepad2,
+            onPress: () => push('/remote-control-settings')
           }
         ]
       : []),

@@ -124,10 +124,13 @@ object GarminRemote {
   }
 
   /** Logcat rotates fast in this app, so the same lines also go to a file adb can read. */
+  /** Every remote's log (Puck, watch, headset, voice), shown on the Controls screen ([RemoteTest]). */
+  const val LOG_FILE = "garmin-remote.log"
+
   fun note(context: Context, text: String) {
     Log.i(TAG, text)
     try {
-      val file = java.io.File(context.getExternalFilesDir(null), "garmin-remote.log")
+      val file = java.io.File(context.getExternalFilesDir(null), LOG_FILE)
       if (file.length() > 64_000) file.delete()
       val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(java.util.Date())
       file.appendText("$time $text\n")
@@ -160,6 +163,8 @@ object GarminRemote {
     if (paneKey != null) RemoteSelection.paneKey = paneKey
     // Tells the watch's log that the phone got it, whatever happens next.
     send(context, mapOf("ack" to event))
+    // The Controls screen's test mode: only logged ("hello" still brings the session list).
+    if (event != "hello" && RemoteTest.watch(context, event, session)) return
     when (event) {
       "hello" -> sendSessions(context, select = true)
       // Play starts a reply to the selected session (a long tone, then the recording); pause

@@ -145,6 +145,8 @@ object PuckRemote {
   private fun handle(gesture: Int) {
     val context = appContext ?: return
     GarminRemote.note(context, "Puck: gesture $gesture")
+    // The Controls screen's test mode: only logged, by name.
+    if (RemoteTest.puck(context, gesture)) return
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
     if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
     // While Orca talks, any short press (one, two or three) stops it and does nothing else

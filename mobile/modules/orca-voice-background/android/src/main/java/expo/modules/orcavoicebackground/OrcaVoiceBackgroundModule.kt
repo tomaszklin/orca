@@ -86,6 +86,20 @@ class OrcaVoiceBackgroundModule : Module() {
       appContext.reactContext?.let { CarMediaBrowser.setEnabled(it, on) }
     }
 
+    /** The remotes' log for the Controls screen: its last `lines` lines, oldest first. */
+    Function("readRemoteLog") { lines: Int ->
+      appContext.reactContext?.let { RemoteTest.read(it, lines) } ?: emptyList()
+    }
+
+    Function("clearRemoteLog") {
+      appContext.reactContext?.let { RemoteTest.clear(it) }
+    }
+
+    /** Test mode: presses on the Puck, the watch and the headset are only logged. Off on restart. */
+    Function("setRemoteTest") { on: Boolean -> RemoteTest.on = on }
+
+    Function("isRemoteTest") { RemoteTest.on }
+
     /** False when Android refused the service, e.g. a start attempted from the background. */
     Function("start") { tickMs: Double ->
       val context = appContext.reactContext ?: return@Function false
