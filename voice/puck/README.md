@@ -17,7 +17,8 @@ która ostatnio odpisała.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
 - **Trzy naciśnięcia:** poprzednia sesja.
 - **Krótko, potem długo:** Orka mówi, która sesja jest wybrana.
-- **Zielone mruganie:** agent odpisał. Dioda mruga co 3 sekundy do naciśnięcia (najwyżej 10 minut).
+- **Diody są wyłączone** (2026-11-29, dla baterii): `LEDS` w `orca-puck.js` i `BLINK_ON_REPLY` w
+  `PuckRemote.kt` włączają je z powrotem, z zielonym mruganiem, gdy agent odpisał.
 
 ## Jak to działa
 

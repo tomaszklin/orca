@@ -178,8 +178,16 @@ object PuckRemote {
     }
   }
 
-  /** An agent replied: the Puck blinks green until it is pressed. */
-  fun agentReplied() = command("orcaReplied()")
+  /**
+   * An agent replied. The Puck's LEDs are off (owner, 2026-11-29), so Orca no longer connects to
+   * blink it: each connection costs the coin cell and hides presses for a moment. Set to true
+   * together with LEDS in orca-puck.js.
+   */
+  private const val BLINK_ON_REPLY = false
+
+  fun agentReplied() {
+    if (BLINK_ON_REPLY) command("orcaReplied()")
+  }
 
   @Volatile private var connecting = false
 

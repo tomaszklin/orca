@@ -8,6 +8,8 @@
 // 7 = the button went down (ends a recording at once).
 // Orca calls orcaReplied() over Bluetooth when an agent replied.
 
+// LEDs off (owner, 2026-11-29: saves the coin cell). true lights them again.
+var LEDS = false
 var HOLD_MS = 800 // 450 took a slow single press for a hold (owner, 2026-11-29)
 var DOUBLE_MS = 350
 var BURST_MS = 3000
@@ -58,6 +60,9 @@ function send(gesture) {
 }
 
 function flash(led, ms) {
+  if (!LEDS) {
+    return
+  }
   led.set()
   setTimeout(function () {
     led.reset()
@@ -75,6 +80,9 @@ function stopBlink() {
 // An agent replied: blink green every 3 seconds, for up to 10 minutes or until pressed.
 // eslint-disable-next-line no-unused-vars -- Orca calls it over Bluetooth.
 function orcaReplied() {
+  if (!LEDS) {
+    return
+  }
   stopBlink()
   var left = 200
   flash(LED2, 150)
@@ -113,7 +121,9 @@ setWatch(
           return
         }
         talking = true
-        LED3.set() // blue while talking
+        if (LEDS) {
+          LED3.set() // blue while talking
+        }
         send(3)
       }, HOLD_MS)
       return
