@@ -5,5 +5,6 @@
     <drawables>
         <bitmap id="LauncherIcon" filename="launcher_icon.png"/>
         <bitmap id="ProviderIcon" filename="provider_icon.png"/>
+        <bitmap id="AlbumArt" filename="album_art.png"/>
     </drawables>
 </resources>

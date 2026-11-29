@@ -6,6 +6,7 @@
 import Toybox.Lang;
 import Toybox.Media;
 import Toybox.System;
+import Toybox.WatchUi;
 
 class OrcaContentDelegate extends Media.ContentDelegate {
     var _iterator;
@@ -36,6 +37,9 @@ class OrcaContentDelegate extends Media.ContentDelegate {
 
     function onSong(refId, songEvent, playbackPosition) {
         var name = songEventName(songEvent);
+        if (songEvent == Media.SONG_EVENT_START) {
+            showArt();
+        }
         if (songEvent == Media.SONG_EVENT_SKIP_NEXT || songEvent == Media.SONG_EVENT_SKIP_PREVIOUS) {
             // The press comes before the iterator's next() or previous(), which
             // tells a skip from the end of a track.
@@ -70,6 +74,18 @@ class OrcaContentDelegate extends Media.ContentDelegate {
             OrcaSignal.send("pauza");
         } else {
             OrcaLog.add("utwor " + name + (talk ? " (mowa)" : ""));
+        }
+    }
+
+    // Orca's icon in place of the player's music note: art inside the MP3 files
+    // (v5) did not show, so it is set for each song that starts.
+    function showArt() {
+        if (Media has :setAlbumArt) {
+            try {
+                Media.setAlbumArt(WatchUi.loadResource(Rez.Drawables.AlbumArt));
+            } catch (e) {
+                OrcaLog.add("okladka blad " + e.getErrorMessage());
+            }
         }
     }
 
