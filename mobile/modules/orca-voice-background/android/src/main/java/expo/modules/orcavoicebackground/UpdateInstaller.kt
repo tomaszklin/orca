@@ -146,7 +146,9 @@ object UpdateInstaller {
     leaveForeground()
     running = false
     if (failure == null) {
-      notify(context, "Update downloaded", "Tap to install", null, unknownAutoIntent(context) ?: installerIntent(context))
+      val open = if (ShizukuInstall.usable(context)) Intent(context, UpdateOpenReceiver::class.java)
+      else unknownAutoIntent(context) ?: installerIntent(context)
+      notify(context, "Update downloaded", "Tap to install", null, open)
       listener?.invoke("done", null, null)
     } else {
       notify(context, "Update failed", failure, null, null)
@@ -160,6 +162,19 @@ object UpdateInstaller {
    */
   fun openInstaller(context: Context): Boolean {
     if (!apkFile(context).exists()) return false
+    // Orca's own way to the car's full screen (ShizukuInstall.kt); UnknownAuto when Shizuku fails.
+    if (ShizukuInstall.usable(context)) {
+      val app = context.applicationContext
+      notificationManager(app).cancel(NOTIFICATION_ID)
+      File(updatesDir(app), RELAUNCH_MARKER).createNewFile()
+      ShizukuInstall.install(app, apkUri(app)) { error ->
+        if (error != null) {
+          val fallback = unknownAutoIntent(app)
+          if (fallback == null || runCatching { app.startActivity(fallback) }.isFailure) installFailed(app, error)
+        }
+      }
+      return true
+    }
     unknownAutoIntent(context)?.let { intent ->
       return try {
         context.startActivity(intent)
@@ -245,9 +260,13 @@ object UpdateInstaller {
     if (!running) notificationManager(context).cancel(NOTIFICATION_ID)
   }
 
-  /** Android 8+ opens the installer for an app only after the user allowed that app once. */
+  /**
+   * Android 8+ opens the installer for an app only after the user allowed that app once. Through
+   * Shizuku the shell opens it, which needs no such permission.
+   */
   fun canInstall(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls() ||
+      ShizukuInstall.usable(context)
 
   /** The system screen with Orca's "Install unknown apps" switch. */
   fun openInstallPermission(context: Context): Boolean {
@@ -278,10 +297,12 @@ object UpdateInstaller {
 
   private const val UNKNOWN_AUTO = "com.mag.unknownauto"
 
+  private fun apkUri(context: Context): Uri =
+    FileProvider.getUriForFile(context, "${context.packageName}.orcavoice.updates", apkFile(context))
+
   private fun installerIntent(context: Context): Intent {
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.orcavoice.updates", apkFile(context))
     return Intent(Intent.ACTION_VIEW)
-      .setDataAndType(uri, "application/vnd.android.package-archive")
+      .setDataAndType(apkUri(context), "application/vnd.android.package-archive")
       .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
   }
 
@@ -359,7 +380,11 @@ object UpdateInstaller {
       builder.setProgress(100, percent, false)
     }
     if (open != null) {
-      builder.setContentIntent(PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE))
+      val toReceiver = open.component?.className == UpdateOpenReceiver::class.java.name
+      builder.setContentIntent(
+        if (toReceiver) PendingIntent.getBroadcast(context, 2, open, PendingIntent.FLAG_IMMUTABLE)
+        else PendingIntent.getActivity(context, 2, open, PendingIntent.FLAG_IMMUTABLE)
+      )
     }
     return builder.build()
   }

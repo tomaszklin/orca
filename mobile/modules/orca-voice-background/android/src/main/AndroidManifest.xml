@@ -18,8 +18,15 @@
   <!-- Lets Orca update itself without the installer's screens (Android 12+). -->
   <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
   <!-- Orca Voice fork: updates go through UnknownAuto when it is installed (UpdateInstaller.kt). -->
+  <!-- Orca Voice fork: Orca installs its updates through Shizuku as UnknownAuto does (ShizukuInstall.kt). -->
+  <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
   <queries>
     <package android:name="com.mag.unknownauto" />
+    <package android:name="moe.shizuku.privileged.api" />
+    <intent>
+      <action android:name="android.intent.action.INSTALL_PACKAGE" />
+      <data android:mimeType="application/vnd.android.package-archive" android:scheme="content" />
+    </intent>
   </queries>
   <application>
     <!-- Orca Voice fork: Orca as an Android Auto media app listing the agents (CarMediaBrowser.kt). -->
@@ -90,6 +97,18 @@
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
       </intent-filter>
     </receiver>
+    <receiver
+      android:name="expo.modules.orcavoicebackground.UpdateOpenReceiver"
+      android:exported="false" />
+    <!-- Shizuku client: receives Shizuku's binder so Orca can start its shell service. -->
+    <provider
+      android:name="rikka.shizuku.ShizukuProvider"
+      android:authorities="${applicationId}.shizuku"
+      android:multiprocess="false"
+      android:enabled="true"
+      android:exported="true"
+      android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    <meta-data android:name="moe.shizuku.client.V3_SUPPORT" android:value="true" />
     <provider
       android:name="expo.modules.orcavoicebackground.UpdateFileProvider"
       android:authorities="${applicationId}.orcavoice.updates"

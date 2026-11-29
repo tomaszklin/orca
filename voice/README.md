@@ -1782,3 +1782,17 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   - na końcu sprawdza wersję, znak Google Play i inicjatora.
 - Gdy na telefonie nie ma UnknownAuto, zostaje `adb install -r -i com.android.vending`: działa wtedy
   odtwarzacz i powiadomienia, ale bez pełnego ekranu.
+
+## Orka aktualizuje się sama przez Shizuku (build 129, 2026-11-29)
+
+- Prośba właściciela: Orka ma sama robić to, co UnknownAuto, czyli używać Shizuku.
+- `ShizukuInstall.kt` uruchamia systemowy instalator przez powłokę (usługa użytkownika Shizuku,
+  `OrcaShellService`, `am start -a android.intent.action.INSTALL_PACKAGE`) z
+  `INSTALLER_PACKAGE_NAME=com.android.vending`. Plik pobranej aktualizacji idzie z dostawcy Orki
+  (`grantUriPermission` dla instalatora).
+- Wynik jest taki jak z UnknownAuto: `initiatingPackageName=com.google.android.packageinstaller`,
+  więc pełny ekran w aucie zostaje. Właściciel naciska tylko „Aktualizuj”.
+- Działa na Androidzie 15+ z działającym Shizuku. Za pierwszym razem Shizuku pyta o zgodę dla
+  Orki. Gdy Shizuku nie działa albo odmówi, aktualizacja idzie jak dotąd przez UnknownAuto.
+- `canInstallUpdates` jest prawdą także przy samym Shizuku, bo uprawnienie „Instalowanie
+  nieznanych aplikacji” jest wtedy niepotrzebne.

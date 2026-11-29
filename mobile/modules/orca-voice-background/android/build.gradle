@@ -25,4 +25,7 @@ dependencies {
   implementation 'androidx.car.app:app:1.4.0'
   // Orca Remote on a Garmin watch's music controls (GarminRemote.kt).
   implementation 'com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar'
+  // Orca installs its updates through Shizuku, as UnknownAuto does (ShizukuInstall.kt).
+  implementation 'dev.rikka.shizuku:api:13.1.5'
+  implementation 'dev.rikka.shizuku:provider:13.1.5'
 }
