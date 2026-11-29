@@ -40,7 +40,8 @@ if (-not $devices) {
     $devices = @(Get-ReadyDevices)
 }
 if (-not $devices) {
-    Write-Host "TELEFON: nie zainstalowano, telefonu nie ma w sieci (debugowanie przez Wi-Fi wyłączone albo inna sieć)"
+    # Tak, jak właściciel chce to przeczytać (2026-11-29).
+    Write-Host "TELEFON: Nie zainstalowana. Zainstaluj w aplikacji."
     exit 0
 }
 
