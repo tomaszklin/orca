@@ -179,6 +179,8 @@ object PhoneVoiceTest {
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
+      // Punctuation and capitals, as the keyboard's dictation gives (owner, 2026-11-29).
+      .putExtra(RecognizerIntent.EXTRA_ENABLE_FORMATTING, RecognizerIntent.FORMATTING_OPTIMIZE_QUALITY)
     val speech = SpeechRecognizer.createSpeechRecognizer(context)
     recognizer = speech
     val segments = mutableListOf<String>()
@@ -186,8 +188,12 @@ object PhoneVoiceTest {
     fun textOf(bundle: Bundle?) = bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
       ?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     // The segments heard so far, then what is still only partial (it was not followed by a pause).
+    // Each part as a sentence, for recognizers (and partial results) that leave formatting out.
     fun heard(): String? {
-      val parts = segments + listOfNotNull(lastPartial)
+      val parts = (segments + listOfNotNull(lastPartial)).map { part ->
+        val text = part.trim().replaceFirstChar { it.titlecase() }
+        if (text.isEmpty() || text.last() in ".?!…") text else "$text."
+      }
       return parts.joinToString(" ").trim().takeIf { it.isNotEmpty() }
     }
     speech.setRecognitionListener(object : RecognitionListener {
