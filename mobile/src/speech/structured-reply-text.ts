@@ -12,6 +12,7 @@ import { callAgentSession } from '../session/native-chat/agent-session/mobile-st
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
 import type { AutoReadAgentRow } from './auto-read-agent-rows'
 import { logSpeechEvent } from './speech-diagnostics'
+import { turnAnswersOwner } from './structured-turn-opener'
 
 /**
  * Orca Voice fork: the replies of a structured chat (Orca's own agent chat, not a terminal), read
@@ -28,9 +29,15 @@ const PANE_PREFIX = 'structured-agent-session-'
 const TAIL_ITEMS = 60
 const READ_TIMEOUT_MS = 10_000
 
-export type TurnReply = { paneKey: string; message: string; endedAt: number }
+/** `byOwner`: whether the reply's turn answers the owner (`structured-turn-opener.ts`), when known. */
+export type TurnReply = { paneKey: string; message: string; endedAt: number; byOwner?: boolean }
 
-type EndedTurn = { item: AgentJournalRenderItem; message: string; endedAt: number }
+type EndedTurn = {
+  item: AgentJournalRenderItem
+  message: string
+  endedAt: number
+  byOwner: boolean | null
+}
 
 // What the reader knows of each chat: the main agent's state start at the last poll, the end of
 // the last turn handled, and the end of a turn held back while its subagents run.
@@ -76,6 +83,7 @@ export function endedTurnReplies(
 ): EndedTurn[] {
   // Turn row id → when it ended, null while it runs; in page order.
   const ends = new Map<string, number | null>()
+  const rows = new Map<string, AgentJournalRenderItem>()
   const order: string[] = []
   const replies = new Map<string, { item: AgentJournalRenderItem; message: string }>()
   const note = (turnItemId: string) => {
@@ -87,6 +95,7 @@ export function endedTurnReplies(
     const turn = readAgentJournalTurn(item.body)
     if (turn) {
       ends.set(item.itemId, turn.state === 'running' ? null : (turn.completedAt ?? null))
+      rows.set(item.itemId, item)
       note(item.itemId)
       continue
     }
@@ -107,7 +116,9 @@ export function endedTurnReplies(
       : laterTurn
         ? reply?.item.observedAt
         : doneAt
-    return reply && endedAt != null && endedAt > after ? [{ ...reply, endedAt }] : []
+    const row = rows.get(turnItemId)
+    const byOwner = row ? turnAnswersOwner(items, row) : null
+    return reply && endedAt != null && endedAt > after ? [{ ...reply, endedAt, byOwner }] : []
   })
 }
 
@@ -132,7 +143,7 @@ async function readTurns(
   sessionId: string,
   after: number,
   doneAt: number | null
-): Promise<{ turns: { message: string; endedAt: number }[]; newest: string }> {
+): Promise<{ turns: { message: string; endedAt: number; byOwner?: boolean }[]; newest: string }> {
   const result = await callAgentSession<AgentSessionHistoryResult>(
     client,
     'agentSession.history',
@@ -142,7 +153,8 @@ async function readTurns(
   const turns = await Promise.all(
     endedTurnReplies(result.page.items, after, doneAt).map(async (turn) => ({
       message: await wholeReply(client, sessionId, turn),
-      endedAt: turn.endedAt
+      endedAt: turn.endedAt,
+      ...(turn.byOwner === null ? {} : { byOwner: turn.byOwner })
     }))
   )
   return { turns, newest: latestStructuredAgentSessionAssistantMessage(result.page.items) }

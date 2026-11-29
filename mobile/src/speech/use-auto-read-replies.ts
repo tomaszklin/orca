@@ -13,7 +13,7 @@ import { agentPanes, readAgentRows, type SpokenAgentRow } from './auto-read-agen
 import { useAutoReadRepliesPreference } from './auto-read-preference'
 import { useBackgroundReadingPreference, useBackgroundReadingService } from './background-reading'
 import { backgroundReadingActive } from './background-reading-state'
-import { createChatMessageFeeds } from './chat-message-feeds'
+import { createChatMessageFeeds, type FeedSpeak } from './chat-message-feeds'
 import { carLetsRead, publishCarData, useCarControls } from './car-agents'
 import {
   chimeBeforeMessage,
@@ -27,7 +27,8 @@ import { useReadScopePreference } from './read-scope-preference'
 import { expireHolds } from './reader-interruptions'
 import { speakReply, stopAutoReading } from './reply-speaker'
 import { logSpeechEvent } from './speech-diagnostics'
-import { createStructuredTurnReader } from './structured-reply-text'
+import { createStructuredTurnReader, structuredSessionId } from './structured-reply-text'
+import { createTurnOwnerCheck, withoutOthersTurns } from './structured-turn-opener'
 import { createUserTurnGuard, useOtherTurnReplies } from './user-turn-guard'
 
 // On screen, as often as the workspace list's own worktree.ps polling; with the screen off, five
@@ -189,7 +190,9 @@ export function useAutoReadReplies(): void {
     const nestedSessions = createNestedSessionGuard()
     const userTurns = createUserTurnGuard()
     const structuredTurns = createStructuredTurnReader()
-    const feeds = createChatMessageFeeds((paneKey, messageId, text, fromUser) => {
+    // An Orca chat hides another session's message, so its history says whose turn a message is in.
+    const turnOwner = createTurnOwnerCheck(structuredSessionId)
+    const speakFeedMessage: FeedSpeak = (paneKey, messageId, text, fromUser) => {
       // Why: feeds stay open off screen, and a message can land before JS is suspended there.
       const offScreen = AppState.currentState !== 'active' && !backgroundReadingActive()
       if (offScreen || !readsEveryMessage()) {
@@ -201,12 +204,13 @@ export function useAutoReadReplies(): void {
       // The same rule as final replies, so the read scope does not decide it (review, 2026-11-11).
       // Handled, not read: its final reply is skipped too rather than read late.
       if (!fromUser && !readsOtherTurn(paneKey)) {
-        logSpeechEvent(`skipped feed message in ${paneKey}: its turn began with a harness message`)
+        logSpeechEvent(`skipped feed message in ${paneKey}: the owner did not start its turn`)
         return true
       }
       speakAutoRead(`${paneKey}#${messageId}`, paneKey, text)
       return true
-    }, nestedSessions.isNested)
+    }
+    const feeds = createChatMessageFeeds(speakFeedMessage, nestedSessions.isNested, turnOwner)
 
     const poll = async () => {
       const now = Date.now()
@@ -273,11 +277,10 @@ export function useAutoReadReplies(): void {
           commits.push(turns.commit)
           const own = await nestedSessions.ownReplies(client, hostRows, turns.replies)
           const woken = own.filter(({ paneKey }) => readsOtherTurn(paneKey))
-          const guarded = await userTurns.userReplies(
-            client,
-            hostRows,
-            own.filter(({ paneKey }) => !readsOtherTurn(paneKey))
-          )
+          // Another session's message or a finished task opened the turn (owner, 2026-11-29). The
+          // chat hides that prompt, so the guard would take the reply for the owner's.
+          const rest = withoutOthersTurns(own.filter(({ paneKey }) => !readsOtherTurn(paneKey)))
+          const guarded = await userTurns.userReplies(client, hostRows, rest)
           commits.push(guarded.commit)
           const answers = [...woken, ...guarded.replies].sort((a, b) => a.endedAt - b.endedAt)
           for (const { paneKey } of answers) {

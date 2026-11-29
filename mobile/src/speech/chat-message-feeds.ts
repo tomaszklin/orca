@@ -1,10 +1,10 @@
-import { z } from 'zod'
 import { buildNativeChatSubscriptionId } from '../../../src/shared/native-chat/transcript/streaming/native-chat-stream-unsubscribe'
-import { withoutNativeChatVisualDirectiveLines } from '../../../src/shared/native-chat/visuals/native-chat-visual-directive'
 import { randomV4Uuid } from '../platform/random-v4-uuid'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
+import { assistantText, frameSchema, sameMessageKey, type FrameMessage } from './chat-feed-frames'
 import { chatTargetForPane, readWorktreeTabs, type ChatTarget, type Tab } from './chat-feed-target'
 import { logSpeechEvent } from './speech-diagnostics'
+import { sayByTurnOwner, type TurnOwner } from './structured-turn-opener'
 import { turnOrigins } from './turn-origin'
 
 /**
@@ -23,41 +23,6 @@ export type AgentPane = {
   worktreeId: string
   /** Host clock (ms) when the running turn began, null while the agent is idle. */
   turnStartedAt: number | null
-}
-
-const frameSchema = z.looseObject({
-  type: z.string().optional(),
-  pending: z.boolean().optional(),
-  error: z.string().optional(),
-  messages: z
-    .array(
-      z.looseObject({
-        id: z.string(),
-        role: z.string(),
-        timestamp: z.number().nullish(),
-        blocks: z.array(z.looseObject({ type: z.string(), text: z.string().optional() })).catch([])
-      })
-    )
-    .catch([])
-    .optional()
-})
-type FrameMessage = NonNullable<z.infer<typeof frameSchema>['messages']>[number]
-
-/** The prose of an assistant row, or null for reasoning, tool and user rows. */
-export function assistantText(message: FrameMessage): string | null {
-  if (message.role !== 'assistant') {
-    return null
-  }
-  const text = message.blocks
-    .flatMap((block) => (block.type === 'text' && block.text ? [block.text] : []))
-    .join('\n\n')
-  const spoken = withoutNativeChatVisualDirectiveLines(text).trim()
-  return spoken.length > 0 ? spoken : null
-}
-
-/** How a final reply and the same message from the feed are recognised as one. */
-function sameMessageKey(text: string): string {
-  return withoutNativeChatVisualDirectiveLines(text).replace(/\s+/g, ' ').trim().slice(0, 200)
 }
 
 // A reconnect or rewrite replays a window: read only its latest few unheard messages.
@@ -80,6 +45,9 @@ type Feed = {
   turnStartedAt: number | null
   /** Whether the turn being written began with the user's own message; unknown counts as yes. */
   turnFromUser: boolean
+  rawPaneKey: string
+  /** Messages waiting for `turnOwner`, spoken in order. */
+  queue: Promise<void>
 }
 
 export type AwaitedReply = { id: string; paneKey: string; text: string }
@@ -101,14 +69,24 @@ export type ChatMessageFeeds = {
 
 type IsNested = (client: RpcClient, paneKey: string, target: ChatTarget) => Promise<boolean>
 
+export type FeedSpeak = (
+  paneKey: string,
+  messageId: string,
+  text: string,
+  fromUser: boolean
+) => boolean
+
 /**
  * `speak` answers whether it handled the message (read it, or chose not to), which is what `heard`
  * remembers; `fromUser` says whether its turn began with the owner's own message. `isNested` says
  * whether a pane's reported session is only a run its agent started, which a feed does not follow.
+ * `turnOwner` asks the chat's history, for an Orca chat hides another session's message, so the
+ * feed alone takes the reply to it for the owner's (owner, 2026-11-29).
  */
 export function createChatMessageFeeds(
-  speak: (paneKey: string, messageId: string, text: string, fromUser: boolean) => boolean,
-  isNested: IsNested = async () => false
+  speak: FeedSpeak,
+  isNested: IsNested = async () => false,
+  turnOwner?: TurnOwner
 ): ChatMessageFeeds {
   const feeds = new Map<string, Feed>()
   const lastAttempt = new Map<string, number>()
@@ -124,18 +102,24 @@ export function createChatMessageFeeds(
 
   const announce = (
     paneKey: string,
+    feed: Feed,
     messages: readonly FrameMessage[],
     fromUser: ReadonlyMap<string, boolean>
-  ) => {
-    for (const message of messages) {
-      const text = assistantText(message)
-      const byUser = fromUser.get(message.id) ?? true
-      // Why: a reopened feed replays what an earlier feed or the final-reply check already read.
-      if (text && !heard(paneKey, text) && speak(paneKey, message.id, text, byUser)) {
-        remember(paneKey, text)
+  ) =>
+    sayByTurnOwner(
+      feed,
+      messages.filter((message) => assistantText(message)),
+      turnOwner,
+      () => feeds.get(paneKey) === feed,
+      (message, byOwner) => {
+        const text = assistantText(message)
+        const byUser = byOwner === false ? false : (fromUser.get(message.id) ?? true)
+        // Why: a reopened feed replays what an earlier feed or the final-reply check already read.
+        if (text && !heard(paneKey, text) && speak(paneKey, message.id, text, byUser)) {
+          remember(paneKey, text)
+        }
       }
-    }
-  }
+    )
 
   const drop = (paneKey: string, feed: Feed) => {
     if (feeds.get(paneKey) === feed) {
@@ -177,7 +161,7 @@ export function createChatMessageFeeds(
       feed.seen.add(message.id)
     }
     if (frame.type === 'appended' && feed.baselined) {
-      announce(paneKey, unseen, fromUser)
+      announce(paneKey, feed, unseen, fromUser)
       return
     }
     if (frame.type !== 'snapshot' && frame.type !== 'replacement') {
@@ -186,6 +170,7 @@ export function createChatMessageFeeds(
     if (feed.baselined) {
       announce(
         paneKey,
+        feed,
         unseen.filter((message) => assistantText(message)).slice(-MAX_REPLAYED),
         fromUser
       )
@@ -198,7 +183,7 @@ export function createChatMessageFeeds(
       const thisTurn = unseen.filter(
         (message) => assistantText(message) && (message.timestamp ?? 0) >= since
       )
-      announce(paneKey, thisTurn.slice(-MAX_REPLAYED), fromUser)
+      announce(paneKey, feed, thisTurn.slice(-MAX_REPLAYED), fromUser)
     }
   }
 
@@ -219,7 +204,9 @@ export function createChatMessageFeeds(
       baselined: false,
       pendingBase: false,
       turnStartedAt: pane.turnStartedAt,
-      turnFromUser: true
+      turnFromUser: true,
+      rawPaneKey: pane.rawPaneKey,
+      queue: Promise.resolve()
     }
     feeds.set(pane.paneKey, feed)
     feed.close = client.subscribe(

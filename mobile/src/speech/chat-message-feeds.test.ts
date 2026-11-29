@@ -10,7 +10,8 @@ vi.mock('../session/tabs/mobile-session-tab-read-operations', () => ({
   }
 }))
 
-const { assistantText, createChatMessageFeeds } = await import('./chat-message-feeds')
+const { createChatMessageFeeds } = await import('./chat-message-feeds')
+const { assistantText } = await import('./chat-feed-frames')
 const { chatTargetForPane } = await import('./chat-feed-target')
 
 const claudeTab = {
@@ -277,5 +278,44 @@ describe('createChatMessageFeeds', () => {
     await feeds.sync('host', client, [{ ...pane, turnStartedAt: null }], 100_000)
     feeds.keepHosts(new Set(['other-host']))
     expect(streams[0].closed).toBe(true)
+  })
+
+  // An Orca chat hides another session's message, so the feed asks the chat's history whose turn a
+  // message is in (2026-11-29: the owner heard "OK." meant for another session).
+  it("asks whose turn each message is in, in order, and reads it when that can't be told", async () => {
+    const owners: (() => Promise<boolean | null>)[] = [
+      async () => true,
+      async () => false,
+      async () => {
+        throw new Error('offline')
+      }
+    ]
+    const asked: (number | null)[] = []
+    const said: [string, boolean][] = []
+    const feeds = createChatMessageFeeds(
+      (_paneKey, _id, text, fromUser) => {
+        said.push([text, fromUser])
+        return true
+      },
+      async () => false,
+      async (_client, _rawPaneKey, at) => {
+        asked.push(at)
+        return (owners.shift() ?? (async () => null))()
+      }
+    )
+    const { client, streams } = fakeClient()
+    await feeds.sync('host', client, [{ ...pane, turnStartedAt: null }], 100_000)
+    streams[0].onFrame({ type: 'snapshot', messages: [assistant('old', 'Old answer')] })
+    streams[0].onFrame({ type: 'appended', messages: [assistant('m1', 'Here is the plan', 2000)] })
+    streams[0].onFrame({ type: 'appended', messages: [assistant('m2', 'OK.', 3000)] })
+    streams[0].onFrame({ type: 'appended', messages: [assistant('m3', 'Done.', 4000)] })
+    await vi.waitFor(() => expect(said).toHaveLength(3))
+    expect(said).toEqual([
+      ['Here is the plan', true],
+      ['OK.', false],
+      ['Done.', true]
+    ])
+    expect(asked).toEqual([2000, 3000, 4000])
+    expect(feeds.heard(pane.paneKey, 'OK.')).toBe(true)
   })
 })

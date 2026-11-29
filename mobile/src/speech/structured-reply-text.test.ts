@@ -113,6 +113,44 @@ describe('structured chat turns', () => {
     expect(endedTurnReplies(items, 0, 34).map(({ endedAt }) => endedAt)).toEqual([34])
   })
 
+  // The host keys a turn to the message that opened it; another session's message leaves the row
+  // keyed to itself (2026-11-29, the owner heard "OK." meant for another session).
+  it('says whether the owner started each turn', () => {
+    const owned = turn('one', 100, 160)
+    const theirs = turn('two', 170, 180)
+    const items = [
+      { ...owned, body: { ...owned.body, userItemId: 'claude:one', requestedAt: 99 } },
+      message('a1', 'assistant', heartRate, 'one', 159),
+      { ...theirs, body: { ...theirs.body, userItemId: theirs.itemId } },
+      message('a2', 'assistant', 'OK.', 'two', 179),
+      turn('three', 190, 200),
+      message('a3', 'assistant', paceTable, 'three', 199)
+    ] as never[]
+    expect(endedTurnReplies(items, 0).map(({ message, byOwner }) => [message, byOwner])).toEqual([
+      [heartRate, true],
+      ['OK.', false],
+      [paceTable, null]
+    ])
+  })
+
+  it('passes on which replies end a turn the owner did not start', async () => {
+    const reader = createStructuredTurnReader()
+    const first = await reader.replies(client, [row('working', 100)], [])
+    first.commit()
+    const theirs = turn('two', 170, 180)
+    history(
+      turn('one', 100, 160),
+      message('a1', 'assistant', heartRate, 'one', 159),
+      { ...theirs, body: { ...theirs.body, userItemId: theirs.itemId } },
+      message('a2', 'assistant', 'OK.', 'two', 179)
+    )
+    const result = await reader.replies(client, [row('done', 170)], [])
+    expect(result.replies).toEqual([
+      { paneKey, message: heartRate, endedAt: 160 },
+      { paneKey, message: 'OK.', endedAt: 180, byOwner: false }
+    ])
+  })
+
   it('reads every reply of turns that ended between two polls, each once and whole', async () => {
     const reader = createStructuredTurnReader()
     // First sight, mid-turn: only what ends from now on.
