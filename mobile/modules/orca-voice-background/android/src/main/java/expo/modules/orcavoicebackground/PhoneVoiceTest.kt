@@ -2,8 +2,12 @@ package expo.modules.orcavoicebackground
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.bluetooth.BluetoothHeadset
+import android.bluetooth.BluetoothProfile
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -94,6 +98,7 @@ object PhoneVoiceTest {
     val headset = audio.availableCommunicationDevices.firstOrNull {
       it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
     }
+    watchCallChannel(context.applicationContext)
     val routed = headset != null && audio.setCommunicationDevice(headset)
     GarminRemote.note(context, "Voice: microphone ${if (routed) headset?.productName else "of the phone"}")
     // The tone goes through the call channel, which the headset prefers over the watch's music.
@@ -246,9 +251,68 @@ object PhoneVoiceTest {
     speech.startListening(intent)
   }
 
+  /**
+   * The headset's own button ends the reply (owner's request, 2026-11-29). The reply records in a
+   * virtual call, where one click on the Shokz means "end call": Android then closes the call
+   * channel (`HeadsetSystemInterface.hangupCall`), and that counts as the second press. A channel
+   * lost otherwise, such as the headset going out of range, ends the reply the same way.
+   */
+  private var callChannel: BroadcastReceiver? = null
+  private var callChannelOpen = false
+
+  private fun watchCallChannel(context: Context) {
+    if (callChannel != null) return
+    callChannelOpen = false
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(receiverContext: Context, intent: Intent) {
+        if (isInitialStickyBroadcast) return
+        val open = when (intent.action) {
+          BluetoothHeadset.ACTION_AUDIO_STATE_CHANGED ->
+            when (intent.getIntExtra(BluetoothProfile.EXTRA_STATE, -1)) {
+              BluetoothHeadset.STATE_AUDIO_CONNECTED -> true
+              BluetoothHeadset.STATE_AUDIO_DISCONNECTED -> false
+              else -> null
+            }
+          AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED ->
+            when (intent.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1)) {
+              AudioManager.SCO_AUDIO_STATE_CONNECTED -> true
+              AudioManager.SCO_AUDIO_STATE_DISCONNECTED -> false
+              else -> null
+            }
+          else -> null
+        } ?: return
+        GarminRemote.note(
+          context,
+          "Voice: call channel ${if (open) "open" else "closed"} (${intent.action?.substringAfterLast('.')})"
+        )
+        if (open) {
+          callChannelOpen = true
+        } else if (callChannelOpen && isRecording) {
+          GarminRemote.note(context, "Voice: the headset ended the call, so the reply ends")
+          stop()
+        }
+      }
+    }
+    val filter = IntentFilter().apply {
+      addAction(BluetoothHeadset.ACTION_AUDIO_STATE_CHANGED)
+      addAction(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED)
+    }
+    // Both are system broadcasts; the Bluetooth one comes from another process, which a receiver
+    // that is not exported would not hear.
+    ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
+    callChannel = receiver
+  }
+
+  private fun unwatchCallChannel(context: Context) {
+    val receiver = callChannel ?: return
+    callChannel = null
+    runCatching { context.applicationContext.unregisterReceiver(receiver) }
+  }
+
   private fun finish(context: Context, text: String?, error: String?) {
     main.post {
       if (!busy) return@post
+      unwatchCallChannel(context)
       val wasRecording = isRecording
       isRecording = false
       pumping = false

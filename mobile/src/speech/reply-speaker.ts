@@ -294,12 +294,21 @@ export function playReading(reason: string): void {
   }
 }
 
+/**
+ * Reads the next message waiting; with none, the reading ends and the next new message is read as
+ * it comes, never held like a pause (owner, 2026-11-29: the headset's double click). What the Read
+ * button, the watch or the car reads is outside the queue: Next ends it as if it had finished.
+ */
 export function nextMessage(reason: string): void {
-  // Nothing comes after what the Read button reads: it is outside the queue.
-  if (readerState() === 'idle' || current?.auto === false) {
+  if (readerState() === 'idle') {
     return
   }
   logSpeechEvent(`next: ${reason}`)
+  if (current?.auto === false) {
+    stopUtterances()
+    endOutsideQueue()
+    return
+  }
   silence()
   playNext(true)
 }

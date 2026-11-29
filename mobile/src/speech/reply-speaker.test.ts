@@ -235,6 +235,16 @@ describe('reading controls', () => {
     expect(lastState()).toBe('idle')
   })
 
+  it('ends the last message on Next, and reads the next new one as it comes', () => {
+    speakReply('last', reply, 'queue')
+    nextMessage('test')
+    expect(stopUtterances).toHaveBeenCalled()
+    expect(lastState()).toBe('idle')
+    speakReply('new', 'New.', 'queue')
+    expect(last().text).toBe('New.')
+    expect(lastState()).toBe('reading')
+  })
+
   it('goes back a message however long the current one played, then comes back to it', () => {
     speakReply('earlier', 'Earlier.', 'queue')
     finishPiece()
@@ -377,7 +387,6 @@ describe('the Read button stays outside the queue', () => {
       true
     )
     previousMessage('test')
-    nextMessage('test')
     expect(last().text).toBe('Button.')
     finishPiece()
     expect(lastState()).toBe('stopped')
@@ -386,6 +395,25 @@ describe('the Read button stays outside the queue', () => {
     finishPiece()
     playReading('test')
     expect(last().text).toBe('Waiting.')
+  })
+
+  it('ends its message on Next as if it had finished, and the queue goes on', () => {
+    speakReply('auto', reply, 'queue')
+    const first = last().text
+    spokenOffset.mockReturnValue(16)
+    speakReply('button', 'Button.', 'interrupt')
+    spokenOffset.mockReturnValue(0)
+    nextMessage('test')
+    expect(last().text).toBe(first.slice(16))
+    expect(lastState()).toBe('reading')
+  })
+
+  it('ends its message on Next with nothing to go back to, and new ones are read', () => {
+    speakReply('button', reply, 'interrupt')
+    nextMessage('test')
+    expect(lastState()).toBe('idle')
+    speakReply('new', 'New.', 'queue')
+    expect(last().text).toBe('New.')
   })
 
   it('pauses and goes on from the word', () => {

@@ -48,6 +48,20 @@
         <action android:name="android.media.browse.MediaBrowserService" />
       </intent-filter>
     </service>
+    <!-- Orca Voice fork: the headset's hold for the voice assistant records a reply (HeadsetVoice.kt). -->
+    <activity
+      android:name="expo.modules.orcavoicebackground.HeadsetVoiceActivity"
+      android:exported="true"
+      android:excludeFromRecents="true"
+      android:noHistory="true"
+      android:showWhenLocked="true"
+      android:taskAffinity=""
+      android:theme="@android:style/Theme.NoDisplay">
+      <intent-filter>
+        <action android:name="android.intent.action.VOICE_COMMAND" />
+        <category android:name="android.intent.category.DEFAULT" />
+      </intent-filter>
+    </activity>
     <service
       android:name="expo.modules.orcavoicebackground.ReadAloudService"
       android:exported="false"

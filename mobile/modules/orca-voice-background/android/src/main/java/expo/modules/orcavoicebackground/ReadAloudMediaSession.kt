@@ -1,6 +1,7 @@
 package expo.modules.orcavoicebackground
 
 import android.content.Context
+import android.content.Intent
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
@@ -8,6 +9,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 
 /**
  * Orca Voice fork: the headset and steering-wheel buttons while something is read (owner's
@@ -41,7 +43,41 @@ internal object ReadAloudMediaSession {
   private fun caller(): String? = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) null
   else runCatching { session?.currentControllerInfo?.packageName }.getOrNull()
 
+  private var appContext: Context? = null
+
+  private fun keyOf(intent: Intent): KeyEvent? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT, KeyEvent::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT)
+    }
+
   private val callback = object : MediaSession.Callback() {
+    /**
+     * Each key goes to the phone's log, which shows what the headset sends. A double click on the
+     * Shokz is Next, and while Orca reads it always moves on (owner, 2026-11-29): with no message
+     * waiting the reading ends, and the next new one is read as it comes. The session offers Next
+     * only with a message waiting, so a car keeps its button dimmed, and Android would drop the key.
+     */
+    override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+      val key = keyOf(mediaButtonIntent)
+      if (key != null && key.action == KeyEvent.ACTION_DOWN) {
+        appContext?.let {
+          GarminRemote.note(it, "Headset key: ${KeyEvent.keyCodeToString(key.keyCode)} from ${caller()}, $lastState")
+        }
+        val offered = session?.controller?.playbackState?.actions ?: 0L
+        if (
+          key.keyCode == KeyEvent.KEYCODE_MEDIA_NEXT && lastState == "reading" &&
+          (offered and PlaybackState.ACTION_SKIP_TO_NEXT) == 0L
+        ) {
+          onSkipToNext()
+          return true
+        }
+      }
+      return super.onMediaButtonEvent(mediaButtonIntent)
+    }
+
     override fun onPlay() = ReadAloudControls.send(ReadAloudControls.PLAY, caller())
     override fun onPause() = ReadAloudControls.send(ReadAloudControls.PAUSE, caller())
     override fun onSkipToNext() = ReadAloudControls.send(ReadAloudControls.NEXT, caller())
@@ -84,6 +120,7 @@ internal object ReadAloudMediaSession {
 
   private fun create(context: Context): MediaSession =
     MediaSession(context, "OrcaVoiceReadAloud").also {
+      appContext = context
       // Before Android 8 a session without these flags gets no headset buttons.
       if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
         @Suppress("DEPRECATION")

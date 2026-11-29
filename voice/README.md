@@ -1617,3 +1617,33 @@ przełączania sesji na zegarku czy Pucku.
   hooka trybu głosowego nie psuje odpowiedzi JSON; rosnąca historia czatu rozdzielacza. `/clear`
   może dać czatowi nowy identyfikator (`replacementSessionId`) i zegarek zgubiłby wybór, więc na
   razie zostaje autokompaktowanie Claude'a.
+
+## Przycisk słuchawek Shokz (2026-11-29)
+
+**Stan: zbudowane, niesprawdzone na telefonie.** Prośba właściciela: wycisnąć więcej z przycisku
+OpenRun Pro (S810, „OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
+
+- Co wysyła przycisk (instrukcja S810): klik to play/pauza, podwójny klik to następny, potrójny to
+  poprzedni (oba tylko, gdy coś gra), przytrzymanie 2 s woła asystenta głosowego telefonu. Klik w
+  rozmowie odbiera ją albo kończy. Głośność i kombinacje przycisków zostają w słuchawkach.
+- Play, pauza i skoki idą do aplikacji, która ostatnio grała (`MediaPlayerList.sendMediaKeyEvent`
+  w AOSP), więc Orka dostaje je tylko w trakcie czytania i 10 minut po pauzie.
+- **Podwójny klik w trakcie czytania:** następna wiadomość, a bez następnej czytanie się kończy i
+  nowa wiadomość jest czytana od razu, bez pauzy (`nextMessage`). To samo dla wiadomości czytanej poza
+  kolejką (przycisk Read, zegarek, Puck, auto): kończy się tak, jakby doczytała do końca. Sesja
+  multimediów oferuje Next tylko przy czekającej wiadomości (auto wyszarza przycisk), więc
+  `ReadAloudMediaSession.onMediaButtonEvent` sama przyjmuje ten klawisz. Każdy klawisz trafia do
+  dziennika telefonu („Headset key: …”).
+- **Przytrzymanie 2 s:** słuchawki proszą o asystenta (HFP `AT+BVRA=1`), a stos Bluetooth otwiera
+  aktywność z `android.intent.action.VOICE_COMMAND` (`HeadsetSystemInterface.activateVoiceRecognition`).
+  Bierze ją `HeadsetVoiceActivity`: nagranie jak z Pucka, dla rozdzielacza, a bez niego dla
+  wybranej sesji. Działa też wtedy, gdy przyciski muzyki ma YouTube. Przy pierwszym przytrzymaniu
+  Android może zapytać, która aplikacja ma odpowiadać: Orka i „Zawsze”. Przytrzymanie przestaje
+  wtedy otwierać asystenta Google.
+- **Klik w trakcie nagrywania wysyła:** nagranie idzie w rozmowie wirtualnej, w której klik znaczy
+  „zakończ rozmowę” (`AT+CHUP`). Android zamyka wtedy kanał rozmowy (`hangupCall`), a
+  `PhoneVoiceTest` traktuje to jak drugie naciśnięcie. Utrata kanału z innego powodu też kończy.
+- Do sprawdzenia: czy Android pyta o aplikację, czy sam wybiera Google (`cmd package
+  query-activities -a android.intent.action.VOICE_COMMAND`); czy słuchawki po 5 s dostają błąd, bo
+  nikt nie przyjął ich rozpoznawania mowy (`sStartVrTimeoutMs`), i czy wtedy kończą rozmowę; czy
+  klik naprawdę kończy nagranie.
