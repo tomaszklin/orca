@@ -1597,6 +1597,10 @@ przełączania sesji na zegarku czy Pucku.
   rozdzielacza albo powód, dla którego nic nie poszło (`PhoneVoiceTest.kt`, `Session.router`). Na
   decyzję telefon czeka do 75 s, a strona natywna na całość do 150 s (`CarData.kt`; zwykła
   odpowiedź 30 s).
+- **Puck (build 114, prośba właściciela):** trzymanie co najmniej 3 sekund zawsze nagrywa dla
+  rozdzielacza, bez względu na wybraną sesję (`PuckRemote.kt`: od naciśnięcia do puszczenia co
+  najmniej 2,8 s, wtedy `PhoneVoiceTest.retarget`, dwie rosnące nuty). Krótsze trzymanie działa jak
+  dotąd.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze (2026-11-29):** folder `Rozdzielacz` dodany do Orki jako projekt folderowy

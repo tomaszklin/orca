@@ -48,6 +48,8 @@ object PhoneVoiceTest {
   // The start: one soft note (G5); the end: two falling notes (E5, C5).
   private val START_TONE = listOf(784 to 700)
   private val END_TONE = listOf(659 to 150, 523 to 220)
+  // Two rising notes (C5, G5): the words go to the router.
+  private val ROUTER_TONE = listOf(523 to 90, 784 to 140)
   private const val START_TONE_MS = 700
 
   private val main = Handler(Looper.getMainLooper())
@@ -121,6 +123,14 @@ object PhoneVoiceTest {
 
   /** The Puck was let go. */
   fun release() = stop()
+
+  /** A long Puck hold: the words go to [to], the router, rather than the selected session. */
+  fun retarget(context: Context, to: CarData.Session) {
+    if (!isRecording || target?.paneKey == to.paneKey) return
+    target = to
+    GarminRemote.note(context, "Voice: words go to the router ${to.paneKey}")
+    tone(ROUTER_TONE)
+  }
 
   @SuppressLint("MissingPermission")
   private fun record(context: Context) {

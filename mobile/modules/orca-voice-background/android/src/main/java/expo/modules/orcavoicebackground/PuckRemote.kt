@@ -18,6 +18,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import java.util.UUID
@@ -31,9 +32,10 @@ import java.util.UUID
  * months on a coin cell, and the press reaches Orca, not the app that last played media. Orca
  * connects only to light its LED when an agent replied.
  *
- * Gestures: hold = speak a reply to the selected session, sent at the next press; one press =
- * stop reading, or read the selected session's last reply; two presses = next session, three =
- * the previous one; a press, then a hold = say which session is selected.
+ * Gestures: hold = speak a reply to the selected session, sent at the next press; a hold of 3 s or
+ * more = the same, to the router; one press = stop reading, or read the selected session's last
+ * reply; two presses = next session, three = the previous one; a press, then a hold = say which
+ * session is selected.
  */
 @SuppressLint("MissingPermission")
 object PuckRemote {
@@ -47,6 +49,11 @@ object PuckRemote {
   private const val WHICH = 6
   private const val PRESS = 7
   private const val PERMISSION_REQUEST = 0x5055
+  // A 3 s hold sends the words to the router, whichever session is selected (owner, 2026-11-29).
+  // Timed from the press, which the Puck reports at once, less a little for the scan's delays.
+  private const val ROUTER_HOLD_MS = 2_800L
+  // A missed press is taken to have come this long before the hold (450 ms, or 800 ms from c7dab3233b).
+  private const val HOLD_AFTER_PRESS_MS = 600L
 
   // Espruino's console over Nordic UART: Orca writes one JS call to it.
   private val UART = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
@@ -57,6 +64,7 @@ object PuckRemote {
   private var scanning = false
   private var askedPermission = false
   private var lastCount = -1
+  private var pressAt = 0L
   private var puck: BluetoothDevice? = null
 
   private fun permissions() =
@@ -136,14 +144,21 @@ object PuckRemote {
     if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
     when (gesture) {
       HOLD -> {
+        val now = SystemClock.elapsedRealtime()
+        if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
         val target = RemoteSelection.current()
         if (target == null) GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
         else PhoneVoiceTest.listen(context, target, pushToTalk = true)
       }
       // Like the watch (owner's request, 2026-11-29): letting go keeps recording, the next
       // press ends it. The Puck reports each press at once, before it knows the gesture.
-      RELEASE -> Unit
-      PRESS -> Unit
+      RELEASE -> {
+        val router = CarData.sessions.firstOrNull { it.router }
+        if (router != null && SystemClock.elapsedRealtime() - pressAt >= ROUTER_HOLD_MS) {
+          PhoneVoiceTest.retarget(context, router)
+        }
+      }
+      PRESS -> pressAt = SystemClock.elapsedRealtime()
       CLICK -> {
         if (PhoneVoiceTest.isBusy) return
         if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
