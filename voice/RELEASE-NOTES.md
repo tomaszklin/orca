@@ -1,0 +1,86 @@
+# Release notes
+
+Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis dopisuje
+`voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
+opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
+
+## Build 136 (2026-11-29)
+
+- Ekran pilotów ma sekcję gestów. Ustawiasz w niej, co robią naciśnięcia i przytrzymanie Pucka oraz
+  przytrzymanie słuchawek. Dopóki nic nie zmienisz, wszystko działa jak dotąd.
+
+## Build 135 (2026-11-29)
+
+- Auto wysyła polecenia przez wspólny rdzeń pilotów, tak jak Puck, zegarek i słuchawki.
+- Ekran pilotów ma zakładkę Car. Poza tym działanie bez zmian.
+
+## Build 134 (2026-11-29)
+
+- Nie wydany osobno, wszedł do 135. Piloty dowiadują się z rdzenia o nowych sesjach i odpowiedziach.
+  Działanie bez zmian.
+
+## Build 133 (2026-11-29)
+
+- Wybrana sesja, dziennik, głos pilotów i tryb testu są we wspólnym rdzeniu. Działanie bez zmian.
+- Wydania z komputera instalują się tylko przez Orkę, bez UnknownAuto i bez adb.
+
+## Build 132 (2026-11-29)
+
+- Wydanie z komputera trafia prosto do Orki: wystarczy nacisnąć Aktualizuj.
+
+## Build 131 (2026-11-29)
+
+- Puck, zegarek i słuchawki wysyłają polecenia do wspólnego rdzenia pilotów. Dziennik pokazuje każde
+  polecenie. Działanie bez zmian.
+
+## Build 130 (2026-11-29)
+
+- Wydanie do sprawdzenia aktualizacji z samej Orki. W aplikacji bez zmian.
+
+## Build 129 (2026-11-29)
+
+- Orka instaluje swoje aktualizacje sama przez Shizuku, więc pełny ekran w aucie zostaje. Wystarczy
+  nacisnąć Aktualizuj.
+
+## Build 128 (2026-11-29)
+
+- Odpowiedzi na wiadomości od innych czatów i na zadania w tle nie są czytane na głos.
+- Każde wydanie samo instaluje się na telefonie, gdy telefon jest w sieci.
+
+## Build 127 (2026-11-29)
+
+- Dziennik pilotów nazywa gesty Pucka słowami, na przykład „dwa naciśnięcia”.
+
+## Build 126 (2026-11-29)
+
+- Pierwszy wiersz ekranu auta to router sesji: dyktujesz polecenie, a router oddaje je właściwej sesji.
+- Ostatnie wiadomości w aucie pokazują nazwę sesji.
+
+## Build 125 (2026-11-29)
+
+- Nowa nazwa: Orca. Odtwarzacz podpisuje czytanie „Orca”, a aktualizacje idą z tomaszklin/orca.
+- Odpowiedź w aucie działa podczas jazdy, bez „Tego zadania nie można wykonać podczas jazdy”.
+- Pierwszy ekran auta pokazuje ostatnie sesje.
+
+## Build 124 (2026-11-29)
+
+- Dyktowanie odpowiedzi w aucie nie urywa się na pauzach, a na ekranie widać cały tekst.
+- Router to projekt SessionRouter, a telefon nazywa go jak projekt.
+
+## Build 123 (2026-11-29)
+
+- Prostsze teksty na ekranie pilotów.
+
+## Build 122 (2026-11-29)
+
+- Odpowiedź nagrywa się w rozmowie Orki, więc klik słuchawek ją kończy i wysyła.
+- Minuta bez słów też kończy nagranie.
+
+## Build 121 (2026-11-29)
+
+- Pełny ekran w aucie już się nie wywraca po wejściu w komputer. Przycisk czytania jest ikoną.
+
+## Build 120 (2026-11-29)
+
+- Nowy ekran pilotów w ustawieniach (Remote controls): wspólny dziennik Pucka, zegarka i słuchawek
+  oraz tryb testu.

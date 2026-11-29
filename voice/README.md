@@ -932,6 +932,23 @@ YouTube; „chciałbym, żebyś pauzował, nie wyciszał”.
 
 ## Budowanie
 
+Nowy build do wydania (od 2026-11-30, prośba właściciela) robi jeden skrypt, a notatki wydania są
+jego argumentem. Najpierw commit zmian, potem:
+
+```powershell
+pwsh -File E:\Projects\OrcaVoice\voice\release.ps1 -Notes 'Pierwsza zmiana.', 'Druga zmiana.'
+```
+
+- Buduje APK (`build-apk.ps1`), dopisuje notatki na górę [RELEASE-NOTES.md](RELEASE-NOTES.md),
+  commituje `build-number.txt` z notatkami jako „Orca Voice: build N”, wystawia wydanie z notatkami
+  (`publish-github.ps1`) i instaluje je na telefonie (`install-phone.ps1`).
+- Nie rusza, gdy w drzewie są niezacommitowane zmiany albo trwa inny build.
+- `-NoPhone`: bez instalacji z komputera. `-NoPublish`: tylko build, notatki i commit.
+  `-Trailer`: dopisek do commitu buildu.
+- Notatki: zwięźle, po polsku, tylko to, co widać na telefonie. Wpisy są od buildu 120.
+
+Sam build, bez wydania:
+
 ```powershell
 pwsh -File E:\Projects\OrcaVoice\voice\build-apk.ps1
 ```
@@ -952,11 +969,15 @@ Właściciel uznał rozsyłanie z domowego serwera za błąd: fork może być pu
 się szybko i można się tą wersją dzielić. Fork: [tomaszklin/orca](https://github.com/tomaszklin/orca)
 (prawdziwy fork na GitHubie, gałąź domyślna `voice`; do 2026-11-29 `tomaszklin/orca-voice`).
 
+Od 2026-11-30 oba kroki robi `release.ps1` (sekcja „Budowanie”). Ręcznie, bez notatek:
+
 ```powershell
 pwsh -File E:\Projects\OrcaVoice\voice\build-apk.ps1
 pwsh -File E:\Projects\OrcaVoice\voice\publish-github.ps1
 ```
 
+- „Co nowego” w wydaniu to wpisy z `RELEASE-NOTES.md` od poprzedniego wydania. Bez wpisu skrypt
+  ostrzega i bierze tematy commitów.
 - `publish-github.ps1` wypycha gałąź `voice` i znacznik `voice-b<N>`, potem tworzy wydanie „Orca fork
   build N” (do buildu 124 „Orca Voice build N”) z plikami `orca-voice-<wersja>-b<N>.apk` i
   `version.json` `{build, version, file, date}`, oznaczone jako najnowsze. Najpierw commit, potem publikacja — znacznik idzie na bieżący commit.
@@ -1869,3 +1890,19 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Zostają dwie zasady: podczas nagrania każde naciśnięcie je kończy, a gdy Orka mówi, krótkie
   naciśnięcie tylko ją ucisza. Trzymanie Pucka przez 3 s przekazuje do routera tylko odpowiedź do
   wybranej sesji.
+
+## Bez UnknownAuto w aktualizacji, notatki wydań, jeden skrypt wydania (build 137, 2026-11-30)
+
+- Prośba właściciela: usunąć resztki UnknownAuto. `UpdateInstaller.kt` nie szuka już
+  `com.mag.unknownauto`, a manifest nie wymienia go w `<queries>`.
+  - Z Shizuku aktualizacja idzie jak dotąd (`ShizukuInstall.kt`). Gdy Shizuku zawiedzie, jest
+    komunikat o błędzie.
+  - Bez Shizuku działa sesja instalatora Orki (Android 12+) albo systemowy instalator. Orka staje się
+    wtedy swoim własnym instalatorem, więc Android Auto może schować pełny ekran do następnej
+    aktualizacji przez Shizuku.
+  - Notatka w menu Android Auto mówi, że pełny ekran wymaga aktualizacji przez Shizuku.
+- Prośba właściciela: notatki wydań w jednym pliku i skrypt, który buduje z notatkami jako
+  argumentem.
+  - [RELEASE-NOTES.md](RELEASE-NOTES.md) ma wpisy od buildu 120.
+  - `release.ps1` robi build, notatki, commit, wydanie i instalację (sekcja „Budowanie”).
+  - `publish-github.ps1` bierze „Co nowego” z tego pliku. Zasada jest w `AGENTS.md`.
