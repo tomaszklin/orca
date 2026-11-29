@@ -1,0 +1,216 @@
+# Jak części forka ze sobą rozmawiają
+
+Stan z 2026-11-29 (build 125). Fork zmienia tylko aplikację na telefon, a na komputerze działa
+oficjalna Orka. Historia zmian, z powodami decyzji, jest w [README.md](README.md). Szczegóły zegarka
+są w [garmin/README.md](garmin/README.md), a Pucka w [puck/README.md](puck/README.md).
+
+## Warstwy
+
+1. **Urządzenia**: zegarek Garmin z aplikacją Orca Remote, Puck.js, słuchawki Shokz, Android Auto
+   i ekran telefonu.
+2. **Część natywna aplikacji** (Kotlin, moduł `mobile/modules/orca-voice-background`). Każde
+   urządzenie ma tu swój sterownik, a obok są części wspólne.
+3. **Część JS aplikacji** (React Native, `mobile/src/speech`): lista sesji, czytnik, wysyłanie
+   odpowiedzi i router. Tylko ta część rozmawia z komputerem.
+4. **Komputer**: Orca desktop. Sesje agentów i czat routera (projekt SessionRouter) to zwykłe czaty
+   Orki.
+
+Linia przerywana na diagramie to wywołanie innej części wprost, po nazwie. Te miejsca trzeba
+rozplątać, zanim dojdą kolejne piloty (zob. „Gdzie części gadają wprost”).
+
+```mermaid
+flowchart TB
+  subgraph DEV["Urządzenia"]
+    direction LR
+    W["Zegarek Garmin<br/>Orca Remote"]
+    P["Puck.js"]
+    H["Słuchawki Shokz"]
+    A["Android Auto"]
+    T["Ekran telefonu"]
+  end
+
+  subgraph NAT["Telefon: część natywna (Kotlin)"]
+    subgraph ADP["Sterowniki urządzeń"]
+      direction LR
+      GR["GarminRemote"]
+      PR["PuckRemote"]
+      HV["HeadsetVoice<br/>ReplyCall"]
+      MS["ReadAloudMediaSession<br/>przyciski mediów"]
+      CAR["Ekrany auta<br/>OrcaCarApp, CarMediaBrowser,<br/>CarReplyScreen, CarReplyNotification"]
+    end
+    subgraph CORE["Części wspólne"]
+      direction LR
+      SEL["RemoteSelection<br/>wybrana sesja"]
+      VOICE["PhoneVoiceTest<br/>nagranie odpowiedzi"]
+      CTL["ReadAloudControls<br/>polecenia czytnika"]
+      CD["CarData<br/>lista sesji i prośby do JS"]
+      LOG["GarminRemote.note i say,<br/>RemoteTest: dziennik"]
+      TTS["ReadAloudSpeech,<br/>ReadAloudService"]
+    end
+    BR["OrcaVoiceBackgroundModule<br/>most do JS"]
+  end
+
+  subgraph JS["Telefon: część JS (React Native)"]
+    direction LR
+    AG["car-agents<br/>lista sesji i prośby"]
+    RD["czytnik<br/>reply-speaker, reader-controls"]
+    AU["czytanie automatyczne"]
+    RP["car-replies<br/>wysyłanie"]
+    RT["voice-router"]
+  end
+
+  subgraph PC["Komputer: Orca desktop"]
+    direction LR
+    HOST["host Orki, RPC"]
+    S["sesje agentów"]
+    SR["czat SessionRouter"]
+  end
+
+  W <-->|Connect IQ| GR
+  P -->|reklama BLE| PR
+  H -->|przyciski| MS
+  H -->|przytrzymanie 2 s| HV
+  A --> CAR
+  T -->|przycisk Read, ustawienia| RD
+
+  GR --> SEL
+  PR --> SEL
+  HV --> SEL
+  GR --> VOICE
+  PR --> VOICE
+  HV --> VOICE
+  PR --> CTL
+  MS --> CTL
+  CAR --> CTL
+  VOICE --> CD
+  CAR --> CD
+  PR --> LOG
+  HV --> LOG
+  VOICE --> LOG
+
+  CD -.->|woła wprost| GR
+  CD -.->|woła wprost| PR
+  CD -.->|woła wprost| CAR
+  PR -.->|woła wprost| GR
+  VOICE -.->|woła wprost| HV
+
+  CTL --> BR
+  CD <--> BR
+  TTS <--> BR
+  BR <--> AG
+  BR <--> RD
+  AG --> RP
+  AG --> RT
+  RT --> RP
+  AU --> RD
+  AG <-->|RPC| HOST
+  AU <-->|RPC| HOST
+  RP -->|RPC| HOST
+  HOST --- S
+  HOST --- SR
+```
+
+## Przykład: odpowiedź głosem z Pucka
+
+Zegarek i słuchawki idą tą samą drogą od kroku 2. Auto nagrywa własnym mikrofonem (`CarVoiceInput`)
+i też woła `CarData.reply`.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Puck.js
+  participant PR as PuckRemote
+  participant V as PhoneVoiceTest
+  participant CD as CarData
+  participant AG as car-agents (JS)
+  participant RP as voice-router lub car-replies
+  participant O as Orca na komputerze
+  P->>PR: przytrzymanie, w reklamie BLE
+  PR->>V: listen(wybrana sesja z RemoteSelection)
+  V->>V: sygnał, nagranie przez mikrofon słuchawek, rozpoznawanie mowy
+  P->>PR: następne naciśnięcie
+  PR->>V: stop
+  V->>CD: reply(sesja, tekst)
+  CD->>AG: zdarzenie onCarReply
+  AG->>RP: router? routeFromVoice, inaczej replyFromCar
+  RP->>O: RPC: wiadomość do czatu sesji
+  O-->>RP: przyjęta
+  RP-->>CD: carReplyResult
+  CD-->>V: wynik
+  V->>V: GarminRemote.say: Wysłałem do …
+```
+
+Router działa w kroku 8. Telefon wysyła do czatu SessionRouter listę sesji i słowa właściciela,
+czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej sesji.
+
+## Czytanie na głos
+
+- **Skąd wiadomości**: JS pyta komputer o `worktree.ps`, co 3 s przy otwartej aplikacji albo co
+  15 s w tle. W tle tempo wyznacza `onTick` z usługi `ReadAloudService`. Czaty Orki przychodzą też
+  strumieniem `nativeChat.subscribe` (`use-auto-read-replies`, `chat-message-feeds`).
+- **Kolejka i mowa**: `reply-speaker` układa kolejkę, a `tts-engine` przez most woła
+  `ReadAloudSpeech`, czyli syntezator Androida z fokusem audio. Przycisk Read na stronie czatu idzie
+  przez czasownik mostka `native.speech.control`.
+- **Stan czytnika** wraca przez `setReaderState` do powiadomienia (`ReadAloudService`), do
+  przycisków słuchawek (`ReadAloudMediaSession`) i do auta (`CarData.setReader`).
+- **Przyciski** ze wszystkich miejsc idą jedną drogą: `ReadAloudControls.send(polecenie, skąd)`,
+  potem zdarzenie `onReaderControl`, potem `reader-controls` w JS.
+
+## Co już jest wspólnym interfejsem
+
+- `ReadAloudControls.send`: jedno wejście poleceń czytnika dla powiadomienia, słuchawek, auta i
+  Pucka.
+- `CarData.reply`, `read` i `newSession`: jedna droga próśb do JS. JS odpowiada przez
+  `carReplyResult` i `carNewSessionResult`.
+- Z komputerem rozmawia tylko JS (RPC). Część natywna nie zna komputera.
+- Router to zwykła sesja na liście (`withRouters`), więc każdy pilot może do niego mówić.
+- Jeden dziennik i tryb testu dla pilotów (`RemoteTest`, ekran „Remote controls” w ustawieniach).
+
+## Gdzie części gadają wprost
+
+1. `CarData` ma w nazwie auto, a jest magazynem sesji dla wszystkich: zegarek, Puck, słuchawki i
+   nagranie odpowiedzi czytają `CarData.sessions`.
+2. `CarData.set` woła trzy piloty po nazwie: `PuckRemote.agentReplied()` (dioda),
+   `GarminRemote.sessionsChanged()` i `CarMediaBrowser.refresh()`. Każdy nowy pilot wymaga zmiany w
+   `CarData`. Jako słuchacze (`attach`) zapisują się tylko ekrany auta.
+3. Wspólne nagranie odpowiedzi to `PhoneVoiceTest` („Test” zostało w nazwie z prototypu). Woła
+   wprost `ReplyCall`, czyli część słuchawek.
+4. Wspólny dziennik i mówienie do właściciela są w module zegarka. Z `GarminRemote.note` i
+   `GarminRemote.say` korzystają Puck, słuchawki, nagranie i tryb testu.
+5. Wybrana sesja (`RemoteSelection`) jest w pliku Pucka i ma limit zegarka
+   (`GarminRemote.MAX_SESSIONS`).
+6. Puck woła zegarek wprost: `GarminRemote.showSelected`, `say` i `note`.
+7. Zdarzenia i funkcje mostu mają nazwy od auta (`onCarReply`, `carReplyResult`, `setCarData`),
+   choć korzysta z nich każdy pilot.
+8. Każdy pilot ma gesty zaszyte w kodzie: Puck ma przytrzymanie i 1–3 naciśnięcia, zegarek ma
+   następny, poprzedni i pauzę. Nie ma wspólnej listy poleceń.
+
+## Propozycja: jeden rdzeń pilotów (jeszcze niezrobiona)
+
+Cel: nowy pilot to jeden nowy plik, a inne pliki zostają bez zmian.
+
+- **Polecenia** (`RemoteCommand`), jedna lista dla wszystkich: czytaj ostatnią, stop, pauza i
+  wznowienie, następna i poprzednia wiadomość, następna i poprzednia sesja, powiedz, która sesja jest
+  wybrana, nagraj odpowiedź (do wybranej sesji albo do routera), zakończ i wyślij, nowa sesja.
+- **Stan do subskrypcji**: lista sesji, wybrana sesja, stan czytnika, „agent odpowiedział”,
+  nagrywanie, wynik ostatniej odpowiedzi. Rdzeń trzyma listę słuchaczy i nie zna pilotów po nazwie.
+- **Usługi**: mówienie do właściciela, dźwięki, dziennik i tryb testu.
+- **Pilot to adapter**: zamienia swoje gesty na polecenia (`RemoteHub.command(polecenie, skąd)`) i
+  pokazuje stan po swojemu. Przypisanie gestów do poleceń może potem stać się ustawieniem.
+- **Nazwy**: `CarData` na `SessionHub`, `PhoneVoiceTest` na `VoiceReply`, `onCar*` na `onRemote*`
+  (także w JS).
+
+## Pliki
+
+| Część               | Pliki                                                                                                                                                                                                                                 |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zegarek             | `voice/garmin/orca-remote` (Monkey C), `GarminRemote.kt`                                                                                                                                                                              |
+| Puck.js             | `voice/puck/orca-puck.js`, `PuckRemote.kt` (z `RemoteSelection`)                                                                                                                                                                      |
+| Słuchawki           | `ReadAloudMediaSession.kt` (przyciski podczas czytania), `HeadsetVoice.kt` (przytrzymanie 2 s), `ReplyCall.kt` (rozmowa Orki; kliknięcie kończy nagranie)                                                                             |
+| Auto                | `OrcaCarApp.kt`, `CarMediaBrowser.kt`, `CarReplyScreen.kt`, `CarVoiceInput.kt`, `CarReplyNotification.kt`                                                                                                                             |
+| Wspólne natywne     | `CarData.kt`, `PhoneVoiceTest.kt`, `RemoteTest.kt`, `ReadAloudService.kt` (z `ReadAloudControls`), `ReadAloudSpeech.kt`, `OrcaVoiceBackgroundModule.kt`                                                                               |
+| JS                  | `car-agents.ts`, `car-replies.ts`, `voice-router*.ts`, `reply-speaker.ts`, `reader-controls.ts`, `tts-engine.ts`, `use-auto-read-replies.ts`, `chat-message-feeds.ts`, `voice-native-module.ts`, `remote-control-settings-screen.tsx` |
+| Strona czatu (Read) | `bridge-reply-speech-verbs.ts`, `native-reply-speech.ts`                                                                                                                                                                              |
+
+Pliki Kotlin leżą w `mobile/modules/orca-voice-background/android/src/main/java/expo/modules/orcavoicebackground/`,
+a pliki JS w `mobile/src/speech/`.
