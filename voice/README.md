@@ -1572,7 +1572,7 @@ doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pau
 
 ## Rozdzielacz: sesja wskazana głosem (gałąź `voice-router`, 2026-11-29)
 
-**Stan: zbudowane na osobnej gałęzi, nie scalone, niesprawdzone na telefonie.** Pomysł właściciela:
+**Stan: build 113, niesprawdzone na telefonie.** Pomysł właściciela:
 mówi się temat albo nazwę projektu czy sesji, potem treść, a wiadomość trafia do właściwej sesji bez
 przełączania sesji na zegarku czy Pucku.
 
@@ -1599,7 +1599,7 @@ przełączania sesji na zegarku czy Pucku.
   odpowiedź 30 s).
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
-- **Na komputerze, przy scaleniu:** folder `Rozdzielacz` dodany do Orki jako projekt folderowy
+- **Na komputerze (2026-11-29):** folder `Rozdzielacz` dodany do Orki jako projekt folderowy
   (`orca repo add --path … --kind folder`) i w nim czat na szybkim modelu (`orca agent launch
   --agent claude --worktree path:… --model claude-sonnet-5-5 --effort low --surface chat`). Wszystko
   na abonamencie, bez klucza API (decyzja właściciela).
