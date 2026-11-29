@@ -142,9 +142,13 @@ class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
 
     function onSelect(item) {
         if (item.getId() == :new) {
-            // The phone makes the chat (on the host of this project's sessions),
-            // says so, and sends a list with the new session selected.
+            // The phone makes the chat (on the host of this project's sessions)
+            // and records its first message at once (owner, 2026-11-29). The
+            // player starts with the reply already running, so pause sends it.
             OrcaSignal.sendNew(_project, _hostKey);
+            OrcaSessions.setReplyPending(true);
+            Media.startPlayback(null);
+            return;
         } else {
             OrcaSessions.setIndex(item.getId());
             // The phone takes the selection from the key every signal carries.

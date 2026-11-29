@@ -16,6 +16,11 @@ class OrcaContentDelegate extends Media.ContentDelegate {
         _openedAt = System.getTimer();
         _iterator = new OrcaContentIterator();
         OrcaLog.add("odtwarzacz start");
+        if (OrcaSessions.takeReplyPending()) {
+            OrcaSessions.replying = true;
+            OrcaSessions.replyStartedAt = System.getTimer();
+            OrcaLog.add("nagrywanie nowej sesji");
+        }
         // Orca answers with the current session list.
         OrcaSignal.send("hello");
     }

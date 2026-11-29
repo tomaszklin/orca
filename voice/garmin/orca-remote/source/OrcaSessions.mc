@@ -92,6 +92,18 @@ module OrcaSessions {
 
     // A reply runs: from the press of play until pause (or a stop).
     var replying = false;
+
+    // Set by "+ Nowa sesja" before the player starts in a new process: the reply
+    // is already running there (stored, since module values do not survive).
+    function setReplyPending(on) {
+        Storage.setValue("replyPending", on);
+    }
+
+    function takeReplyPending() {
+        var on = Storage.getValue("replyPending") == true;
+        Storage.deleteValue("replyPending");
+        return on;
+    }
     var replyStartedAt = -100000;
 
     var _skipPressedAt = -100000;

@@ -197,10 +197,13 @@ object GarminRemote {
             say(context, "Nie udało się utworzyć sesji. $value")
             return@newSession
           }
-          newSession = CarData.Session(value, hostId, session, "Nowa sesja", "", null, true)
+          val made = CarData.Session(value, hostId, session, "Nowa sesja", "", null, true)
+          newSession = made
           RemoteSelection.paneKey = value
           sendSessions(context, select = true)
-          say(context, "Nowa sesja w $session. Naciśnij play i powiedz pierwszą wiadomość.")
+          // The first message at once: the long tone, then the recording; the watch's pause
+          // sends it (owner, 2026-11-29: choosing "+ Nowa sesja" should start recording).
+          if (!PhoneVoiceTest.isBusy) PhoneVoiceTest.listen(context, made)
         }
       }
       else -> note(context, "Unhandled watch event $event")
