@@ -112,8 +112,8 @@ module OrcaSessions {
     const SKIP = 0;
     const TALK = 1;
     const TRACKS = [
-        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@114c316c6d95a655dab86c9cdf32aad628eca467/orca-remote-skip.mp3",
-        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@114c316c6d95a655dab86c9cdf32aad628eca467/orca-remote-talk.mp3"
+        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@27b71c980fc444a8a94da4086bf8299fbab04e61/orca-remote-skip-art.mp3",
+        "https://cdn.jsdelivr.net/gh/tomaszklin/orca-voice@27b71c980fc444a8a94da4086bf8299fbab04e61/orca-remote-talk-art.mp3"
     ];
 
     function refId(kind) {
