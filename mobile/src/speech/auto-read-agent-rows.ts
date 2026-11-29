@@ -30,6 +30,8 @@ export type AutoReadAgentRow = SpokenAgentRow & {
   address?: string
   /** When the row last changed, by the host's clock; the car lists recent work first. */
   updatedAt?: number
+  /** The owner's latest message; the router reads the session's topic from it. */
+  prompt?: string | null
 }
 
 const stateSchema = z.enum(AGENT_STATUS_STATES)
@@ -51,6 +53,7 @@ const agentRowSchema = z.object({
     .catch(undefined),
   address: z.string().optional().catch(undefined),
   updatedAt: z.number().optional().catch(undefined),
+  prompt: z.string().nullish().catch(null),
   conversationName: z.string().nullish().catch(null),
   displayName: z.string().nullish().catch(null),
   taskTitle: z.string().nullish().catch(null),

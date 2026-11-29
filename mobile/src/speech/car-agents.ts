@@ -159,7 +159,10 @@ export function publishCarData(
       name: hostNames.get(hostId) ?? 'Orca',
       connected: client.getState() === 'connected'
     })),
-    sessions: withRouters(sessionRows),
+    sessions: withRouters(
+      sessionRows,
+      new Map(mainRows.map((row) => [row.paneKey, row.prompt ?? null]))
+    ),
     recent: messages.recent().map((message) => ({
       id: message.id,
       paneKey: message.paneKey,

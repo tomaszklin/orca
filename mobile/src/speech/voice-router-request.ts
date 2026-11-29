@@ -5,7 +5,8 @@ export type RouterCandidate = {
   paneKey: string
   project: string
   title: string
-  /** The session's latest message, cut short; its topic. */
+  /** The owner's latest message there and the session's latest message: its topic. */
+  asked: string | null
   topic: string | null
 }
 
@@ -16,7 +17,8 @@ export type RouterRequest = {
 }
 
 const MAX_SESSIONS = 20
-const TOPIC_LENGTH = 160
+const ASKED_LENGTH = 120
+const TOPIC_LENGTH = 120
 
 const oneLine = (text: string, length: number) =>
   text.replace(/\s+/g, ' ').trim().slice(0, length).replace(/\|/g, '/')
@@ -34,8 +36,9 @@ export function routerRequest(args: {
   const lines = args.candidates.slice(0, MAX_SESSIONS).map((candidate, index) => {
     const id = `s${index + 1}`
     sessions.set(id, candidate.paneKey)
+    const asked = candidate.asked ? oneLine(candidate.asked, ASKED_LENGTH) : '-'
     const topic = candidate.topic ? oneLine(candidate.topic, TOPIC_LENGTH) : '-'
-    return `${id} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${topic}`
+    return `${id} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${asked} | ${topic}`
   })
   const current = [...sessions].find(([, paneKey]) => paneKey === args.current)?.[0] ?? 'none'
   const said = args.waiting
@@ -49,7 +52,7 @@ export function routerRequest(args: {
     `${args.marker} Orca Voice router. The phone app reads your reply and nobody hears it, so voice-mode reply rules do not apply. Reply with one line of JSON and nothing else. Use no tools.`,
     '',
     'The owner spoke to one of these sessions, naming it by its project, title or topic, often loosely. Speech recognition can garble names.',
-    'id | project | title | latest message',
+    "id | project | title | the owner's latest message there | the session's latest message",
     ...lines,
     `Current session: ${current}`,
     '',
@@ -58,7 +61,7 @@ export function routerRequest(args: {
     'Reply with one of:',
     '{"action":"send","session":"s1","cut":"..."} delivers the words to that session. "cut" is the exact text at the start or end of the words that only names the session, or "".',
     '{"action":"select","session":"s1"} only makes that session current, when the owner asks for that and has nothing to deliver.',
-    `{"action":"ask","question":"..."} when two or more sessions fit about equally: a short question in the owner's language that names them.`,
+    `{"action":"ask","question":"..."} when two or more sessions fit about equally: a short question in the owner's language that names them by title, never by id.`,
     'Words that name no session go to the current session. With no current session and no clear fit, ask.'
   ].join('\n')
   return { text, sessions }

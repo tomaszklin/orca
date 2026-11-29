@@ -1580,8 +1580,9 @@ przełączania sesji na zegarku czy Pucku.
   komputerze. Wybiera się go jak każdą sesję (zegarek, Puck, auto). Na listach jest pierwszy i
   nazywa się „Rozdzielacz: <bieżąca sesja>”.
 - Nagranie dla rozdzielacza telefon zamienia w prośbę (`voice-router-request.ts`): do 20 sesji z
-  projektem, tytułem i ostatnią wiadomością, bieżąca sesja i słowa właściciela. Każda prośba jest
-  samodzielna, więc rozdzielacz nie musi pamiętać rozmowy.
+  projektem, tytułem, ostatnim poleceniem właściciela (`prompt` z `worktree.ps`) i ostatnią
+  wiadomością sesji, bieżąca sesja i słowa właściciela. Każda prośba jest samodzielna, więc
+  rozdzielacz nie musi pamiętać rozmowy.
 - Rozdzielacz odpowiada jedną linijką JSON (`voice-router-decision.ts`): `send` (sesja i słowa,
   które ją tylko nazywały), `select` (sama zmiana bieżącej sesji, np. „ustaw bieżącą sesję …”) albo
   `ask` (krótkie pytanie, gdy pasuje kilka sesji). Następne nagranie odpowiada na pytanie, a
@@ -1602,6 +1603,12 @@ przełączania sesji na zegarku czy Pucku.
   (`orca repo add --path … --kind folder`) i w nim czat na szybkim modelu (`orca agent launch
   --agent claude --worktree path:… --model claude-sonnet-5-5 --effort low --surface chat`). Wszystko
   na abonamencie, bez klucza API (decyzja właściciela).
+- Próba 2026-11-29 (`claude -p`, Sonnet 5.5, niski wysiłek, prawdziwa lista 12 sesji): „Odkurzacz,
+  niech jutro rano posprząta kuchnię.” → `send` do „Sterownik odkurzacza” z `cut` „Odkurzacz”;
+  „Ustaw bieżącą sesję na Puck.” → `select` Puck.js; „W tej sesji od zegarka dodaj…” → `ask`
+  („Sterowanie Orką”, „Puck.js” czy „Android Auto”?), bo żaden tytuł nie mówi o zegarku. Bez
+  ostatnich poleceń właściciela wybrał tu źle Puck.js. Każda próba 7–23 s razem ze startem
+  Claude'a; czat rozdzielacza działa cały czas, więc powinien odpowiadać szybciej.
 - Do sprawdzenia: ile trwa decyzja (Sonnet przy niskim wysiłku, Haiku, jeśli za wolno); czy dopisek
   hooka trybu głosowego nie psuje odpowiedzi JSON; rosnąca historia czatu rozdzielacza. `/clear`
   może dać czatowi nowy identyfikator (`replacementSessionId`) i zegarek zgubiłby wybór, więc na

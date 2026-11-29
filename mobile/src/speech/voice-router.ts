@@ -99,13 +99,20 @@ function titleOf(paneKey: string): string {
 
 /** The car's sessions with the router chats first, each named for the session it sends to now. */
 export function withRouters<T extends ListedSession>(
-  rows: readonly T[]
+  rows: readonly T[],
+  prompts: ReadonlyMap<string, string | null>
 ): (T & { router: boolean })[] {
   routers = new Set(rows.filter((row) => isRouterProject(row.project)).map((row) => row.paneKey))
   const others = rows.filter((row) => !routers.has(row.paneKey))
   candidates = others
     .filter((row) => row.canReply)
-    .map(({ paneKey, project, title, snippet }) => ({ paneKey, project, title, topic: snippet }))
+    .map(({ paneKey, project, title, snippet }) => ({
+      paneKey,
+      project,
+      title,
+      asked: prompts.get(paneKey) ?? null,
+      topic: snippet
+    }))
   const said = words()
   const shown = candidates.some(({ paneKey }) => paneKey === current)
   const title = current && shown ? `${said.router}: ${titleOf(current)}` : said.router
