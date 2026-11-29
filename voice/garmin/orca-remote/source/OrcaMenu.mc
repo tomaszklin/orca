@@ -29,7 +29,7 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Test mikrofonu", "nic nie wysyla", :test, null));
         menu.addItem(new WatchUi.MenuItem("Pobierz dzwiek", OrcaSessions.missingTrack() == null ? null : "wymaga pobrania", :sync, null));
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
-        menu.addItem(new WatchUi.MenuItem("Wersja", OrcaKind.label() + " w" + OrcaVersion.BUILD + ", Orca " + OrcaVersion.PHONE + ", " + OrcaVersion.DATE, :version, null));
+        menu.addItem(new WatchUi.MenuItem("Wersja", "v" + OrcaVersion.BUILD + OrcaKind.label() + " / Orca " + OrcaVersion.PHONE, :version, null));
         WatchUi.pushView(menu, new OrcaMenuDelegate(), WatchUi.SLIDE_LEFT);
     }
 }
@@ -66,14 +66,16 @@ class OrcaMenuDelegate extends WatchUi.Menu2InputDelegate {
 // Which build this is: the store's beta or the one copied by cable. Each jungle
 // leaves out the other's annotation.
 module OrcaKind {
+    // Short, so the version line fits the screen (owner, 2026-11-29): "v7 / Orca 108",
+    // "v7 beta / Orca 108" for the store's beta.
     (:beta)
     function label() {
-        return "beta";
+        return " beta";
     }
 
     (:sideload)
     function label() {
-        return "kabel";
+        return "";
     }
 }
 

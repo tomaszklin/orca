@@ -28,4 +28,4 @@ if ($LASTEXITCODE) { throw 'monkeyc (prg) failed' }
 $dist = Join-Path (Split-Path $here -Parent) 'dist'
 & $monkeyc -e -r -f (Join-Path $app 'beta.jungle') -y $key -o (Join-Path $dist 'OrcaRemote-beta.iq')
 if ($LASTEXITCODE) { throw 'monkeyc (beta) failed' }
-Write-Host "Orca Remote w$number for Orca build $phone ($date): $out\OrcaRemote.prg, $dist\OrcaRemote-beta.iq"
+Write-Host "Orca Remote v$number for Orca build $phone ($date): $out\OrcaRemote.prg, $dist\OrcaRemote-beta.iq"
