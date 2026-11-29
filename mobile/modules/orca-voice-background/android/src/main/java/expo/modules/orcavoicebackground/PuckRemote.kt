@@ -49,9 +49,9 @@ object PuckRemote {
   private const val WHICH = 6
   private const val PRESS = 7
   private const val PERMISSION_REQUEST = 0x5055
-  // A 3 s hold sends the words to the router, whichever session is selected (owner, 2026-11-29).
-  // Timed from the press, which the Puck reports at once, less a little for the scan's delays.
-  private const val ROUTER_HOLD_MS = 2_800L
+  // A 3 s hold sends the words to the router, whichever session is selected, with its own sound at
+  // 3 s (owner, 2026-11-29). Timed from the press, which the Puck reports at once.
+  private const val ROUTER_HOLD_MS = 3_000L
   // A missed press is taken to have come this long before the hold (450 ms, or 800 ms from c7dab3233b).
   private const val HOLD_AFTER_PRESS_MS = 600L
 
@@ -65,6 +65,10 @@ object PuckRemote {
   private var askedPermission = false
   private var lastCount = -1
   private var pressAt = 0L
+  private val toRouter = Runnable {
+    val context = appContext ?: return@Runnable
+    CarData.sessions.firstOrNull { it.router }?.let { PhoneVoiceTest.toRouter(context, it) }
+  }
   private var puck: BluetoothDevice? = null
 
   private fun permissions() =
@@ -147,17 +151,14 @@ object PuckRemote {
         val now = SystemClock.elapsedRealtime()
         if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
         val target = RemoteSelection.current()
-        if (target == null) GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
-        else PhoneVoiceTest.listen(context, target, pushToTalk = true)
+        if (target == null) return GarminRemote.say(context, "Nie ma sesji, na którą mogę odpowiedzieć.")
+        PhoneVoiceTest.listen(context, target, pushToTalk = true)
+        main.removeCallbacks(toRouter)
+        main.postDelayed(toRouter, (pressAt + ROUTER_HOLD_MS - now).coerceAtLeast(0L))
       }
       // Like the watch (owner's request, 2026-11-29): letting go keeps recording, the next
       // press ends it. The Puck reports each press at once, before it knows the gesture.
-      RELEASE -> {
-        val router = CarData.sessions.firstOrNull { it.router }
-        if (router != null && SystemClock.elapsedRealtime() - pressAt >= ROUTER_HOLD_MS) {
-          PhoneVoiceTest.retarget(context, router)
-        }
-      }
+      RELEASE -> main.removeCallbacks(toRouter)
       PRESS -> pressAt = SystemClock.elapsedRealtime()
       CLICK -> {
         if (PhoneVoiceTest.isBusy) return

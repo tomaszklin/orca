@@ -9,10 +9,10 @@ która ostatnio odpisała.
 - **Trzymanie:** długi sygnał, potem nagranie, jak z zegarka. Pucka możesz puścić. Nagranie kończy
   kolejne naciśnięcie: krótki podwójny sygnał, odpowiedź idzie do sesji i Orka czyta ją na głos
   („Wysłałem do …”).
-- **Trzymanie co najmniej 3 sekund** (od buildu 114): to samo, ale nagranie idzie do rozdzielacza,
-  bez względu na wybraną sesję. Po puszczeniu dwie krótkie rosnące nuty mówią, że poszło do niego.
-  Telefon liczy czas od naciśnięcia do puszczenia (gesty 7 i 4), więc działa też ze starszym
-  programem Pucka.
+- **Trzymanie 3 sekundy** (od buildu 114): to samo, ale nagranie idzie do rozdzielacza, bez względu
+  na wybraną sesję. Po 3 sekundach od naciśnięcia grają trzy szybkie rosnące nuty, wtedy można
+  puścić. Telefon liczy czas sam, od naciśnięcia (gest 7), a puszczenie przed 3 sekundami (gest 4)
+  zostawia wybraną sesję, więc działa to też ze starszym programem Pucka.
 - **Jedno naciśnięcie:** zatrzymuje czytanie albo czyta ostatnią odpowiedź wybranej sesji.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
 - **Trzy naciśnięcia:** poprzednia sesja.
