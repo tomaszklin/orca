@@ -8,7 +8,7 @@
 // 7 = the button went down (ends a recording at once).
 // Orca calls orcaReplied() over Bluetooth when an agent replied.
 
-var HOLD_MS = 450
+var HOLD_MS = 800 // 450 took a slow single press for a hold (owner, 2026-11-29)
 var DOUBLE_MS = 350
 var BURST_MS = 3000
 
