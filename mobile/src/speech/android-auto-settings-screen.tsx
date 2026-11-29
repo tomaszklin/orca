@@ -19,7 +19,7 @@ export default function AndroidAutoSettingsScreen() {
       <SettingsSection
         first
         title="CAR SCREEN"
-        footer="Off: the car shows only Orca's full screen, with computers, projects and sessions. The full screen needs Orca installed through UnknownAuto. After a change, turn the car off and on."
+        footer="Off: the car shows only Orca's full screen, with computers, projects and sessions. The full screen needs Orca updated through Shizuku. After a change, turn the car off and on."
       >
         <ListRow
           title="Media player in the car"

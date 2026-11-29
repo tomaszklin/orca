@@ -17,12 +17,12 @@ import android.os.Parcel
 import rikka.shizuku.Shizuku
 
 /**
- * Orca Voice fork: Orca installs its own updates the way UnknownAuto does (owner, 2026-11-29).
+ * Orca Voice fork: Orca installs its own updates through Shizuku (owner, 2026-11-29).
  * Through Shizuku the shell user starts the system installer, so the install records
  * initiatingPackageName=com.google.android.packageinstaller and installerPackageName=
  * com.android.vending. Android Auto shows Orca's full screen only for such an install. Android 15
  * and later read the installer's launcher, which is the shell here; Android 14 and older need the
- * caller as well, so there Orca keeps going through UnknownAuto.
+ * caller as well, so there Orca updates through its own installer session (UpdateInstaller.kt).
  */
 object ShizukuInstall {
   private const val SHIZUKU = "moe.shizuku.privileged.api"
@@ -170,9 +170,9 @@ class OrcaShellService() : Binder() {
 }
 
 /**
- * The computer's way in (install-phone.ps1, owner 2026-11-29: "no more UnknownAuto"): adb pushes
- * the release to Orca's external files folder and calls this; result 1 means the installer is on
- * its way. Only the shell and the system hold DUMP, so no app can call it.
+ * The computer's way in (install-phone.ps1): adb pushes the release to Orca's external files
+ * folder and calls this; result 1 means the installer is on its way. Only the shell and the
+ * system hold DUMP, so no app can call it.
  */
 class ShellUpdateReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {

@@ -147,7 +147,7 @@ object UpdateInstaller {
     running = false
     if (failure == null) {
       val open = if (ShizukuInstall.usable(context)) Intent(context, UpdateOpenReceiver::class.java)
-      else unknownAutoIntent(context) ?: installerIntent(context)
+      else installerIntent(context)
       notify(context, "Update downloaded", "Tap to install", null, open)
       listener?.invoke("done", null, null)
     } else {
@@ -162,27 +162,15 @@ object UpdateInstaller {
    */
   fun openInstaller(context: Context): Boolean {
     if (!apkFile(context).exists()) return false
-    // Orca's own way to the car's full screen (ShizukuInstall.kt); UnknownAuto when Shizuku fails.
+    // Orca's own way to the car's full screen (ShizukuInstall.kt). Without Shizuku, Orca becomes
+    // its own installer of record, and Android Auto may hide the full screen until an update
+    // through Shizuku. No UnknownAuto any more (owner, 2026-11-29).
     if (ShizukuInstall.usable(context)) {
       val app = context.applicationContext
       notificationManager(app).cancel(NOTIFICATION_ID)
       File(updatesDir(app), RELAUNCH_MARKER).createNewFile()
-      ShizukuInstall.install(app, apkUri(app)) { error ->
-        if (error != null) {
-          val fallback = unknownAutoIntent(app)
-          if (fallback == null || runCatching { app.startActivity(fallback) }.isFailure) installFailed(app, error)
-        }
-      }
+      ShizukuInstall.install(app, apkUri(app)) { error -> if (error != null) installFailed(app, error) }
       return true
-    }
-    unknownAutoIntent(context)?.let { intent ->
-      return try {
-        context.startActivity(intent)
-        notificationManager(context).cancel(NOTIFICATION_ID)
-        true
-      } catch (_: Exception) {
-        false
-      }
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       notificationManager(context).cancel(NOTIFICATION_ID)
@@ -236,7 +224,7 @@ object UpdateInstaller {
 
   /**
    * A release the computer pushed into Orca's own folder (install-phone.ps1): it installs like an
-   * in-app update, through Shizuku. False without Shizuku, so the computer goes to UnknownAuto.
+   * in-app update, through Shizuku. False without Shizuku; the owner then updates from the app.
    */
   fun installPushed(context: Context, pushed: File): Boolean {
     if (!pushed.isFile || !ShizukuInstall.usable(context)) return false
@@ -296,18 +284,6 @@ object UpdateInstaller {
   private fun updatesDir(context: Context) = File(context.cacheDir, "updates")
 
   private fun apkFile(context: Context) = File(updatesDir(context), "orca-voice-update.apk")
-
-  /**
-   * Orca installed through UnknownAuto keeps Google Play as its installer of record, which Android
-   * Auto needs to show Orca's own car screens; an update through our session would make Orca the
-   * installer and hide them again, so updates go back through UnknownAuto when it is there.
-   */
-  private fun unknownAutoIntent(context: Context): Intent? {
-    val intent = installerIntent(context).setPackage(UNKNOWN_AUTO)
-    return intent.takeIf { it.resolveActivity(context.packageManager) != null }
-  }
-
-  private const val UNKNOWN_AUTO = "com.mag.unknownauto"
 
   private fun apkUri(context: Context): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.orcavoice.updates", apkFile(context))
