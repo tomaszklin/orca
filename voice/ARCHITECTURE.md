@@ -187,20 +187,189 @@ czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej se
 8. Każdy pilot ma gesty zaszyte w kodzie: Puck ma przytrzymanie i 1–3 naciśnięcia, zegarek ma
    następny, poprzedni i pauzę. Nie ma wspólnej listy poleceń.
 
-## Propozycja: jeden rdzeń pilotów (jeszcze niezrobiona)
+## Po przebudowie (propozycja)
 
-Cel: nowy pilot to jeden nowy plik, a inne pliki zostają bez zmian.
+Jeszcze niezrobione. Cel: nowy pilot to jeden nowy plik, a inne pliki zostają bez zmian.
 
-- **Polecenia** (`RemoteCommand`), jedna lista dla wszystkich: czytaj ostatnią, stop, pauza i
-  wznowienie, następna i poprzednia wiadomość, następna i poprzednia sesja, powiedz, która sesja jest
-  wybrana, nagraj odpowiedź (do wybranej sesji albo do routera), zakończ i wyślij, nowa sesja.
-- **Stan do subskrypcji**: lista sesji, wybrana sesja, stan czytnika, „agent odpowiedział”,
-  nagrywanie, wynik ostatniej odpowiedzi. Rdzeń trzyma listę słuchaczy i nie zna pilotów po nazwie.
-- **Usługi**: mówienie do właściciela, dźwięki, dziennik i tryb testu.
-- **Pilot to adapter**: zamienia swoje gesty na polecenia (`RemoteHub.command(polecenie, skąd)`) i
-  pokazuje stan po swojemu. Przypisanie gestów do poleceń może potem stać się ustawieniem.
-- **Nazwy**: `CarData` na `SessionHub`, `PhoneVoiceTest` na `VoiceReply`, `onCar*` na `onRemote*`
-  (także w JS).
+Pośrodku jest jeden rdzeń pilotów (`RemoteHub`). Każdy pilot rozmawia tylko z nim:
+
+- **Polecenia** (`RemoteCommand`) mają jedną listę dla wszystkich pilotów: czytaj ostatnią, stop,
+  pauza i wznowienie, następna i poprzednia wiadomość, następna i poprzednia sesja, powiedz, która
+  sesja jest wybrana, nagraj odpowiedź (do wybranej sesji albo do routera), zakończ i wyślij, nowa
+  sesja. Pilot wysyła je przez `RemoteHub.command(polecenie, skąd)`.
+- **Stan** (`RemoteState`) zawiera listę sesji, wybraną sesję, stan czytnika, nagrywanie, wynik
+  ostatniej odpowiedzi i chwilę, gdy agent odpisał. Pilot, który coś pokazuje (zegarek, dioda Pucka,
+  auto), zapisuje się jako słuchacz. Rdzeń nie zna pilotów po nazwie.
+- **Usługi** rdzenia to mówienie do właściciela, dźwięki, jeden dziennik i tryb testu.
+- **Pilot to adapter**: zamienia swoje gesty na polecenia i pokazuje stan po swojemu. Żaden pilot
+  nie woła innego pilota.
+
+Linia ciągła na diagramie to polecenie albo prośba. Linia przerywana to słuchanie stanu.
+
+```mermaid
+flowchart TB
+  subgraph DEV["Urządzenia"]
+    direction LR
+    W["Zegarek Garmin"]
+    P["Puck.js"]
+    H["Słuchawki"]
+    A["Android Auto"]
+    N["Nowy pilot"]
+  end
+
+  subgraph ADP["Adaptery: każdy pilot to jeden plik"]
+    direction LR
+    GA["GarminRemote"]
+    PA["PuckRemote"]
+    HA["HeadsetRemote"]
+    CA["CarRemote<br/>ekrany i odtwarzacz auta"]
+    NA["NowyRemote"]
+  end
+
+  subgraph HUB["Rdzeń pilotów: RemoteHub"]
+    direction LR
+    CMD["command(polecenie, skąd)<br/>jedna lista RemoteCommand"]
+    ST["RemoteState<br/>sesje, wybrana sesja, czytnik,<br/>nagrywanie, ostatni wynik"]
+    SVC["usługi: mówienie, dźwięki,<br/>dziennik, tryb testu"]
+    VR["VoiceReply<br/>nagranie odpowiedzi"]
+    SH["SessionHub<br/>lista sesji i prośby do JS"]
+  end
+
+  BR["most do JS<br/>zdarzenia onRemote*"]
+
+  subgraph JS["Telefon: część JS"]
+    direction LR
+    LIST["remote-sessions<br/>lista sesji"]
+    RD["czytnik"]
+    RP["wysyłanie odpowiedzi"]
+    RT["voice-router"]
+  end
+
+  subgraph PC["Komputer: Orca desktop"]
+    HOST["host Orki, RPC"]
+  end
+
+  W <-->|Connect IQ| GA
+  P -->|reklama BLE| PA
+  H -->|przyciski i przytrzymanie| HA
+  A --> CA
+  N --> NA
+
+  GA --> CMD
+  PA --> CMD
+  HA --> CMD
+  CA --> CMD
+  NA --> CMD
+
+  ST -.->|słucha| GA
+  ST -.->|słucha| PA
+  ST -.->|słucha| CA
+  ST -.->|słucha| NA
+
+  CMD --> VR
+  CMD --> SH
+  CMD --> SVC
+  CMD -->|polecenia czytnika| BR
+  VR --> SH
+  SH --> ST
+  SH <--> BR
+  BR <--> LIST
+  BR <--> RD
+  LIST --> RP
+  LIST --> RT
+  RT --> RP
+  LIST <-->|RPC| HOST
+  RP -->|RPC| HOST
+```
+
+Tak wyglądałaby odpowiedź głosem z Pucka. Zegarek, słuchawki i nowy pilot różnią się tylko pierwszym
+krokiem.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Puck.js
+  participant PA as PuckRemote
+  participant HUB as RemoteHub
+  participant VR as VoiceReply
+  participant SH as SessionHub
+  participant JS as JS: odpowiedzi i router
+  participant O as Orca na komputerze
+  P->>PA: przytrzymanie
+  PA->>HUB: command(RecordReply, Puck)
+  HUB->>VR: nagraj do wybranej sesji
+  P->>PA: następne naciśnięcie
+  PA->>HUB: command(FinishReply, Puck)
+  HUB->>VR: zakończ
+  VR->>SH: reply(sesja, tekst)
+  SH->>JS: zdarzenie onRemoteReply
+  JS->>O: RPC: wiadomość do czatu sesji
+  O-->>JS: przyjęta
+  JS-->>SH: wynik
+  SH-->>HUB: nowy stan: ostatni wynik
+  HUB->>HUB: usługa mówienia: Wysłałem do …
+  HUB-->>PA: nowy stan, dioda zapali się, gdy agent odpisze
+```
+
+### Interfejs (szkic w Kotlinie)
+
+```kotlin
+sealed interface RemoteCommand {
+  data object ReadLast : RemoteCommand
+  data object StopReading : RemoteCommand
+  data object PauseOrResume : RemoteCommand
+  data class Message(val by: Int) : RemoteCommand  // +1 następna, -1 poprzednia
+  data class Select(val by: Int) : RemoteCommand   // następna albo poprzednia sesja
+  data object SaySelected : RemoteCommand
+  data class RecordReply(val toRouter: Boolean) : RemoteCommand
+  data object FinishReply : RemoteCommand
+  data class NewSession(val hostId: String, val project: String) : RemoteCommand
+}
+
+data class RemoteState(
+  val sessions: List<Session>,
+  val selected: Session?,
+  val reader: String,       // idle, reading, paused, stopped
+  val recording: Boolean,
+  val lastResult: String?,
+  val agentRepliedAt: Long
+)
+
+interface Remote {
+  val name: String          // w dzienniku i w trybie testu
+  fun start(context: Context, hub: RemoteHub)
+  fun stop()
+}
+
+object RemoteHub {
+  fun command(command: RemoteCommand, from: String)
+  fun subscribe(listener: (RemoteState) -> Unit): () -> Unit
+  fun say(text: String)
+  fun log(from: String, text: String)
+}
+```
+
+### Jak wtedy dodać nowy pilot
+
+1. Nowy plik z klasą `Remote`. Zamienia gesty urządzenia na `RemoteCommand`. Jeśli pilot ma ekran
+   albo diodę, słucha też `RemoteState`.
+2. Wpis na liście pilotów (`Remotes.all`), która uruchamia `start`.
+3. Opcjonalnie wiersz na ekranie „Remote controls”. Dziennik i tryb testu działają od razu, bo idą
+   przez rdzeń.
+
+Inne pliki zostają bez zmian. Bez zmian zostaje też to, co już działa dobrze: z komputerem rozmawia
+tylko JS, router jest zwykłą sesją, a czytnik ma jedną drogę poleceń.
+
+### Kolejność przebudowy
+
+Każdy krok to osobny build, sprawdzony na biegu albo w aucie.
+
+1. `RemoteHub` z listą poleceń, który na razie woła obecny kod. Działanie się nie zmienia.
+2. Wybrana sesja, dziennik, mówienie i tryb testu przechodzą do rdzenia.
+3. `CarData` przestaje wołać piloty po nazwie, a piloty słuchają stanu.
+4. Nowe nazwy: `SessionHub`, `VoiceReply`, `onRemote*` (także w JS).
+5. Adaptery: zegarek, Puck, słuchawki i auto, po kolei.
+6. Później: przypisanie gestów do poleceń jako ustawienie dla każdego pilota.
 
 ## Pliki
 
