@@ -284,6 +284,11 @@ object GarminRemote {
   const val MAX_SESSIONS = 20
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
 
+  private val SPEECH_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+    .build()
+
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
   private var utterances = 0
 
@@ -293,7 +298,9 @@ object GarminRemote {
     if (engine != null && speechReady) {
       val id = "garmin-remote-${++utterances}"
       if (then != null) afterSpeech[id] = then
-      engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+      // A sleeping headset would cut off the start (AudioWarmup).
+      if (AudioWarmup.needed(context)) AudioWarmup.play(SPEECH_ATTRIBUTES) { engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) }
+      else engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
       return
     }
     pending = text to then
@@ -307,17 +314,13 @@ object GarminRemote {
           return@post
         }
         tts.language = Locale("pl", "PL")
-        tts.setAudioAttributes(
-          AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build()
-        )
+        tts.setAudioAttributes(SPEECH_ATTRIBUTES)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
           // With the log's milliseconds, how long a press waits for the voice.
           override fun onStart(utteranceId: String?) = note(context, "Speech starts")
 
           override fun onDone(utteranceId: String?) {
+            AudioWarmup.played()
             main.post { afterSpeech.remove(utteranceId)?.invoke() }
           }
 

@@ -124,6 +124,9 @@ object ReadAloudSpeech : UtteranceProgressListener() {
   private val focusRetry = Runnable { retryFocus() }
   // (id, text); null text is the chime.
   private val heldForMic = mutableListOf<Pair<String, String?>>()
+  // Pieces waiting for [AudioWarmup] to wake the headset; a stop drops them, as it drops held ones.
+  private val warming = mutableListOf<Pair<String, String?>>()
+  private var warmups = 0
   // The chime being played, released when it has run its length or on stop.
   private var chimeTrack: AudioTrack? = null
   private var chimeId: String? = null
@@ -181,10 +184,27 @@ object ReadAloudSpeech : UtteranceProgressListener() {
       listener?.invoke("waiting", id, null)
       return
     }
+    if (warming.isNotEmpty() || AudioWarmup.needed(context)) {
+      warming.add(id to text)
+      if (warming.size == 1) {
+        val warmup = ++warmups
+        AudioWarmup.play(attributes) { releaseWarming(warmup) }
+      }
+      return
+    }
     playNow(id, text)
   }
 
+  @Synchronized
+  private fun releaseWarming(warmup: Int) {
+    if (warmup != warmups) return
+    val waiting = warming.toList()
+    warming.clear()
+    waiting.forEach { (id, text) -> playNow(id, text) }
+  }
+
   private fun playNow(id: String, text: String?) {
+    AudioWarmup.played()
     if (text == null) playChime(id) else speakNow(id, text)
   }
 
@@ -446,6 +466,9 @@ object ReadAloudSpeech : UtteranceProgressListener() {
     pending.clear()
     languages.clear()
     heldForMic.clear()
+    warming.clear()
+    warmups++
+    AudioWarmup.stop()
     stopWatchingMic()
     // Forgotten first, so the onStop callbacks this stop causes read as asked for.
     active.clear()
@@ -559,6 +582,7 @@ object ReadAloudSpeech : UtteranceProgressListener() {
   /** False when the id already finished or was stopped on purpose. */
   @Synchronized
   private fun finish(id: String): Boolean {
+    AudioWarmup.played()
     if (!active.remove(id)) {
       return false
     }
