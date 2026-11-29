@@ -1723,3 +1723,10 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Do 123 tytuł był stały, a zmieniał się tylko tekst wiersza, i to Android Auto przyjmował.
 - Teraz tytuły są stałe („Twoja odpowiedź”, pozostałe puste), a każdy wiersz ma zawsze dwa
   teksty. Status i tekst idą tylko w teksty wierszy.
+- Na pierwszym ekranie auta (prośba właściciela) są teraz najnowsze sesje: „Ostatnia sesja”,
+  „Poprzednia sesja”, „Wcześniejsza sesja”, a w tekście nazwa sesji, projekt i stan. Z nich
+  odpowiedź jest trzecim krokiem zamiast piątego. Tytuły wierszy są stałe, więc nowa sesja jest
+  odświeżeniem. Liczba sesji (1–3) mieści się obok komputerów w limicie listy auta
+  (`CONTENT_LIMIT_TYPE_LIST`).
+- Przewijanie listy nie jest krokiem. Krokiem jest nowy ekran albo zmiana treści, która nie jest
+  odświeżeniem.

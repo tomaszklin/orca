@@ -9,6 +9,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
+import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
@@ -93,6 +94,10 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
 class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val openedAt = System.currentTimeMillis()
   private val main = Handler(Looper.getMainLooper())
+  // The latest sessions lead the list, so a reply is the third step, not the fifth (owner,
+  // 2026-11-29). Their rows are named by place, so a new session is a refresh, not another step;
+  // how many is fixed once the data comes.
+  private var latestCount: Int? = null
 
   override fun onGetTemplate(): Template {
     // Loading until the phone's first data, so its arrival is a refresh, not another step.
@@ -105,6 +110,19 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(CarData.recent.size)).setBrowsable(true)
         .setOnClickListener { screenManager.push(RecentScreen(carContext)) }.build()
     )
+    val latest = latestCount ?: latestRows().also { latestCount = it }
+    LATEST.take(latest).forEachIndexed { index, place ->
+      val session = CarData.sessions.getOrNull(index)
+      val row = Row.Builder().setTitle(place())
+      if (session == null) {
+        row.addText(CarWords.noSessions)
+      } else {
+        row.addText("${session.title} · ${session.project}")
+        row.addText(listOfNotNull(sessionStatus(session), firstLines(session.snippet, 1, 120).firstOrNull()).joinToString(" · "))
+        row.setBrowsable(true).setOnClickListener { screenManager.push(SessionScreen(carContext, session.paneKey, session.title)) }
+      }
+      list.addItem(row.build())
+    }
     CarData.hosts.forEach { host ->
       val sessions = CarData.sessions.filter { it.hostId == host.id }
       val text = if (!host.connected) CarWords.disconnected
@@ -121,8 +139,18 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
   }
 
+  // As many latest sessions as fit beside the computers in the car's list: 1 to 3.
+  private fun latestRows(): Int {
+    val limit = if (carContext.carAppApiLevel < 2) LIST_LIMIT else runCatching {
+      carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
+    }.getOrDefault(LIST_LIMIT)
+    return (limit - 1 - CarData.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
+  }
+
   private companion object {
     const val WAIT_MS = 6_000L
+    const val LIST_LIMIT = 6
+    val LATEST = listOf({ CarWords.latestSession }, { CarWords.previousSession }, { CarWords.earlierSession })
   }
 }
 
@@ -321,6 +349,9 @@ internal object CarWords {
   val send get() = say("Wyślij", "Send")
   val sending get() = say("Wysyłam…", "Sending…")
   val finishing get() = say("Kończę słuchanie…", "Finishing…")
+  val latestSession get() = say("Ostatnia sesja", "Latest session")
+  val previousSession get() = say("Poprzednia sesja", "Previous session")
+  val earlierSession get() = say("Wcześniejsza sesja", "Earlier session")
   val sayFirst get() = say("Najpierw powiedz odpowiedź.", "Say your reply first.")
   val noRecognizer get() = say("Telefon nie rozpoznaje mowy.", "The phone has no speech recognition.")
   val recognizerFailed get() = say("Rozpoznawanie mowy nie zadziałało.", "Speech recognition failed.")
