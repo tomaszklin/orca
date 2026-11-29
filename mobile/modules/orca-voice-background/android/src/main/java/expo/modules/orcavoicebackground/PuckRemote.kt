@@ -173,7 +173,12 @@ object PuckRemote {
       DOUBLE, TRIPLE -> {
         if (PhoneVoiceTest.isBusy) return
         val next = RemoteSelection.step(if (gesture == DOUBLE) 1 else -1)
-        GarminRemote.say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.")
+        // The name first, the watch after: restarting the watch's player held the speech up
+        // for 5 to 9 seconds (log, 2026-11-29). A press that cuts the name short moves on, and
+        // only the last name said moves the watch.
+        GarminRemote.say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.") {
+          GarminRemote.showSelected()
+        }
       }
     }
   }
@@ -260,14 +265,13 @@ object RemoteSelection {
       ?: sessions.firstOrNull()
   }
 
-  /** Moves [by] sessions on (-1: back) and shows the session on the watch. */
+  /** Moves [by] sessions on (-1: back); the caller shows it on the watch ([GarminRemote.showSelected]). */
   fun step(by: Int): CarData.Session? {
     val sessions = choices()
     if (sessions.isEmpty()) return null
     val at = sessions.indexOf(current()).coerceAtLeast(0)
     val next = sessions[((at + by) % sessions.size + sessions.size) % sessions.size]
     paneKey = next.paneKey
-    GarminRemote.showSelected()
     return next
   }
 }
