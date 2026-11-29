@@ -11,7 +11,7 @@ module OrcaMenu {
     function build() {
         // Orca answers with the current session list.
         OrcaSignal.send("hello");
-        var menu = new WatchUi.Menu2({:title => "Orca Remote"});
+        var menu = new OrcaMainMenu();
         menu.addItem(new WatchUi.MenuItem("Graj", OrcaSessions.current(), :play, null));
         menu.addItem(new WatchUi.MenuItem("Projekty", "wybierz sesje", :projects, null));
         // Shown up here only when it is needed.
@@ -31,6 +31,24 @@ module OrcaMenu {
         menu.addItem(new WatchUi.MenuItem("Wyczysc dziennik", null, :clear, null));
         menu.addItem(new WatchUi.MenuItem("Wersja", "v" + OrcaVersion.BUILD + OrcaKind.label() + " / Orca " + OrcaVersion.PHONE, :version, null));
         WatchUi.pushView(menu, new OrcaMenuDelegate(), WatchUi.SLIDE_LEFT);
+    }
+}
+
+// The main menu: "Graj" shows the selected session, which Projekty or the phone
+// may change while the menu is open, so it is read again each time it shows.
+class OrcaMainMenu extends WatchUi.Menu2 {
+    function initialize() {
+        Menu2.initialize({:title => "Orca Remote"});
+    }
+
+    function onShow() {
+        var at = findItemById(:play);
+        if (at >= 0) {
+            var item = getItem(at);
+            item.setSubLabel(OrcaSessions.current());
+            updateItem(item, at);
+        }
+        Menu2.onShow();
     }
 }
 
@@ -149,14 +167,13 @@ class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
             OrcaSessions.setReplyPending(true);
             Media.startPlayback(null);
             return;
-        } else {
-            OrcaSessions.setIndex(item.getId());
-            // The phone takes the selection from the key every signal carries.
-            OrcaSignal.send("wybor");
         }
-        // Back to the provider's menu, two levels up.
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
-        WatchUi.popView(WatchUi.SLIDE_RIGHT);
+        OrcaSessions.setIndex(item.getId());
+        // The phone takes the selection from the key every signal carries.
+        OrcaSignal.send("wybor");
+        // Straight to the player with the chosen session (owner, 2026-11-29); a
+        // start right after opening is not a press of play, so nothing records.
+        Media.startPlayback(null);
     }
 }
 
