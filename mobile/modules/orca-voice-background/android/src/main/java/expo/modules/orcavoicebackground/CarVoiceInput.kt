@@ -19,7 +19,7 @@ import java.util.Locale
 /**
  * Orca Voice fork: one spoken reply in Android Auto. Android Auto owns the microphone while the
  * phone projects, so on car API 5+ and Android 13+ the car's microphone is piped into the phone's
- * recognizer as one segmented session, as [PhoneVoiceTest] does with the headset: a pause ends a
+ * recognizer as one segmented session, as [VoiceReply] does with the headset: a pause ends a
  * segment, not the reply. Build 121 started a new recognition after each pause, and the owner's
  * dictation broke off there (2026-11-29). The reply ends with [stop] (Send) or a minute without
  * words. Elsewhere the recognizer listens itself, until the first pause.

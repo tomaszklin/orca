@@ -71,7 +71,7 @@ class ReadAloudService : Service() {
     tickIntervalMs = intent?.getLongExtra(EXTRA_TICK_MS, DEFAULT_TICK_MS) ?: DEFAULT_TICK_MS
     val notification = buildNotification()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && micAllowed()) {
-      // Orca Remote's voice test (PhoneVoiceTest.kt): the microphone works with the screen off only
+      // Orca Remote's voice test (VoiceReply.kt): the microphone works with the screen off only
       // for a service that claimed it while Orca was on screen. From the background Android
       // refuses the claim, and the service carries on without it.
       hasMicrophone = try {

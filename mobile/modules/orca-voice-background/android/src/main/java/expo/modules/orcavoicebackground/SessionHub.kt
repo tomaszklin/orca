@@ -8,8 +8,12 @@ import androidx.lifecycle.LifecycleOwner
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Orca Voice fork: what Orca's car screens show, sent by JS, and the car's requests back to JS. */
-object CarData {
+/**
+ * Orca Voice fork: the computer's sessions as JS sends them, which every remote and the car's
+ * screens read, and their requests back to JS: a reply, a message to read, a new session. Named
+ * CarData until step 4 of the remotes refactor (voice/ARCHITECTURE.md, 2026-11-29).
+ */
+object SessionHub {
   data class Host(val id: String, val name: String, val connected: Boolean)
 
   /** A project on a host, sessions or not, most recently active first. */
@@ -57,7 +61,7 @@ object CarData {
   // Each session's messages, asked of JS when a car view of the session opens.
   @Volatile private var histories: Map<String, List<Message>> = emptyMap()
 
-  /** JS: `onCarRead`, `onCarReply`, `onCarLive`, `onCarHistory` and `onCarSession`, with their payloads. */
+  /** JS: `onRemoteRead`, `onRemoteReply`, `onCarLive`, `onCarHistory` and `onCarSession`, with their payloads. */
   @Volatile var listener: ((event: String, payload: Map<String, Any?>) -> Unit)? = null
 
   private const val TICK_MS = 8_000L
@@ -131,7 +135,7 @@ object CarData {
 
   /** Reads a session's last message, or the message `messageId` (of its history or the recent list). */
   fun read(paneKey: String?, messageId: String? = null) {
-    listener?.invoke("onCarRead", mapOf("paneKey" to paneKey, "messageId" to messageId))
+    listener?.invoke("onRemoteRead", mapOf("paneKey" to paneKey, "messageId" to messageId))
   }
 
   /** Null until JS has sent it; asked for the first time a view of the session opens. */
@@ -165,7 +169,7 @@ object CarData {
     replies[id] = onResult
     val timeout = if (session(paneKey)?.router == true) ROUTER_REPLY_TIMEOUT_MS else REPLY_TIMEOUT_MS
     main.postDelayed({ replies.remove(id)?.invoke(false, CarWords.noAnswer) }, timeout)
-    send("onCarReply", mapOf("requestId" to id, "paneKey" to paneKey, "text" to text))
+    send("onRemoteReply", mapOf("requestId" to id, "paneKey" to paneKey, "text" to text))
   }
 
   fun replyResult(requestId: String, ok: Boolean, message: String) {
@@ -181,7 +185,7 @@ object CarData {
     val id = "new-${nextReply++}"
     newSessions[id] = onResult
     main.postDelayed({ newSessions.remove(id)?.invoke(false, CarWords.noAnswer) }, REPLY_TIMEOUT_MS)
-    send("onCarNewSession", mapOf("requestId" to id, "hostId" to hostId, "project" to project, "announce" to announce))
+    send("onRemoteNewSession", mapOf("requestId" to id, "hostId" to hostId, "project" to project, "announce" to announce))
   }
 
   fun newSessionResult(requestId: String, ok: Boolean, value: String) {

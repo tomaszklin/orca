@@ -74,9 +74,9 @@ export async function newSessionFromCar(
       project: request.project,
       title: created.title
     })
-    native?.carNewSessionResult(request.requestId, true, paneKey)
+    native?.newSessionResult(request.requestId, true, paneKey)
   } else {
-    native?.carNewSessionResult(request.requestId, false, created.error)
+    native?.newSessionResult(request.requestId, false, created.error)
   }
   logSpeechEvent(
     `car new session in ${request.project}: ${'error' in created ? created.error : 'created'}`

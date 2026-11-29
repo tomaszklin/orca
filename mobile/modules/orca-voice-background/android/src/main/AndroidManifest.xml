@@ -2,7 +2,7 @@
   <!-- Orca Voice fork: keeps Orca reading agent replies aloud with the screen off. -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-  <!-- Orca Remote's voice test: the microphone with the screen off (PhoneVoiceTest.kt). -->
+  <!-- Orca Remote's voice test: the microphone with the screen off (VoiceReply.kt). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <!-- Orca Voice fork: a spoken reply records in a call of Orca's own, so the headset's click ends it (ReplyCall.kt). -->

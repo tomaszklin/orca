@@ -1,5 +1,6 @@
 package expo.modules.orcavoicebackground
 
+import android.app.Activity
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -11,13 +12,12 @@ import com.garmin.android.connectiq.IQDevice
 /**
  * Orca Voice fork: Orca Remote, a Garmin watch app (voice/garmin/orca-remote) on the watch's
  * music controls. The watch shows the sessions this sends it; next and previous select one, and
- * pause, resume or thumbs up record a spoken reply to it ([PhoneVoiceTest]), which is sent at once
+ * pause, resume or thumbs up record a spoken reply to it ([VoiceReply]), which is sent at once
  * and read back.
  */
-object GarminRemote {
+object GarminRemote : Remote {
   private const val TAG = "OrcaGarmin"
-  // The watch's name in the remotes' log.
-  private const val WATCH = "Zegarek"
+  override val name = "Zegarek"
 
   // The watch app's id from its manifest (the SDK strips dashes, so one form is enough).
   // The sideloaded build, and the private beta from the Connect IQ store (manifest-beta.xml),
@@ -33,7 +33,7 @@ object GarminRemote {
 
   @Volatile private var listening = false
 
-  fun start(context: Context) {
+  override fun start(context: Context, activity: Activity?) {
     val app = context.applicationContext
     appContext = app
     if (!listening) {
@@ -43,7 +43,7 @@ object GarminRemote {
           RemoteEvent.SessionsChanged -> sessionsChanged()
           // The Puck chose: the watch shows it too. The watch's own choice comes from the watch.
           is RemoteEvent.SelectionMoved -> {
-            if (event.from != WATCH) showSelected()
+            if (event.from != name) showSelected()
           }
           RemoteEvent.AgentReplied -> Unit
         }
@@ -159,53 +159,53 @@ object GarminRemote {
     // Tells the watch's log that the phone got it, whatever happens next.
     send(context, mapOf("ack" to event))
     // The Controls screen's test mode: only logged ("hello" still brings the session list).
-    if (event != "hello" && RemoteHub.onlyLogged(context, WATCH, "$event ($session)")) return
+    if (event != "hello" && RemoteHub.onlyLogged(context, name, "$event ($session)")) return
     when (event) {
       "hello" -> sendSessions(context, select = true)
       // Play starts a reply to the selected session (a long tone, then the recording); pause
       // ends it and sends it. A play during a recording ends it too, in case the watch's button
       // got out of step.
       "pauza" -> main.post {
-        if (RemoteHub.recording) RemoteHub.command(context, RemoteCommand.FinishReply, WATCH)
+        if (RemoteHub.recording) RemoteHub.command(context, RemoteCommand.FinishReply, name)
       }
       "wznow", "kciuk-gora" -> main.post {
         if (RemoteHub.recording) {
-          RemoteHub.command(context, RemoteCommand.FinishReply, WATCH)
+          RemoteHub.command(context, RemoteCommand.FinishReply, name)
           return@post
         }
         if (RemoteHub.busy) return@post
-        val target = paneKey?.let { key -> CarData.session(key) ?: newSession?.takeIf { it.paneKey == key } }
+        val target = paneKey?.let { key -> SessionHub.session(key) ?: newSession?.takeIf { it.paneKey == key } }
         if (target == null) RemoteHub.say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
-        else RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(target)), WATCH)
+        else RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(target)), name)
       }
       // The microphone test from the watch's menu: hears for 7 s and repeats, sends nothing.
-      "test" -> main.post { RemoteHub.command(context, RemoteCommand.MicrophoneTest, WATCH) }
+      "test" -> main.post { RemoteHub.command(context, RemoteCommand.MicrophoneTest, name) }
       // The watch shows the session's name; saying it too was noise (owner, 2026-11-28).
       "nastepna", "poprzednia" -> Unit
       // "+ Nowa sesja" in a project's folder: a new Claude chat there, as the car's "Nowa sesja"
       // makes, selected on the watch for its first message (owner, 2026-11-29).
       "nowa" -> main.post {
-        val hostId = paneKey?.let { CarData.session(it)?.hostId }
+        val hostId = paneKey?.let { SessionHub.session(it)?.hostId }
         if (hostId == null) {
           RemoteHub.say(context, "Nie wiem, na którym komputerze. Otwórz Orkę na telefonie.")
           return@post
         }
-        CarData.newSession(hostId, session, false) { ok, value ->
+        RemoteHub.command(context, RemoteCommand.NewSession(hostId, session, false) { ok, value ->
           RemoteHub.log(context, "New session in $session: $ok $value")
           if (!ok) {
             RemoteHub.say(context, "Nie udało się utworzyć sesji. $value")
-            return@newSession
+            return@NewSession
           }
-          val made = CarData.Session(value, hostId, session, "Nowa sesja", "", null, true)
+          val made = SessionHub.Session(value, hostId, session, "Nowa sesja", "", null, true)
           newSession = made
           RemoteHub.select(value)
           sendSessions(context, select = true)
           // The first message at once: the long tone, then the recording; the watch's pause
           // sends it (owner, 2026-11-29: choosing "+ Nowa sesja" should start recording).
           if (!RemoteHub.busy) {
-            RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(made)), WATCH)
+            RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(made)), name)
           }
-        }
+        }, name)
       }
       else -> RemoteHub.log(context, "Unhandled watch event $event")
     }
@@ -229,10 +229,10 @@ object GarminRemote {
    * choice, else the session whose reply came last).
    */
   // A chat made from the watch, under its temporary key until the computer lists it.
-  private var newSession: CarData.Session? = null
+  private var newSession: SessionHub.Session? = null
 
   fun sendSessions(context: Context, select: Boolean) {
-    val listed = CarData.sessions.filter { it.canReply }
+    val listed = SessionHub.sessions.filter { it.canReply }
     val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
     val sessions = (listOfNotNull(fresh) + listed).take(RemoteHub.MAX_SESSIONS)
     val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
@@ -262,7 +262,7 @@ object GarminRemote {
         val device = runCatching { ciq.connectedDevices.orEmpty().firstOrNull() }.getOrNull() ?: return@post
         watch = device to IQApp(installedAppId)
       }
-      val sessions = CarData.sessions.filter { it.canReply }.take(RemoteHub.MAX_SESSIONS)
+      val sessions = SessionHub.sessions.filter { it.canReply }.take(RemoteHub.MAX_SESSIONS)
       val index = sessions.indexOfFirst { it.paneKey == RemoteHub.selectedKey }
       if (index < 0) return@post
       sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }

@@ -11,18 +11,19 @@ import { voiceNativeModule } from './voice-native-module'
 
 // Orca Voice fork: one log for every remote, the Puck, the Garmin watch and the headset, with a
 // test mode in which presses are only named in the log (owner's request, 2026-11-29). The log is
-// the file the remotes already write (GarminRemote.note), read again every second while shown.
+// the file the remotes write through their core (RemoteHub.log), read again every second while shown.
 
 const LINES = 300
 const REFRESH_MS = 1000
 
-type Source = 'all' | 'puck' | 'watch' | 'headset' | 'voice'
+type Source = 'all' | 'puck' | 'watch' | 'headset' | 'car' | 'voice'
 
 const SOURCES: { id: Source; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'puck', label: 'Puck' },
   { id: 'watch', label: 'Watch' },
   { id: 'headset', label: 'Headset' },
+  { id: 'car', label: 'Car' },
   { id: 'voice', label: 'Voice' }
 ]
 
@@ -32,14 +33,18 @@ export function remoteLineSource(line: string): Exclude<Source, 'all'> | null {
   if (/^(TEST )?Puck/.test(text)) {
     return 'puck'
   }
-  if (/^(TEST Słuchawki|Headset)/.test(text)) {
+  // A remote's commands start with its name: "Słuchawki → …", "Zegarek → …", "Auto → …".
+  if (/^((TEST )?Słuchawki|Headset)/.test(text)) {
     return 'headset'
+  }
+  if (text.startsWith('Auto ')) {
+    return 'car'
   }
   if (/^(Voice|Speech|Reply to)/.test(text)) {
     return 'voice'
   }
   if (
-    /^(TEST Zegarek|From |Sessions to watch|Puck selection to watch|Send to watch|Watch|Listening|Connect IQ|App-wide)/.test(
+    /^((TEST )?Zegarek|From |Sessions to watch|Puck selection to watch|Send to watch|Watch|Listening|Connect IQ|App-wide)/.test(
       text
     )
   ) {

@@ -41,7 +41,7 @@ object AudioWarmup {
   /** Whether the next speech needs the headset woken first. */
   fun needed(context: Context): Boolean {
     if (System.currentTimeMillis() - lastPlayedAt < IDLE_MS) return false
-    if (CarData.sessionActive) return false
+    if (SessionHub.sessionActive) return false
     val audio = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
     // Music playing keeps the headset awake.
     if (audio.isMusicActive) return false

@@ -11,7 +11,7 @@ import android.os.Bundle
  * `android.intent.action.VOICE_COMMAND`. Unlike play and skip, that reaches Orca whatever app last
  * played music. Orca records the owner's words, as the Puck's hold does, for the router chat
  * (Rozdzielacz), which picks the session; with no router they go to the selected session. One click
- * on the headset sends them ([PhoneVoiceTest]).
+ * on the headset sends them ([VoiceReply]).
  *
  * The first hold may make Android ask which app answers: Orca, then "Always". This screen shows
  * nothing and closes at once; the reply goes on in the background.
@@ -19,30 +19,33 @@ import android.os.Bundle
 class HeadsetVoiceActivity : Activity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    HeadsetVoice.hold(applicationContext, intent)
+    HeadsetRemote.hold(applicationContext, intent)
     finish()
   }
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
-    HeadsetVoice.hold(applicationContext, intent)
+    HeadsetRemote.hold(applicationContext, intent)
     finish()
   }
 }
 
-internal object HeadsetVoice {
+/** The headset: its 2 s hold (here) and its keys while Orca reads ([ReadAloudMediaSession]). */
+object HeadsetRemote : Remote {
+  override val name = "Słuchawki"
+
   fun hold(context: Context, intent: Intent?) {
     RemoteHub.log(
       context,
       "Headset: hold (${intent?.action}), mic type in service: ${ReadAloudService.hasMicrophone}"
     )
-    if (RemoteHub.onlyLogged(context, "Słuchawki", "trzymanie 2 s")) return
+    if (RemoteHub.onlyLogged(context, name, "trzymanie 2 s")) return
     // During a reply the headset is in a call, where Android does not pass the hold on.
     if (RemoteHub.recording) {
-      RemoteHub.command(context, RemoteCommand.FinishReply, "Słuchawki")
+      RemoteHub.command(context, RemoteCommand.FinishReply, name)
       return
     }
     if (RemoteHub.busy) return
-    RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.RouterOrSelected), "Słuchawki")
+    RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.RouterOrSelected), name)
   }
 }

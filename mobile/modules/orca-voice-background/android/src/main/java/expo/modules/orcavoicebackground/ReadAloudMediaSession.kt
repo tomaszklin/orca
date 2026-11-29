@@ -65,7 +65,7 @@ internal object ReadAloudMediaSession {
       if (key != null && key.action == KeyEvent.ACTION_DOWN) {
         val tested = appContext?.let {
           RemoteHub.log(it, "Headset key: ${KeyEvent.keyCodeToString(key.keyCode)} from ${caller()}, $lastState")
-          RemoteHub.onlyLogged(it, "Słuchawki", KeyEvent.keyCodeToString(key.keyCode).removePrefix("KEYCODE_"))
+          RemoteHub.onlyLogged(it, HeadsetRemote.name, KeyEvent.keyCodeToString(key.keyCode).removePrefix("KEYCODE_"))
         } == true
         if (tested) return true
         val offered = session?.controller?.playbackState?.actions ?: 0L

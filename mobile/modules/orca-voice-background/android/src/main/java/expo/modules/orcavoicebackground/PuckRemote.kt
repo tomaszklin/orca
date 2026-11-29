@@ -39,7 +39,8 @@ import java.util.UUID
  * session is selected.
  */
 @SuppressLint("MissingPermission")
-object PuckRemote {
+object PuckRemote : Remote {
+  override val name = "Puck"
   private const val ESPRUINO = 0x0590
   private val MAGIC = byteArrayOf(0x4f, 0x52)
   private const val CLICK = 1
@@ -98,7 +99,7 @@ object PuckRemote {
   private var pressAt = 0L
   private val toRouter = Runnable {
     val context = appContext ?: return@Runnable
-    RemoteHub.command(context, RemoteCommand.SendToRouter, "Puck")
+    RemoteHub.command(context, RemoteCommand.SendToRouter, name)
   }
   private var puck: BluetoothDevice? = null
 
@@ -112,7 +113,7 @@ object PuckRemote {
   /** Starts scanning; [activity], when Orca is on screen, asks once for "Nearby devices". */
   @Volatile private var listening = false
 
-  fun start(context: Context, activity: Activity?) {
+  override fun start(context: Context, activity: Activity?) {
     val app = context.applicationContext
     appContext = app
     if (!listening) {
@@ -182,28 +183,28 @@ object PuckRemote {
     val context = appContext ?: return
     // The Controls screen's test mode: only logged, by name.
     if (RemoteHub.testMode) {
-      RemoteHub.onlyLogged(context, "Puck", testName(gesture))
+      RemoteHub.onlyLogged(context, name, testName(gesture))
       return
     }
     // By name, as the owner reads the log on the phone ("gesture 7" told him nothing).
     RemoteHub.log(context, "Puck: ${gestureName(gesture)}")
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
     if (gesture != RELEASE && RemoteHub.recording) {
-      RemoteHub.command(context, RemoteCommand.FinishReply, "Puck")
+      RemoteHub.command(context, RemoteCommand.FinishReply, name)
       return
     }
     // While Orca talks, any short press (one, two or three) stops it and does nothing else
     // (owner, 2026-11-29: presses did not stop it). Orca has two voices: the reader, and
     // Orca Remote's own ("Wysłałem do …"), during which the presses used to be ignored.
     if (gesture in STOPS_READING && RemoteHub.talking) {
-      RemoteHub.command(context, RemoteCommand.StopReading, "Puck")
+      RemoteHub.command(context, RemoteCommand.StopReading, name)
       return
     }
     when (gesture) {
       HOLD -> {
         val now = SystemClock.elapsedRealtime()
         if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
-        if (!RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Selected), "Puck")) return
+        if (!RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Selected), name)) return
         main.removeCallbacks(toRouter)
         main.postDelayed(toRouter, (pressAt + ROUTER_HOLD_MS - now).coerceAtLeast(0L))
       }
@@ -212,11 +213,11 @@ object PuckRemote {
       RELEASE -> main.removeCallbacks(toRouter)
       PRESS -> pressAt = SystemClock.elapsedRealtime()
       // A press while Orca talks only stopped it, above.
-      CLICK -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.ReadLast, "Puck")
-      WHICH -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.SaySelected, "Puck")
+      CLICK -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.ReadLast, name)
+      WHICH -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.SaySelected, name)
       DOUBLE, TRIPLE -> {
         if (RemoteHub.busy) return
-        RemoteHub.command(context, RemoteCommand.Select(if (gesture == DOUBLE) 1 else -1), "Puck")
+        RemoteHub.command(context, RemoteCommand.Select(if (gesture == DOUBLE) 1 else -1), name)
       }
     }
   }

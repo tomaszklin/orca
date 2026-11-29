@@ -20,7 +20,7 @@ class OrcaVoiceBackgroundModule : Module() {
 
     Events(
       "onTick", "onSpeech", "onAutoReadToggle", "onReaderControl", "onUpdateDownload",
-      "onCarRead", "onCarReply", "onCarLive", "onCarSession", "onCarHistory", "onCarNewSession"
+      "onRemoteRead", "onRemoteReply", "onCarLive", "onCarSession", "onCarHistory", "onRemoteNewSession"
     )
 
     // Wired at creation rather than on first observer: a module instance exists only while the
@@ -40,42 +40,41 @@ class OrcaVoiceBackgroundModule : Module() {
       UpdateInstaller.listener = { event, percent, message ->
         sendEvent("onUpdateDownload", mapOf("event" to event, "percent" to percent, "message" to message))
       }
-      CarData.listener = { event, payload -> sendEvent(event, payload) }
+      SessionHub.listener = { event, payload -> sendEvent(event, payload) }
       appContext.reactContext?.let {
         ReadAloudOutput.watch(it)
         UpdateInstaller.dismissUpdated(it)
-        GarminRemote.start(it)
-        PuckRemote.start(it, appContext.currentActivity)
+        Remotes.start(it, appContext.currentActivity)
       }
     }
 
     // Again on screen: the "Nearby devices" answer, or Bluetooth turned on since, starts the Puck.
     OnActivityEntersForeground {
-      appContext.reactContext?.let { PuckRemote.start(it, appContext.currentActivity) }
+      appContext.reactContext?.let { Remotes.start(it, appContext.currentActivity) }
     }
 
     /** What Orca's Android Auto screens show, as JSON: hosts, sessions, recent and live. */
-    Function("setCarData") { json: String ->
-      CarData.set(json)
+    Function("setSessions") { json: String ->
+      SessionHub.set(json)
     }
 
     /** A session's messages for the car, newest first, as JSON: `[{ id, fromUser, at, snippet }]`. */
     Function("setCarHistory") { paneKey: String, json: String ->
-      CarData.setHistory(paneKey, json)
+      SessionHub.setHistory(paneKey, json)
     }
 
     /** A new chat from the car: its pane key for the reply screen, or why it failed. */
-    Function("carNewSessionResult") { requestId: String, ok: Boolean, value: String ->
-      CarData.newSessionResult(requestId, ok, value)
+    Function("newSessionResult") { requestId: String, ok: Boolean, value: String ->
+      SessionHub.newSessionResult(requestId, ok, value)
     }
 
     /** How a reply spoken in the car went; the car shows `message`. */
-    Function("carReplyResult") { requestId: String, ok: Boolean, message: String ->
-      CarData.replyResult(requestId, ok, message)
+    Function("replyResult") { requestId: String, ok: Boolean, message: String ->
+      SessionHub.replyResult(requestId, ok, message)
     }
 
     /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */
-    Function("isCarSessionActive") { CarData.sessionActive }
+    Function("isCarSessionActive") { SessionHub.sessionActive }
 
     /** Whether Android Auto lists Orca as a media player too, besides the full screen. */
     Function("isCarMediaEnabled") {
@@ -222,7 +221,7 @@ class OrcaVoiceBackgroundModule : Module() {
     Function("setReaderState") { state: String, title: String?, status: String?, canRepeat: Boolean,
       canPrevious: Boolean, canNext: Boolean, outsideQueue: Boolean ->
       ReadAloudService.showReader(state, status, canRepeat, canPrevious, canNext, outsideQueue)
-      CarData.setReader(state)
+      SessionHub.setReader(state)
       appContext.reactContext?.let {
         // Also here, in case there was no context yet when the module was created.
         ReadAloudOutput.watch(it)
@@ -241,7 +240,7 @@ class OrcaVoiceBackgroundModule : Module() {
       ReadAloudSpeech.listener = null
       ReadAloudControls.listener = null
       UpdateInstaller.listener = null
-      CarData.listener = null
+      SessionHub.listener = null
       // Why: with no JS left to drive them, speech and the service's wake lock would only linger.
       ReadAloudSpeech.stop()
       appContext.reactContext?.let { ReadAloudService.stop(it) }

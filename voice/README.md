@@ -1841,3 +1841,18 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Wybór sesji Puckiem idzie do zegarka jako `SelectionMoved`, a nie przez wywołanie
   `GarminRemote.showSelected`.
 - Działanie bez zmian.
+
+## Rdzeń pilotów, kroki 4 i 5 (build 135, 2026-11-29)
+
+- Nowe nazwy: `CarData` to `SessionHub` (lista sesji dla wszystkich pilotów i auta), a `PhoneVoiceTest`
+  to `VoiceReply` (nagranie odpowiedzi). Na moście JS są `setSessions`, `replyResult` i
+  `newSessionResult` oraz zdarzenia `onRemoteReply`, `onRemoteRead` i `onRemoteNewSession`. Nazwy
+  tylko auta zostają (`onCarSession`, `onCarLive`, `onCarHistory`, `setCarHistory`).
+- Każdy pilot to `Remote` (`Remotes.kt`), z nazwą do dziennika i `start`. `Remotes.all` wymienia
+  zegarek, Pucka, słuchawki (`HeadsetRemote`) i auto (`CarRemote`); aplikacja uruchamia je razem.
+- Auto wysyła polecenia do rdzenia: przycisk czytnika (`Reader`), wiadomość do przeczytania
+  (`ReadMessage`), śledzenie na żywo (`FollowLive`), odpowiedź (`SendReply`) i nową sesję
+  (`NewSession`). Nowa sesja z zegarka też idzie przez rdzeń.
+- Ekran „Remote controls” ma zakładkę Car, a polecenia zegarka i słuchawek trafiają do ich zakładek.
+- `voice/ARCHITECTURE.md` opisuje teraz stan po przebudowie: warstwy, rdzeń i jak dodać nowy pilot.
+- Działanie bez zmian.

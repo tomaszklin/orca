@@ -127,5 +127,5 @@ export async function replyFromCar(
   logSpeechEvent(
     `car reply ${result.outcome}${result.reason ? ` (${result.reason})` : ''}: ${paneKey}`
   )
-  voiceNativeModule()?.carReplyResult(requestId, result.outcome === 'sent', carReplyWords(result))
+  voiceNativeModule()?.replyResult(requestId, result.outcome === 'sent', carReplyWords(result))
 }

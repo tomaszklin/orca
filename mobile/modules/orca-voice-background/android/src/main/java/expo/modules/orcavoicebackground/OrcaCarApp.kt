@@ -43,8 +43,8 @@ class OrcaCarAppService : CarAppService() {
 class OrcaCarSession : Session() {
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
-      override fun onCreate(owner: LifecycleOwner) = CarData.sessionStarted()
-      override fun onDestroy(owner: LifecycleOwner) = CarData.sessionEnded()
+      override fun onCreate(owner: LifecycleOwner) = SessionHub.sessionStarted()
+      override fun onDestroy(owner: LifecycleOwner) = SessionHub.sessionEnded()
     })
   }
 
@@ -57,28 +57,28 @@ internal fun action(title: String, onClick: () -> Unit): Action =
 // A strip may hold one action with a title (Car App Library) and Refresh has it, so the reader's is
 // an icon: two titles made every list with Refresh fail in the owner's car (2026-11-29).
 private fun readerAction(carContext: CarContext): Action {
-  val (drawable, control) = when (CarData.readerState) {
+  val (drawable, control) = when (SessionHub.readerState) {
     "reading" -> R.drawable.orca_voice_pause to ReadAloudControls.PAUSE
     "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
     else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
   }
   return Action.Builder().setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, drawable)).build())
-    .setOnClickListener { ReadAloudControls.send(control) }.build()
+    .setOnClickListener { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }.build()
 }
 
 private fun firstLines(text: String?, count: Int, max: Int): List<String> =
   text.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(count)
     .map { if (it.length > max) it.take(max - 1) + "…" else it }.toList()
 
-private fun sessionStatus(session: CarData.Session?): String = when {
+private fun sessionStatus(session: SessionHub.Session?): String = when {
   session == null -> CarWords.ended
-  session.paneKey == CarData.live -> "${CarWords.state(session.state)} · ${CarWords.liveOn}"
+  session.paneKey == SessionHub.live -> "${CarWords.state(session.state)} · ${CarWords.liveOn}"
   else -> CarWords.state(session.state)
 }
 
 abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   init {
-    CarData.attach(this)
+    SessionHub.attach(this)
   }
 
   /** A list's rows are fixed when it opens; this reopens it with the current ones. */
@@ -101,18 +101,18 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
 
   override fun onGetTemplate(): Template {
     // Loading until the phone's first data, so its arrival is a refresh, not another step.
-    if (CarData.updatedAt == 0L && System.currentTimeMillis() - openedAt < WAIT_MS) {
+    if (SessionHub.updatedAt == 0L && System.currentTimeMillis() - openedAt < WAIT_MS) {
       main.postDelayed({ invalidate() }, WAIT_MS)
       return ListTemplate.Builder().setTitle("Orca").setHeaderAction(Action.APP_ICON).setLoading(true).build()
     }
     val list = ItemList.Builder()
-    list.addItem(routerRow(CarData.sessions.firstOrNull { it.router }))
+    list.addItem(routerRow(SessionHub.sessions.firstOrNull { it.router }))
     list.addItem(
-      Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(CarData.recent.size)).setBrowsable(true)
+      Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(SessionHub.recent.size)).setBrowsable(true)
         .setOnClickListener { screenManager.push(RecentScreen(carContext)) }.build()
     )
     val latest = latestCount ?: latestRows().also { latestCount = it }
-    val others = CarData.sessions.filter { !it.router }
+    val others = SessionHub.sessions.filter { !it.router }
     LATEST.take(latest).forEachIndexed { index, place ->
       val session = others.getOrNull(index)
       val row = Row.Builder().setTitle(place())
@@ -125,16 +125,16 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       }
       list.addItem(row.build())
     }
-    CarData.hosts.forEach { host ->
-      val sessions = CarData.sessions.filter { it.hostId == host.id }
+    SessionHub.hosts.forEach { host ->
+      val sessions = SessionHub.sessions.filter { it.hostId == host.id }
       val text = if (!host.connected) CarWords.disconnected
-      else CarWords.summary(CarData.projects.count { it.hostId == host.id }, sessions.size, sessions.count { it.state != "done" })
+      else CarWords.summary(SessionHub.projects.count { it.hostId == host.id }, sessions.size, sessions.count { it.state != "done" })
       list.addItem(
         Row.Builder().setTitle(host.name).addText(text).setBrowsable(true)
           .setOnClickListener { screenManager.push(ProjectsScreen(carContext, host.id, host.name)) }.build()
       )
     }
-    if (CarData.hosts.isEmpty()) {
+    if (SessionHub.hosts.isEmpty()) {
       list.addItem(Row.Builder().setTitle(CarWords.noHosts).addText(CarWords.updated()).build())
     }
     return ListTemplate.Builder().setTitle("Orca").setHeaderAction(Action.APP_ICON).setSingleList(list.build())
@@ -143,7 +143,7 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
 
   // The session router on top: a command said there goes to the session it names, so a reply
   // anywhere is the second step (owner, 2026-11-29). Its title stays, as its place does.
-  private fun routerRow(router: CarData.Session?): Row {
+  private fun routerRow(router: SessionHub.Session?): Row {
     val row = Row.Builder().setTitle(CarWords.router)
     if (router == null || !router.canReply) return row.addText(CarWords.noRouter).build()
     return row.addText(router.title).setBrowsable(true)
@@ -156,7 +156,7 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
     val limit = if (carContext.carAppApiLevel < 2) LIST_LIMIT else runCatching {
       carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
     }.getOrDefault(LIST_LIMIT)
-    return (limit - 2 - CarData.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
+    return (limit - 2 - SessionHub.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
   }
 
   private companion object {
@@ -168,12 +168,12 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
 
 class ProjectsScreen(carContext: CarContext, private val hostId: String, private val hostName: String) :
   OrcaScreen(carContext) {
-  private val projects = CarData.projects.filter { it.hostId == hostId }.map { it.name }
+  private val projects = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noProjects)
     projects.forEach { project ->
-      val sessions = CarData.sessions.filter { it.hostId == hostId && it.project == project }
+      val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
       val text = if (sessions.isEmpty()) CarWords.noSessions
       else CarWords.summary(null, sessions.size, sessions.count { it.state != "done" })
       list.addItem(
@@ -188,7 +188,7 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
 
 class SessionsScreen(carContext: CarContext, private val hostId: String, private val project: String) :
   OrcaScreen(carContext) {
-  private val opened = CarData.sessions.filter { it.hostId == hostId && it.project == project }
+  private val opened = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }
 
   override fun onGetTemplate(): Template {
@@ -198,7 +198,7 @@ class SessionsScreen(carContext: CarContext, private val hostId: String, private
         .setOnClickListener { startSession() }.build()
     )
     opened.forEach { (paneKey, title) ->
-      val session = CarData.session(paneKey)
+      val session = SessionHub.session(paneKey)
       val row = Row.Builder().setTitle(title).addText(sessionStatus(session))
       firstLines(session?.snippet, 1, 120).firstOrNull()?.let { row.addText(it) }
       list.addItem(
@@ -212,15 +212,15 @@ class SessionsScreen(carContext: CarContext, private val hostId: String, private
   // A Claude chat in this project; its first message is dictated like any reply.
   private fun startSession() {
     CarToast.makeText(carContext, CarWords.creating, CarToast.LENGTH_SHORT).show()
-    CarData.newSession(hostId, project, announce = false) { ok, value ->
+    RemoteHub.command(carContext, RemoteCommand.NewSession(hostId, project, false) { ok, value ->
       if (ok) screenManager.push(ReplyScreen(carContext, value, CarWords.newSession))
       else CarToast.makeText(carContext, value, CarToast.LENGTH_LONG).show()
-    }
+    }, CarRemote.name)
   }
 }
 
 /** Who wrote a message and when, for its row. */
-private fun messageLabel(message: CarData.Message): String {
+private fun messageLabel(message: SessionHub.Message): String {
   val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault()).format(Date(message.at))
   return "${if (message.fromUser) CarWords.you else CarWords.agent} · $time"
 }
@@ -232,8 +232,8 @@ private fun messageLabel(message: CarData.Message): String {
 class SessionScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
   override fun onGetTemplate(): Template {
-    val session = CarData.session(paneKey)
-    val history = CarData.history(paneKey)
+    val session = SessionHub.session(paneKey)
+    val history = SessionHub.history(paneKey)
     val list = ItemList.Builder()
     val reply = Row.Builder().setTitle(CarWords.reply).addText(sessionStatus(session))
     if (session?.canReply == true) {
@@ -251,7 +251,7 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
         else -> {
           row.addText(messageLabel(message))
           firstLines(message.snippet, 1, 160).firstOrNull()?.let { row.addText(it) }
-          row.setOnClickListener { CarData.read(paneKey, message.id) }
+          row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
         }
       }
       list.addItem(row.build())
@@ -260,10 +260,12 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       Row.Builder().setTitle(CarWords.allMessages).setBrowsable(true)
         .setOnClickListener { screenManager.push(HistoryScreen(carContext, paneKey, title)) }.build()
     )
-    val live = paneKey == CarData.live
+    val live = paneKey == SessionHub.live
     list.addItem(
       Row.Builder().setTitle(CarWords.readNew).addText(CarWords.readNewHint)
-        .setToggle(Toggle.Builder { on -> CarData.setLive(if (on) paneKey else null) }.setChecked(live).build()).build()
+        .setToggle(Toggle.Builder { on ->
+          RemoteHub.command(carContext, RemoteCommand.FollowLive(if (on) paneKey else null), CarRemote.name)
+        }.setChecked(live).build()).build()
     )
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
       .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
@@ -277,14 +279,14 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
 /** All of a session's messages as they were when it opened, newest first; Refresh reopens it. */
 class HistoryScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
-  private val opened = CarData.history(paneKey).orEmpty()
+  private val opened = SessionHub.history(paneKey).orEmpty()
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noMessage)
     opened.forEach { message ->
       list.addItem(
         Row.Builder().setTitle(firstLines(message.snippet, 1, 120).firstOrNull() ?: CarWords.noMessage)
-          .addText(messageLabel(message)).setOnClickListener { CarData.read(paneKey, message.id) }.build()
+          .addText(messageLabel(message)).setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }.build()
       )
     }
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
@@ -293,19 +295,19 @@ class HistoryScreen(carContext: CarContext, private val paneKey: String, private
 }
 
 class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
-  private val opened = CarData.recent
+  private val opened = SessionHub.recent
   private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noRecent)
     opened.forEach { recent ->
       // Which session it is from (owner, 2026-11-29); the project and the time below.
-      val session = CarData.session(recent.paneKey)
+      val session = SessionHub.session(recent.paneKey)
       list.addItem(
         Row.Builder().setTitle(session?.title ?: recent.project)
           .addText("${recent.project} · ${time.format(Date(recent.at))}")
           .addText(firstLines(recent.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
-          .setOnClickListener { CarData.read(recent.paneKey, recent.id) }.build()
+          .setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(recent.paneKey, recent.id), CarRemote.name) }.build()
       )
     }
     return ListTemplate.Builder().setTitle(CarWords.recent).setHeaderAction(Action.BACK).setSingleList(list.build())
@@ -377,7 +379,7 @@ internal object CarWords {
   val neverUpdated get() = say("Orka na telefonie jeszcze nic nie przysłała.", "Orca on the phone has sent nothing yet.")
 
   fun updated(): String {
-    val at = CarData.updatedAt
+    val at = SessionHub.updatedAt
     if (at == 0L) return neverUpdated
     val seconds = (System.currentTimeMillis() - at) / 1000
     return say("Dane z telefonu sprzed $seconds s.", "Data from the phone, $seconds s ago.")

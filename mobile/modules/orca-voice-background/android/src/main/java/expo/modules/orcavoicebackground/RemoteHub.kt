@@ -31,6 +31,26 @@ sealed interface RemoteCommand {
 
   /** The microphone test: hears for a few seconds and repeats it, sends nothing. */
   data object MicrophoneTest : RemoteCommand
+
+  /** A reader button as it is, one of [ReadAloudControls]' controls (the car's play, pause, stop). */
+  data class Reader(val control: String) : RemoteCommand
+
+  /** Reads one message ([messageId]) of a session, or its last one. */
+  data class ReadMessage(val paneKey: String?, val messageId: String? = null) : RemoteCommand
+
+  /** Follows a session's turn live, or stops (null); [announce]: the reader says so. */
+  data class FollowLive(val paneKey: String?, val announce: Boolean = false) : RemoteCommand
+
+  /** Sends a reply already in words (the car dictates its own); [done] hears how it went. */
+  data class SendReply(val paneKey: String, val text: String, val done: (Boolean, String) -> Unit) : RemoteCommand
+
+  /** A new Claude chat in [project] on [hostId]; [done] gets its pane key, or why it failed. */
+  data class NewSession(
+    val hostId: String,
+    val project: String,
+    val announce: Boolean,
+    val done: (Boolean, String) -> Unit
+  ) : RemoteCommand
 }
 
 /** What changed among the things the remotes show; [RemoteHub.subscribe] passes it on. */
@@ -54,7 +74,7 @@ sealed interface ReplyTarget {
   data object RouterOrSelected : ReplyTarget
 
   /** One session, such as the one the watch shows. */
-  data class Session(val session: CarData.Session) : ReplyTarget
+  data class Session(val session: SessionHub.Session) : ReplyTarget
 }
 
 /**
@@ -101,13 +121,13 @@ object RemoteHub {
   // ---- State the remotes read
 
   /** True from a reply's start tone until it ends: the next press ends the recording. */
-  val recording: Boolean get() = PhoneVoiceTest.isRecording
+  val recording: Boolean get() = VoiceReply.isRecording
 
   /** True from a reply's start until it was sent and said back. */
-  val busy: Boolean get() = PhoneVoiceTest.isBusy
+  val busy: Boolean get() = VoiceReply.isBusy
 
   /** Whether the reader or Orca Remote's own voice is talking. */
-  val talking: Boolean get() = CarData.readerState == "reading" || RemoteVoice.isSpeaking()
+  val talking: Boolean get() = SessionHub.readerState == "reading" || RemoteVoice.isSpeaking()
 
   /** The pane key the watch or the Puck chose last, if any. */
   @Volatile var selectedKey: String? = null
@@ -118,18 +138,18 @@ object RemoteHub {
     selectedKey = paneKey
   }
 
-  private fun choices() = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
+  private fun choices() = SessionHub.sessions.filter { it.canReply }.take(MAX_SESSIONS)
 
   /** The session the remotes act on: the watch's or the Puck's choice, else the one that replied last. */
-  fun selected(): CarData.Session? {
+  fun selected(): SessionHub.Session? {
     val sessions = choices()
     return sessions.firstOrNull { it.paneKey == selectedKey }
-      ?: CarData.recent.firstNotNullOfOrNull { recent -> sessions.firstOrNull { it.paneKey == recent.paneKey } }
+      ?: SessionHub.recent.firstNotNullOfOrNull { recent -> sessions.firstOrNull { it.paneKey == recent.paneKey } }
       ?: sessions.firstOrNull()
   }
 
   // Moves [by] sessions on (-1: back).
-  private fun step(by: Int): CarData.Session? {
+  private fun step(by: Int): SessionHub.Session? {
     val sessions = choices()
     if (sessions.isEmpty()) return null
     val at = sessions.indexOf(selected()).coerceAtLeast(0)
@@ -187,9 +207,9 @@ object RemoteHub {
   fun command(context: Context, command: RemoteCommand, from: String): Boolean {
     log(context, "$from → ${describe(command)}")
     when (command) {
-      RemoteCommand.ReadLast -> CarData.read(selected()?.paneKey)
+      RemoteCommand.ReadLast -> SessionHub.read(selected()?.paneKey)
       RemoteCommand.StopReading -> {
-        if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, from)
+        if (SessionHub.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, from)
         if (RemoteVoice.isSpeaking()) RemoteVoice.stop()
       }
       is RemoteCommand.Select -> {
@@ -208,22 +228,28 @@ object RemoteHub {
       is RemoteCommand.RecordReply -> {
         val target = when (val to = command.to) {
           ReplyTarget.Selected -> selected()
-          ReplyTarget.RouterOrSelected -> CarData.sessions.firstOrNull { it.router && it.canReply } ?: selected()
+          ReplyTarget.RouterOrSelected -> SessionHub.sessions.firstOrNull { it.router && it.canReply } ?: selected()
           is ReplyTarget.Session -> to.session
         }
         if (target == null) {
           say(context, NO_SESSION)
           return false
         }
-        PhoneVoiceTest.listen(context, target)
+        VoiceReply.listen(context, target)
       }
       RemoteCommand.SendToRouter ->
-        CarData.sessions.firstOrNull { it.router }?.let { PhoneVoiceTest.toRouter(context, it) }
-      RemoteCommand.FinishReply -> PhoneVoiceTest.stop()
+        SessionHub.sessions.firstOrNull { it.router }?.let { VoiceReply.toRouter(context, it) }
+      RemoteCommand.FinishReply -> VoiceReply.stop()
       RemoteCommand.MicrophoneTest -> {
-        PhoneVoiceTest.listen(context, null)
-        main.postDelayed({ PhoneVoiceTest.stop() }, MICROPHONE_TEST_MS)
+        VoiceReply.listen(context, null)
+        main.postDelayed({ VoiceReply.stop() }, MICROPHONE_TEST_MS)
       }
+      is RemoteCommand.Reader -> ReadAloudControls.send(command.control, from)
+      is RemoteCommand.ReadMessage -> SessionHub.read(command.paneKey, command.messageId)
+      is RemoteCommand.FollowLive -> SessionHub.setLive(command.paneKey, command.announce)
+      is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text, command.done)
+      is RemoteCommand.NewSession ->
+        SessionHub.newSession(command.hostId, command.project, command.announce, command.done)
     }
     return true
   }
@@ -236,6 +262,11 @@ object RemoteHub {
       ReplyTarget.RouterOrSelected -> "RecordReply(router or selected)"
       is ReplyTarget.Session -> "RecordReply(${to.session.paneKey})"
     }
+    // Without the words or the callback: the log is for what was asked, not what was said.
+    is RemoteCommand.ReadMessage -> "ReadMessage(${command.paneKey})"
+    is RemoteCommand.FollowLive -> "FollowLive(${command.paneKey ?: "off"})"
+    is RemoteCommand.SendReply -> "SendReply(${command.paneKey})"
+    is RemoteCommand.NewSession -> "NewSession(${command.project})"
     else -> command.toString()
   }
 }

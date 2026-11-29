@@ -68,10 +68,10 @@ class CarMediaBrowser : MediaBrowserService() {
   }
 
   private fun hostItems(): MutableList<MediaBrowser.MediaItem> {
-    val hosts = CarData.hosts
+    val hosts = SessionHub.hosts
     if (hosts.isEmpty()) return mutableListOf(note(CarWords.noHosts, CarWords.updated()))
     return hosts.map { host ->
-      val sessions = CarData.sessions.filter { it.hostId == host.id }
+      val sessions = SessionHub.sessions.filter { it.hostId == host.id }
       val text = if (!host.connected) CarWords.disconnected
       else CarWords.summary(sessions.map { it.project }.distinct().size, sessions.size, sessions.count { it.state != "done" })
       folder(id(HOST, host.id), host.name, text)
@@ -80,10 +80,10 @@ class CarMediaBrowser : MediaBrowserService() {
 
   // Every project of the host, sessions or not, most recently active first.
   private fun projectItems(hostId: String): MutableList<MediaBrowser.MediaItem> {
-    val projects = CarData.projects.filter { it.hostId == hostId }
+    val projects = SessionHub.projects.filter { it.hostId == hostId }
     if (projects.isEmpty()) return mutableListOf(note(CarWords.noProjects, CarWords.updated()))
     return projects.map { project ->
-      val inProject = CarData.sessions.filter { it.hostId == hostId && it.project == project.name }
+      val inProject = SessionHub.sessions.filter { it.hostId == hostId && it.project == project.name }
       val text = if (inProject.isEmpty()) CarWords.noSessions
       else CarWords.summary(null, inProject.size, inProject.count { it.state != "done" })
       folder(id(PROJECT, hostId, project.name), project.name, text)
@@ -92,7 +92,7 @@ class CarMediaBrowser : MediaBrowserService() {
 
   // New session first, then the project's sessions.
   private fun sessionItems(hostId: String, project: String): MutableList<MediaBrowser.MediaItem> {
-    val sessions = CarData.sessions.filter { it.hostId == hostId && it.project == project }
+    val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
     val items = mutableListOf(playable(id(NEW, hostId, project), CarWords.newSession, CarWords.newSessionHint))
     sessions.forEach { items.add(folder(id(SESSION, it.paneKey), it.title, listOfNotNull(status(it), firstLine(it.snippet)).joinToString(" · "))) }
     return items
@@ -100,12 +100,12 @@ class CarMediaBrowser : MediaBrowserService() {
 
   // Reply first, then the session's messages newest first (owner, 2026-11-26), then Read new.
   private fun actionItems(paneKey: String): MutableList<MediaBrowser.MediaItem> {
-    val session = CarData.session(paneKey) ?: return mutableListOf(note(CarWords.ended, null))
+    val session = SessionHub.session(paneKey) ?: return mutableListOf(note(CarWords.ended, null))
     val items = mutableListOf(
       if (session.canReply) playable(id(REPLY, paneKey), CarWords.reply, CarWords.replyHint)
       else note(CarWords.reply, CarWords.cannotReply)
     )
-    val history = CarData.history(paneKey)
+    val history = SessionHub.history(paneKey)
     val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
     when {
       history == null -> items.add(note(CarWords.loading, null))
@@ -115,13 +115,13 @@ class CarMediaBrowser : MediaBrowserService() {
         items.add(playable(id(MESSAGE, paneKey, it.id), firstLine(it.snippet) ?: CarWords.noMessage, "$who · ${time.format(Date(it.at))}"))
       }
     }
-    val live = CarData.live == paneKey
+    val live = SessionHub.live == paneKey
     items.add(playable(id(LIVE, paneKey), "${CarWords.readNew}: ${if (live) CarWords.on else CarWords.off}", CarWords.readNewHint))
     return items
   }
 
   private fun recentItems(): MutableList<MediaBrowser.MediaItem> {
-    val recent = CarData.recent
+    val recent = SessionHub.recent
     if (recent.isEmpty()) return mutableListOf(note(CarWords.noRecent, null))
     val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
     return recent.map {
@@ -129,8 +129,8 @@ class CarMediaBrowser : MediaBrowserService() {
     }.toMutableList()
   }
 
-  private fun status(session: CarData.Session): String =
-    if (session.paneKey == CarData.live) "${CarWords.state(session.state)} · ${CarWords.liveOn}" else CarWords.state(session.state)
+  private fun status(session: SessionHub.Session): String =
+    if (session.paneKey == SessionHub.live) "${CarWords.state(session.state)} · ${CarWords.liveOn}" else CarWords.state(session.state)
 
   private fun firstLine(text: String?): String? =
     text?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }
@@ -194,17 +194,24 @@ class CarMediaBrowser : MediaBrowserService() {
     fun play(mediaId: String?) {
       val parts = mediaId?.split(SEPARATOR) ?: return
       val paneKey = parts.getOrNull(1) ?: return
+      // Android Auto plays an item only from the browser it runs, so the browser is there.
+      val context = instance ?: return
+      val car = CarRemote.name
       when (parts[0]) {
-        MESSAGE -> CarData.read(paneKey, parts.getOrNull(2))
-        RECENT_ITEM -> CarData.read(parts.getOrNull(2), paneKey)
-        LIVE -> CarData.setLive(if (CarData.live == paneKey) null else paneKey, announce = true)
+        MESSAGE -> RemoteHub.command(context, RemoteCommand.ReadMessage(paneKey, parts.getOrNull(2)), car)
+        RECENT_ITEM -> RemoteHub.command(context, RemoteCommand.ReadMessage(parts.getOrNull(2), paneKey), car)
+        LIVE -> RemoteHub.command(
+          context,
+          RemoteCommand.FollowLive(if (SessionHub.live == paneKey) null else paneKey, announce = true),
+          car
+        )
         REPLY -> instance?.let { CarReplyNotification.post(it.applicationContext, paneKey) }
         // Here `paneKey` is the host: a new session's message comes once the chat exists.
         NEW -> {
           val project = parts.getOrNull(2) ?: return
-          CarData.newSession(paneKey, project, announce = true) { ok, value ->
+          RemoteHub.command(context, RemoteCommand.NewSession(paneKey, project, true) { ok, value ->
             if (ok) instance?.let { CarReplyNotification.post(it.applicationContext, value, fresh = project) }
-          }
+          }, car)
         }
       }
     }

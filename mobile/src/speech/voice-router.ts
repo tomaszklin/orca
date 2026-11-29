@@ -20,7 +20,7 @@ const ROUTER_PROJECTS = new Set(['sessionrouter', 'rozdzielacz', 'router'])
 const POLL_MS = 1_500
 const READ_TIMEOUT_MS = 10_000
 const DECISION_TIMEOUT_MS = 75_000
-// Past this the watch has already said nothing was sent (CarData's router timeout is 150 s).
+// Past this the watch has already said nothing was sent (SessionHub's router timeout is 150 s).
 const DELIVERY_DEADLINE_MS = 120_000
 // A reply without a decision may still be streaming.
 const UNCLEAR_GRACE_MS = 6_000
@@ -267,5 +267,5 @@ export async function routeFromVoice(
     )
   }))
   logSpeechEvent(`router ${outcome.ok ? 'sent' : 'did not send'}: ${outcome.said}`)
-  voiceNativeModule()?.carReplyResult(requestId, outcome.ok, outcome.said)
+  voiceNativeModule()?.replyResult(requestId, outcome.ok, outcome.said)
 }

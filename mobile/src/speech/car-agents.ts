@@ -173,7 +173,7 @@ export function publishCarData(
     live
   }
   try {
-    native.setCarData(JSON.stringify(data))
+    native.setSessions(JSON.stringify(data))
   } catch (error) {
     logSpeechEvent(`car data failed: ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -218,13 +218,13 @@ export function useCarControls(autoRead: boolean): boolean {
     setSession(native.isCarSessionActive())
     const subscriptions = [
       native.addListener('onCarSession', ({ active }) => setSession(active)),
-      native.addListener('onCarRead', ({ paneKey, messageId }) => {
+      native.addListener('onRemoteRead', ({ paneKey, messageId }) => {
         void readForCar(rpc.getAllClients(), paneKey, messageId)
       }),
       native.addListener('onCarHistory', ({ paneKey }) => {
         void loadCarHistory(rpc.getAllClients(), paneKey)
       }),
-      native.addListener('onCarNewSession', (request) => {
+      native.addListener('onRemoteNewSession', (request) => {
         const worktreeId = projectWorktrees.get(projectKey(request.hostId, request.project))
         void newSessionFromCar(rpc.getAllClients(), request, worktreeId)
       }),
@@ -236,7 +236,7 @@ export function useCarControls(autoRead: boolean): boolean {
           speakReply(`car-live@${Date.now()}`, liveWords(paneKey), 'interrupt')
         }
       }),
-      native.addListener('onCarReply', ({ requestId, paneKey, text }) => {
+      native.addListener('onRemoteReply', ({ requestId, paneKey, text }) => {
         const hosts = rpc.getAllClients()
         void (isRouterPane(paneKey)
           ? routeFromVoice(hosts, requestId, paneKey, text).then(() =>

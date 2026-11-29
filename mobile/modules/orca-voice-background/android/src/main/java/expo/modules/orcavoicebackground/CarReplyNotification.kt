@@ -15,7 +15,7 @@ import androidx.core.app.RemoteInput
 /**
  * Orca Voice fork: a reply by voice from Android Auto. A sideloaded app's car screen is a media
  * player with no way to type, but Android Auto answers a message with the driver's dictation, so a
- * session's Reply posts one; what comes back goes to JS as `onCarReply`.
+ * session's Reply posts one; what comes back goes to JS as `onRemoteReply`.
  */
 object CarReplyNotification {
   private const val CHANNEL_ID = "orca_voice_car_replies"
@@ -33,7 +33,7 @@ object CarReplyNotification {
    * the car just started, which the session list does not have yet.
    */
   fun post(context: Context, paneKey: String, problem: String? = null, fresh: String? = null) {
-    val session = CarData.session(paneKey)
+    val session = SessionHub.session(paneKey)
     val title = session?.title ?: CarWords.newSession
     val project = session?.project ?: fresh ?: return
     ensureChannel(context)
@@ -107,10 +107,10 @@ class CarReplyReceiver : BroadcastReceiver() {
     when (intent.action) {
       CarReplyNotification.ACTION_REPLY -> {
         val text = CarReplyNotification.replyText(intent) ?: return
-        CarData.reply(paneKey, text) { ok, message ->
+        RemoteHub.command(app, RemoteCommand.SendReply(paneKey, text) { ok, message ->
           if (ok) CarReplyNotification.cancel(app, paneKey)
           else CarReplyNotification.post(app, paneKey, message, intent.getStringExtra(CarReplyNotification.EXTRA_PROJECT))
-        }
+        }, CarRemote.name)
       }
       CarReplyNotification.ACTION_DONE -> CarReplyNotification.cancel(app, paneKey)
     }

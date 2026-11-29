@@ -90,15 +90,15 @@ export type VoiceNativeModule = {
   /** The system screen with Orca's "Install unknown apps" switch; false when it did not open. */
   openInstallPermission(): boolean
   /** What Orca's Android Auto screens show, as JSON (`car-agents.ts`). */
-  setCarData(json: string): void
+  setSessions(json: string): void
   /** A session's messages for the car, newest first, as JSON (`car-agents.ts`). */
   setCarHistory(paneKey: string, json: string): void
   /** How a reply spoken in the car went; the car shows `message`, and says it for a router chat. */
-  carReplyResult(requestId: string, ok: boolean, message: string): void
+  replyResult(requestId: string, ok: boolean, message: string): void
   /** A wait that also ends off screen, where JS timers stop. */
   sleep(ms: number): Promise<void>
   /** A new chat from the car: its pane key for the car's reply screen, or why it failed. */
-  carNewSessionResult(requestId: string, ok: boolean, value: string): void
+  newSessionResult(requestId: string, ok: boolean, value: string): void
   /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */
   isCarSessionActive(): boolean
   /** Whether Android Auto lists Orca as a media player too, besides the full screen. */
@@ -117,12 +117,12 @@ export type VoiceNativeModule = {
   ): { remove(): void }
   /** Read a session's last message, or one message of its history or of the recent list. */
   addListener(
-    event: 'onCarRead',
+    event: 'onRemoteRead',
     listener: (payload: { paneKey: string | null; messageId: string | null }) => void
   ): { remove(): void }
-  /** New Claude chat in a project; answered with `carNewSessionResult`. */
+  /** New Claude chat in a project; answered with `newSessionResult`. */
   addListener(
-    event: 'onCarNewSession',
+    event: 'onRemoteNewSession',
     listener: (payload: {
       requestId: string
       hostId: string
@@ -140,9 +140,9 @@ export type VoiceNativeModule = {
     event: 'onCarLive',
     listener: (payload: { paneKey: string | null; announce?: boolean }) => void
   ): { remove(): void }
-  /** A reply spoken in the car; answered with `carReplyResult`. */
+  /** A reply spoken in the car; answered with `replyResult`. */
   addListener(
-    event: 'onCarReply',
+    event: 'onRemoteReply',
     listener: (payload: { requestId: string; paneKey: string; text: string }) => void
   ): { remove(): void }
   addListener(event: 'onTick' | 'onAutoReadToggle', listener: () => void): { remove(): void }

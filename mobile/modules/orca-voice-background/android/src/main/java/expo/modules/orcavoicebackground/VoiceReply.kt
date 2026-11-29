@@ -46,7 +46,7 @@ import kotlin.math.sin
  * audio ends; its final result comes back empty with a piped source, so segments and the last
  * partial result make the text.
  */
-object PhoneVoiceTest {
+object VoiceReply {
   private const val RATE = 16_000
   private const val MAX_MS = 180_000L
   // The headset's call mode needs a moment before a tone played into it is heard.
@@ -71,7 +71,7 @@ object PhoneVoiceTest {
   private var timedOut = false
 
   /** The session a reply goes to; null for the microphone test, which sends nothing. */
-  private var target: CarData.Session? = null
+  private var target: SessionHub.Session? = null
 
   val isBusy get() = busy && System.currentTimeMillis() - busySince < MAX_MS + 60_000
 
@@ -81,7 +81,7 @@ object PhoneVoiceTest {
 
   /** [pushToTalk]: the Puck is held; letting it go ([release]) ends the reply, as [stop] does. */
   @Suppress("UNUSED_PARAMETER")
-  fun listen(context: Context, to: CarData.Session?, pushToTalk: Boolean = false) {
+  fun listen(context: Context, to: SessionHub.Session?, pushToTalk: Boolean = false) {
     listenContext = context.applicationContext
     if (isBusy) return
     busy = true
@@ -175,7 +175,7 @@ object PhoneVoiceTest {
   fun release() = stop()
 
   /** The Puck held 3 s: the words go to [to], the router, whichever session is selected. */
-  fun toRouter(context: Context, to: CarData.Session) {
+  fun toRouter(context: Context, to: SessionHub.Session) {
     if (!isRecording) return
     target = to
     RemoteHub.log(context, "Voice: words go to the router ${to.paneKey}")
@@ -390,7 +390,7 @@ object PhoneVoiceTest {
       // A moment for the headset to leave the call mode before speaking again.
       main.postDelayed({
         when {
-          text != null && to != null -> CarData.reply(to.paneKey, text) { ok, message ->
+          text != null && to != null -> SessionHub.reply(to.paneKey, text) { ok, message ->
             RemoteHub.log(context, "Reply to ${to.paneKey}: $ok $message")
             val said = when {
               to.router -> message

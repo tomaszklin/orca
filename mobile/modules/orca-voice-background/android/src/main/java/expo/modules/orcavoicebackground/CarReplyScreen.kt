@@ -44,7 +44,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
       override fun onDestroy(owner: LifecycleOwner) {
         input.cancel()
-        if (resumeReader) ReadAloudControls.send(ReadAloudControls.PLAY)
+        if (resumeReader) RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PLAY), CarRemote.name)
       }
     })
   }
@@ -54,9 +54,9 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   private fun listen() {
     if (sending || finishing) return
     // The reader would talk over the user and into the microphone.
-    if (CarData.readerState == "reading") {
+    if (SessionHub.readerState == "reading") {
       resumeReader = true
-      ReadAloudControls.send(ReadAloudControls.PAUSE)
+      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PAUSE), CarRemote.name)
     }
     listening = true
     problem = null
@@ -107,12 +107,12 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     }
     sending = true
     invalidate()
-    CarData.reply(paneKey, text) { ok, message ->
+    RemoteHub.command(carContext, RemoteCommand.SendReply(paneKey, text) { ok, message ->
       sending = false
       CarToast.makeText(carContext, message, CarToast.LENGTH_LONG).show()
       if (ok) kept = "" else problem = message
       if (ok && screenManager.top === this) screenManager.pop() else invalidate()
-    }
+    }, CarRemote.name)
   }
 
   override fun onGetTemplate(): Template {
