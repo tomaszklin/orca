@@ -1576,9 +1576,12 @@ doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pau
 mówi się temat albo nazwę projektu czy sesji, potem treść, a wiadomość trafia do właściwej sesji bez
 przełączania sesji na zegarku czy Pucku.
 
-- Rozdzielacz to zwykły czat Claude'a w projekcie o nazwie **Rozdzielacz** (albo „Router”) na
-  komputerze. Wybiera się go jak każdą sesję (zegarek, Puck, auto). Na listach jest pierwszy i
-  nazywa się „Rozdzielacz: <bieżąca sesja>”.
+- Rozdzielacz to zwykły czat Claude'a w projekcie o nazwie **SessionRouter** na komputerze (od
+  buildu 125, 2026-11-29: właściciel ma nazwy projektów po angielsku; telefon przyjmuje też
+  „Rozdzielacz” i „Router”, bez względu na wielkość liter, spacje i myślniki). Wybiera się go jak
+  każdą sesję (zegarek, Puck, auto). Na listach jest pierwszy i nazywa się jak jego projekt, np.
+  „SessionRouter: <bieżąca sesja>”; tak też mówi o nim w komunikatach („SessionRouter nie
+  odpowiedział.”).
 - Nagranie dla rozdzielacza telefon zamienia w prośbę (`voice-router-request.ts`): do 20 sesji z
   projektem, tytułem, ostatnim poleceniem właściciela (`prompt` z `worktree.ps`) i ostatnią
   wiadomością sesji, bieżąca sesja i słowa właściciela. Każda prośba jest samodzielna, więc
@@ -1603,7 +1606,8 @@ przełączania sesji na zegarku czy Pucku.
   wybraną sesję.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
-- **Na komputerze (2026-11-29):** folder `Rozdzielacz` dodany do Orki jako projekt folderowy
+- **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce
+  ukryty) dodany do Orki jako projekt folderowy
   (`orca repo add --path … --kind folder`) i w nim czat na szybkim modelu (`orca agent launch
   --agent claude --worktree path:… --model claude-sonnet-5-5 --effort low --surface chat`). Wszystko
   na abonamencie, bez klucza API (decyzja właściciela).

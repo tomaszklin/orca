@@ -12,10 +12,11 @@ import {
 } from './voice-router-decision'
 import { routerRequest, type RouterCandidate } from './voice-router-request'
 
-// Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named Rozdzielacz
+// Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
 
-const ROUTER_PROJECTS = new Set(['rozdzielacz', 'router'])
+// SessionRouter since 2026-11-29 (owner's choice); Rozdzielacz was its first name.
+const ROUTER_PROJECTS = new Set(['sessionrouter', 'rozdzielacz', 'router'])
 const POLL_MS = 1_500
 const READ_TIMEOUT_MS = 10_000
 const DECISION_TIMEOUT_MS = 75_000
@@ -41,31 +42,29 @@ let waiting: { words: string; at: number } | null = null
 
 const WORDS = {
   pl: {
-    router: 'Rozdzielacz',
     sent: (title: string, text: string) => `Wysłałem do ${title}: ${text}`,
     notSent: (title: string, reason: string, text: string) =>
       `Nie wysłałem do ${title}. ${reason} Treść: ${text}`,
     nothingSent: (reason: string, text: string) => `${reason} Nic nie wysłałem. Treść: ${text}`,
     selected: (title: string) => `Bieżąca sesja: ${title}.`,
-    notChat: 'Rozdzielacz musi być czatem Orki.',
+    notChat: (router: string) => `${router} musi być czatem Orki.`,
     offline: 'Komputer nie jest połączony.',
     noSessions: 'Nie ma sesji, do których mogę wysłać.',
-    noAnswer: 'Rozdzielacz nie odpowiedział.',
-    unclear: 'Rozdzielacz odpowiedział niejasno.',
+    noAnswer: (router: string) => `${router} nie odpowiedział.`,
+    unclear: (router: string) => `${router} odpowiedział niejasno.`,
     gone: 'Tej sesji już nie ma.'
   },
   en: {
-    router: 'Router',
     sent: (title: string, text: string) => `Sent to ${title}: ${text}`,
     notSent: (title: string, reason: string, text: string) =>
       `Not sent to ${title}. ${reason} Text: ${text}`,
     nothingSent: (reason: string, text: string) => `${reason} Nothing was sent. Text: ${text}`,
     selected: (title: string) => `Current session: ${title}.`,
-    notChat: 'The router must be an Orca chat.',
+    notChat: (router: string) => `${router} must be an Orca chat.`,
     offline: 'The computer is not connected.',
     noSessions: 'There are no sessions to send to.',
-    noAnswer: 'The router did not answer.',
-    unclear: "The router's answer was unclear.",
+    noAnswer: (router: string) => `${router} did not answer.`,
+    unclear: (router: string) => `${router}'s answer was unclear.`,
     gone: 'This session is gone.'
   }
 }
@@ -76,7 +75,7 @@ function plainName(name: string): string {
   return name
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
-    .trim()
+    .replace(/[\s_-]+/g, '')
     .toLocaleLowerCase()
 }
 
@@ -97,7 +96,12 @@ function titleOf(paneKey: string): string {
   return carSessions.get(paneKey)?.title ?? 'Agent'
 }
 
-/** The car's sessions with the router chats first, each named for the session it sends to now. */
+// The router is called what its project is called, so a rename on the computer is enough.
+function routerName(routerPane: string): string {
+  return carSessions.get(routerPane)?.project ?? 'SessionRouter'
+}
+
+/** The car's sessions with the router chats first, named for their project and where they send now. */
 export function withRouters<T extends ListedSession>(
   rows: readonly T[],
   prompts: ReadonlyMap<string, string | null>
@@ -113,13 +117,16 @@ export function withRouters<T extends ListedSession>(
       asked: prompts.get(paneKey) ?? null,
       topic: snippet
     }))
-  const said = words()
-  const shown = candidates.some(({ paneKey }) => paneKey === current)
-  const title = current && shown ? `${said.router}: ${titleOf(current)}` : said.router
+  const target = current && candidates.some(({ paneKey }) => paneKey === current) ? current : null
   return [
     ...rows
       .filter((row) => routers.has(row.paneKey))
-      .map((row) => ({ ...row, title, snippet: null, router: true })),
+      .map((row) => ({
+        ...row,
+        title: target ? `${row.project}: ${titleOf(target)}` : row.project,
+        snippet: null,
+        router: true
+      })),
     ...others.map((row) => ({ ...row, router: false }))
   ]
 }
@@ -178,7 +185,8 @@ async function deliver(
   hosts: readonly HostClient[],
   paneKey: string,
   text: string,
-  started: number
+  started: number,
+  router: string
 ): Promise<Outcome> {
   const said = words()
   const target = carSessions.get(paneKey)
@@ -188,7 +196,7 @@ async function deliver(
     return { ok: false, said: said.notSent(title, target ? said.offline : said.gone, text) }
   }
   if (Date.now() - started > DELIVERY_DEADLINE_MS) {
-    return { ok: false, said: said.notSent(title, said.noAnswer, text) }
+    return { ok: false, said: said.notSent(title, said.noAnswer(router), text) }
   }
   const result = await sendCarReply(client, target, text)
   if (result.outcome !== 'sent') {
@@ -205,10 +213,11 @@ async function route(
 ): Promise<Outcome> {
   const started = Date.now()
   const said = words()
+  const name = routerName(routerPane)
   const router = carSessions.get(routerPane)
   const client = router ? clientOf(hosts, router.hostId) : undefined
   if (!router?.chatSessionId) {
-    return { ok: false, said: said.nothingSent(said.notChat, spoken) }
+    return { ok: false, said: said.nothingSent(said.notChat(name), spoken) }
   }
   if (!client) {
     return { ok: false, said: said.nothingSent(said.offline, spoken) }
@@ -221,12 +230,12 @@ async function route(
   }
   const asked = await sendCarReply(client, router, request.text)
   if (asked.outcome !== 'sent') {
-    return { ok: false, said: said.nothingSent(`${said.router}: ${carReplyWords(asked)}`, spoken) }
+    return { ok: false, said: said.nothingSent(`${name}: ${carReplyWords(asked)}`, spoken) }
   }
   const ids = new Set(request.sessions.keys())
   const decision = await awaitDecision(client, router.chatSessionId, marker, ids)
   if (decision === 'timeout' || decision === 'unclear') {
-    const reason = decision === 'timeout' ? said.noAnswer : said.unclear
+    const reason = decision === 'timeout' ? said.noAnswer(name) : said.unclear(name)
     return { ok: false, said: said.nothingSent(reason, earlier ?? spoken) }
   }
   if (decision.action === 'ask') {
@@ -240,7 +249,7 @@ async function route(
     current = paneKey
     return { ok: true, said: said.selected(titleOf(paneKey)) }
   }
-  return deliver(hosts, paneKey, text, started)
+  return deliver(hosts, paneKey, text, started, name)
 }
 
 /** Words spoken to a router chat: it picks the session, the phone sends them there and says so. */
@@ -252,7 +261,10 @@ export async function routeFromVoice(
 ): Promise<void> {
   const outcome = await route(hosts, routerPane, spoken).catch((error: unknown): Outcome => ({
     ok: false,
-    said: words().nothingSent(error instanceof Error ? error.message : words().unclear, spoken)
+    said: words().nothingSent(
+      error instanceof Error ? error.message : words().unclear(routerName(routerPane)),
+      spoken
+    )
   }))
   logSpeechEvent(`router ${outcome.ok ? 'sent' : 'did not send'}: ${outcome.said}`)
   voiceNativeModule()?.carReplyResult(requestId, outcome.ok, outcome.said)
