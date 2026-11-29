@@ -46,6 +46,7 @@ object HeadsetRemote : Remote {
       return
     }
     if (RemoteHub.busy) return
-    RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.RouterOrSelected), name)
+    // By default a reply for the router; the owner may set another command (RemoteGestures).
+    RemoteGestures.command(context, "headset.hold")?.let { RemoteHub.command(context, it, name) }
   }
 }

@@ -99,6 +99,16 @@ class OrcaVoiceBackgroundModule : Module() {
 
     Function("isRemoteTest") { RemoteHub.testMode }
 
+    /** Which command each remote gesture runs (Remote controls screen): { "puck.click": "read-last", … }. */
+    Function("getRemoteGestures") {
+      appContext.reactContext?.let { RemoteGestures.all(it) } ?: RemoteGestures.DEFAULTS
+    }
+
+    /** False for a gesture or a command this build does not know. */
+    Function("setRemoteGesture") { gesture: String, command: String ->
+      appContext.reactContext?.let { RemoteGestures.set(it, gesture, command) } ?: false
+    }
+
     /** False when Android refused the service, e.g. a start attempted from the background. */
     Function("start") { tickMs: Double ->
       val context = appContext.reactContext ?: return@Function false

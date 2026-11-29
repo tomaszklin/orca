@@ -7,6 +7,7 @@ import { SettingsScreen, SettingsSection } from '../settings/settings-screen-fra
 import { colors, pressedStyle, radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { RemoteGestureSettings } from './remote-gesture-settings'
 import { voiceNativeModule } from './voice-native-module'
 
 // Orca Voice fork: one log for every remote, the Puck, the Garmin watch and the headset, with a
@@ -107,6 +108,7 @@ export default function RemoteControlSettingsScreen() {
           }
         />
       </SettingsSection>
+      <RemoteGestureSettings />
       <SettingsSection title="LOG" footer="Newest on top.">
         <View style={styles.filters}>
           {SOURCES.map((item) => (

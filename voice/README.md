@@ -1856,3 +1856,16 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Ekran „Remote controls” ma zakładkę Car, a polecenia zegarka i słuchawek trafiają do ich zakładek.
 - `voice/ARCHITECTURE.md` opisuje teraz stan po przebudowie: warstwy, rdzeń i jak dodać nowy pilot.
 - Działanie bez zmian.
+
+## Rdzeń pilotów, krok 6: gesty do ustawienia (build 136, 2026-11-29)
+
+- Ekran „Remote controls” ma sekcję GESTURES. Właściciel wybiera tam, co robi każdy gest Pucka (jedno,
+  dwa i trzy naciśnięcia, „krótko, potem długo”, trzymanie) i przytrzymanie słuchawek 2 s.
+- Do wyboru: przeczytaj ostatnią, stop, następna i poprzednia sesja, powiedz, która wybrana, odpowiedź
+  do wybranej sesji, odpowiedź przez router albo nic. Domyślnie każdy gest robi to, co dotąd.
+- Wybór trzyma telefon (`RemoteGestures.kt`, SharedPreferences `orca-remote-gestures`), więc piloty
+  znają go także przy zgaszonym ekranie. JS czyta go przez `getRemoteGestures` i zapisuje przez
+  `setRemoteGesture` (`remote-gestures.ts`, `remote-gesture-settings.tsx`).
+- Zostają dwie zasady: podczas nagrania każde naciśnięcie je kończy, a gdy Orka mówi, krótkie
+  naciśnięcie tylko ją ucisza. Trzymanie Pucka przez 3 s przekazuje do routera tylko odpowiedź do
+  wybranej sesji.

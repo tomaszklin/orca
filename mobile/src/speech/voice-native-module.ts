@@ -108,6 +108,10 @@ export type VoiceNativeModule = {
   /** Test mode: presses on the remotes are only logged. Off again when Orca restarts. */
   setRemoteTest(on: boolean): void
   isRemoteTest(): boolean
+  /** Which command each remote gesture runs: `{ 'puck.click': 'read-last', … }` (RemoteGestures.kt). */
+  getRemoteGestures(): Record<string, string>
+  /** False for a gesture or a command this build does not know. */
+  setRemoteGesture(gesture: string, command: string): boolean
   isCarMediaEnabled(): boolean
   /** Off: the player is gone from the car until it is turned on again. */
   setCarMediaEnabled(on: boolean): void

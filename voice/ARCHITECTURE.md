@@ -1,6 +1,6 @@
 # Jak części forka ze sobą rozmawiają
 
-Stan z 2026-11-29 (build 135, po przebudowie pilotów). Fork zmienia tylko aplikację na telefon, a na
+Stan z 2026-11-29 (build 136, po przebudowie pilotów). Fork zmienia tylko aplikację na telefon, a na
 komputerze działa oficjalna Orka. Historia zmian, z powodami decyzji, jest w [README.md](README.md).
 Szczegóły zegarka są w [garmin/README.md](garmin/README.md), a Pucka w [puck/README.md](puck/README.md).
 
@@ -155,6 +155,10 @@ do wybranej sesji.
   `AgentReplied`, `SelectionMoved(from)`. Rdzeń nie zna pilotów po nazwie.
 - **Usługi**: `log` (jeden dziennik, ekran „Remote controls”), `testMode` i `onlyLogged` (tryb testu),
   `say` (własny głos pilotów, silnik w `RemoteVoice.kt`).
+- **Gesty** (`RemoteGestures.kt`): co robi każdy gest Pucka i przytrzymanie słuchawek, ustawiane na
+  ekranie „Remote controls” (sekcja GESTURES). Domyślnie to, co zawsze. Dwie zasady zostają dla
+  każdego gestu: podczas nagrania każde naciśnięcie je kończy, a gdy Orka mówi, krótkie naciśnięcie
+  tylko ją ucisza.
 - **Pilot** (`Remote`, plik `Remotes.kt`) ma nazwę do dziennika i `start`. `Remotes.all` wymienia
   wszystkie piloty, a `Remotes.start` uruchamia je razem z aplikacją.
 
@@ -171,7 +175,9 @@ czytnika w JS.
    od razu.
 3. Jeśli pilot coś pokazuje (ekran, dioda), słucha zdarzeń: `RemoteHub.subscribe { … }`.
 4. Wpis w `Remotes.all`.
-5. Opcjonalnie zakładka filtra na ekranie „Remote controls”. Wiersze dziennika zaczynają się od nazwy
+5. Opcjonalnie gesty do ustawienia: wpis w `RemoteGestures.DEFAULTS` (Kotlin) i w `GESTURES`
+   (`remote-gestures.ts`), a pilot pyta `RemoteGestures.command(context, "pilot.gest")`.
+6. Opcjonalnie zakładka filtra na ekranie „Remote controls”. Wiersze dziennika zaczynają się od nazwy
    pilota (`remoteLineSource`).
 
 Inne pliki zostają bez zmian.
@@ -208,20 +214,21 @@ Pucka. Nowy pilot wymagał więc zmian w cudzych plikach. Właściciel zgodził 
    `onRemoteReply`, `onRemoteRead` i `onRemoteNewSession`. Nazwy tylko auta zostają: `onCarSession`,
    `onCarLive`, `onCarHistory`, `setCarHistory`.
 5. Build 135: interfejs `Remote` i lista `Remotes.all`. Auto też wysyła polecenia do rdzenia.
-6. Następny: przypisanie gestów do poleceń jako ustawienie.
+6. Build 136: przypisanie gestów do poleceń jako ustawienie (`RemoteGestures.kt`, sekcja GESTURES na
+   ekranie „Remote controls”).
 
 ## Pliki
 
-| Część               | Pliki                                                                                                                                                                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Rdzeń pilotów       | `RemoteHub.kt` (polecenia, zdarzenia, stan, dziennik, tryb testu), `RemoteVoice.kt`, `Remotes.kt` (`Remote`, `Remotes`, `CarRemote`)                                                                                                                               |
-| Zegarek             | `voice/garmin/orca-remote` (Monkey C), `GarminRemote.kt`                                                                                                                                                                                                           |
-| Puck.js             | `voice/puck/orca-puck.js`, `PuckRemote.kt`                                                                                                                                                                                                                         |
-| Słuchawki           | `HeadsetVoice.kt` (`HeadsetRemote`, przytrzymanie 2 s), `ReplyCall.kt` (rozmowa Orki; kliknięcie kończy nagranie), `ReadAloudMediaSession.kt` (przyciski podczas czytania)                                                                                         |
-| Auto                | `OrcaCarApp.kt`, `CarMediaBrowser.kt`, `CarReplyScreen.kt`, `CarVoiceInput.kt`, `CarReplyNotification.kt`                                                                                                                                                          |
-| Wspólne natywne     | `SessionHub.kt`, `VoiceReply.kt`, `ReadAloudService.kt` (z `ReadAloudControls`), `ReadAloudSpeech.kt`, `OrcaVoiceBackgroundModule.kt`                                                                                                                              |
-| JS                  | `car-agents.ts`, `car-replies.ts`, `voice-router*.ts`, `reply-speaker.ts`, `reader-controls.ts`, `tts-engine.ts`, `use-auto-read-replies.ts`, `chat-message-feeds.ts`, `structured-turn-opener.ts`, `voice-native-module.ts`, `remote-control-settings-screen.tsx` |
-| Strona czatu (Read) | `bridge-reply-speech-verbs.ts`, `native-reply-speech.ts`                                                                                                                                                                                                           |
+| Część               | Pliki                                                                                                                                                                                                                                                                                                                   |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rdzeń pilotów       | `RemoteHub.kt` (polecenia, zdarzenia, stan, dziennik, tryb testu), `RemoteVoice.kt`, `Remotes.kt` (`Remote`, `Remotes`, `CarRemote`), `RemoteGestures.kt`                                                                                                                                                               |
+| Zegarek             | `voice/garmin/orca-remote` (Monkey C), `GarminRemote.kt`                                                                                                                                                                                                                                                                |
+| Puck.js             | `voice/puck/orca-puck.js`, `PuckRemote.kt`                                                                                                                                                                                                                                                                              |
+| Słuchawki           | `HeadsetVoice.kt` (`HeadsetRemote`, przytrzymanie 2 s), `ReplyCall.kt` (rozmowa Orki; kliknięcie kończy nagranie), `ReadAloudMediaSession.kt` (przyciski podczas czytania)                                                                                                                                              |
+| Auto                | `OrcaCarApp.kt`, `CarMediaBrowser.kt`, `CarReplyScreen.kt`, `CarVoiceInput.kt`, `CarReplyNotification.kt`                                                                                                                                                                                                               |
+| Wspólne natywne     | `SessionHub.kt`, `VoiceReply.kt`, `ReadAloudService.kt` (z `ReadAloudControls`), `ReadAloudSpeech.kt`, `OrcaVoiceBackgroundModule.kt`                                                                                                                                                                                   |
+| JS                  | `car-agents.ts`, `car-replies.ts`, `voice-router*.ts`, `reply-speaker.ts`, `reader-controls.ts`, `tts-engine.ts`, `use-auto-read-replies.ts`, `chat-message-feeds.ts`, `structured-turn-opener.ts`, `voice-native-module.ts`, `remote-control-settings-screen.tsx`, `remote-gesture-settings.tsx`, `remote-gestures.ts` |
+| Strona czatu (Read) | `bridge-reply-speech-verbs.ts`, `native-reply-speech.ts`                                                                                                                                                                                                                                                                |
 
 Pliki Kotlin leżą w `mobile/modules/orca-voice-background/android/src/main/java/expo/modules/orcavoicebackground/`,
 a pliki JS w `mobile/src/speech/`.

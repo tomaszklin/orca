@@ -179,6 +179,10 @@ object PuckRemote : Remote {
     }
   }
 
+  private fun runGesture(context: Context, key: String) {
+    RemoteGestures.command(context, key)?.let { RemoteHub.command(context, it, name) }
+  }
+
   private fun handle(gesture: Int) {
     val context = appContext ?: return
     // The Controls screen's test mode: only logged, by name.
@@ -204,7 +208,11 @@ object PuckRemote : Remote {
       HOLD -> {
         val now = SystemClock.elapsedRealtime()
         if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
-        if (!RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Selected), name)) return
+        val command = RemoteGestures.command(context, "puck.hold") ?: return
+        if (command !is RemoteCommand.RecordReply && RemoteHub.busy) return
+        if (!RemoteHub.command(context, command, name)) return
+        // The 3 s hold moves the words to the router, while they record for the selected session.
+        if (command != RemoteCommand.RecordReply(ReplyTarget.Selected)) return
         main.removeCallbacks(toRouter)
         main.postDelayed(toRouter, (pressAt + ROUTER_HOLD_MS - now).coerceAtLeast(0L))
       }
@@ -212,12 +220,13 @@ object PuckRemote : Remote {
       // press ends it. The Puck reports each press at once, before it knows the gesture.
       RELEASE -> main.removeCallbacks(toRouter)
       PRESS -> pressAt = SystemClock.elapsedRealtime()
-      // A press while Orca talks only stopped it, above.
-      CLICK -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.ReadLast, name)
-      WHICH -> if (!RemoteHub.busy) RemoteHub.command(context, RemoteCommand.SaySelected, name)
+      // A press while Orca talks only stopped it, above. What a press does is the owner's choice on
+      // the Remote controls screen (RemoteGestures), by default what it always did.
+      CLICK -> if (!RemoteHub.busy) runGesture(context, "puck.click")
+      WHICH -> if (!RemoteHub.busy) runGesture(context, "puck.which")
       DOUBLE, TRIPLE -> {
         if (RemoteHub.busy) return
-        RemoteHub.command(context, RemoteCommand.Select(if (gesture == DOUBLE) 1 else -1), name)
+        runGesture(context, if (gesture == DOUBLE) "puck.double" else "puck.triple")
       }
     }
   }
