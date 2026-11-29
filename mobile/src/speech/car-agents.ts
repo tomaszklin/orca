@@ -84,10 +84,23 @@ export function publishCarData(
   )
   const hostOf = (row: AutoReadAgentRow) =>
     row.paneKey.slice(0, row.paneKey.length - row.rawPaneKey.length - 1)
+  // Sessions of archived worktrees stay out of the car, the watch and the Puck (owner,
+  // 2026-11-29): latestHostWorktrees leaves archived worktrees out, so a row whose worktree it
+  // does not list belongs to one.
+  const listedWorktrees = new Set(
+    hosts.flatMap(({ hostId }) =>
+      latestHostWorktrees(hostId).map((worktree) => projectKey(hostId, worktree.worktreeId))
+    )
+  )
+  const archived = (row: AutoReadAgentRow) =>
+    row.worktreeId !== null &&
+    latestHostWorktrees(hostOf(row)).length > 0 &&
+    !listedWorktrees.has(projectKey(hostOf(row), row.worktreeId))
   const mainRows = rows.filter(
     (row) =>
       !row.parentPaneKey &&
-      !(row.worktreeId && hiddenWorktrees.has(projectKey(hostOf(row), row.worktreeId)))
+      !(row.worktreeId && hiddenWorktrees.has(projectKey(hostOf(row), row.worktreeId))) &&
+      !archived(row)
   )
   // Most recent work first; the car lists projects in the order their sessions come.
   const lastActive = (row: AutoReadAgentRow) =>
