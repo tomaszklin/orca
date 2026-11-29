@@ -21,6 +21,7 @@ import { speakReply } from './reply-speaker'
 import { structuredSessionId } from './structured-reply-text'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
+import { isRouterPane, routeFromVoice, withRouters } from './voice-router'
 
 // Orca Voice fork: what Orca's Android Auto screens show (OrcaCarApp.kt, CarMediaBrowser.kt), and their requests.
 
@@ -41,6 +42,10 @@ const carSessionListeners = new Set<() => void>()
 
 /** Notes an agent's message for the car; false when the car's choices keep it from being read. */
 export function carLetsRead(paneKey: string, markdown: string, agentMessage: boolean): boolean {
+  // The router's answers are for the phone, not the owner.
+  if (isRouterPane(paneKey)) {
+    return false
+  }
   if (agentMessage) {
     messages.note(paneKey, markdown)
   }
@@ -154,7 +159,7 @@ export function publishCarData(
       name: hostNames.get(hostId) ?? 'Orca',
       connected: client.getState() === 'connected'
     })),
-    sessions: sessionRows,
+    sessions: withRouters(sessionRows),
     recent: messages.recent().map((message) => ({
       id: message.id,
       paneKey: message.paneKey,
@@ -229,7 +234,12 @@ export function useCarControls(autoRead: boolean): boolean {
         }
       }),
       native.addListener('onCarReply', ({ requestId, paneKey, text }) => {
-        void replyFromCar(rpc.getAllClients(), requestId, paneKey, text)
+        const hosts = rpc.getAllClients()
+        void (isRouterPane(paneKey)
+          ? routeFromVoice(hosts, requestId, paneKey, text).then(() =>
+              publishCarData(lastRows, lastHosts)
+            )
+          : replyFromCar(hosts, requestId, paneKey, text))
       })
     ]
     return () => subscriptions.forEach((subscription) => subscription.remove())

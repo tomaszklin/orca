@@ -1,6 +1,8 @@
 package expo.modules.orcavoicebackground
 
 import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
@@ -11,6 +13,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * through [ReadAloudSpeech], and installs updates through [UpdateInstaller].
  */
 class OrcaVoiceBackgroundModule : Module() {
+  private val sleeper = Handler(Looper.getMainLooper())
+
   override fun definition() = ModuleDefinition {
     Name("OrcaVoiceBackground")
 
@@ -146,6 +150,11 @@ class OrcaVoiceBackgroundModule : Module() {
       val context = appContext.reactContext ?: return@Function false
       ReadAloudSpeech.setRecordable(context, on)
       true
+    }
+
+    // JS timers stop off screen; the router's wait for its answer runs on this instead.
+    AsyncFunction("sleep") { ms: Double, promise: Promise ->
+      sleeper.postDelayed({ promise.resolve(null) }, ms.toLong())
     }
 
     /** Null when the engine did not start. */

@@ -1569,3 +1569,40 @@ doszło do sesji): nie wiedział, czy nagrywa, a nagranie kończyło się na pau
   G5 0,7 s; koniec: E5 i C5 w dół, ciszej, z 40 ms wejściem i wyjściem); na czas odpowiedzi Orka
   bierze dźwięk na wyłączność (`AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE`), więc YouTube i czytanie stają
   i wracają po „Wysłałem do …”; telefon nie mówi już nazwy sesji przy przełączaniu na zegarku.
+
+## Rozdzielacz: sesja wskazana głosem (gałąź `voice-router`, 2026-11-29)
+
+**Stan: zbudowane na osobnej gałęzi, nie scalone, niesprawdzone na telefonie.** Pomysł właściciela:
+mówi się temat albo nazwę projektu czy sesji, potem treść, a wiadomość trafia do właściwej sesji bez
+przełączania sesji na zegarku czy Pucku.
+
+- Rozdzielacz to zwykły czat Claude'a w projekcie o nazwie **Rozdzielacz** (albo „Router”) na
+  komputerze. Wybiera się go jak każdą sesję (zegarek, Puck, auto). Na listach jest pierwszy i
+  nazywa się „Rozdzielacz: <bieżąca sesja>”.
+- Nagranie dla rozdzielacza telefon zamienia w prośbę (`voice-router-request.ts`): do 20 sesji z
+  projektem, tytułem i ostatnią wiadomością, bieżąca sesja i słowa właściciela. Każda prośba jest
+  samodzielna, więc rozdzielacz nie musi pamiętać rozmowy.
+- Rozdzielacz odpowiada jedną linijką JSON (`voice-router-decision.ts`): `send` (sesja i słowa,
+  które ją tylko nazywały), `select` (sama zmiana bieżącej sesji, np. „ustaw bieżącą sesję …”) albo
+  `ask` (krótkie pytanie, gdy pasuje kilka sesji). Następne nagranie odpowiada na pytanie, a
+  wcześniejsze słowa czekają do 5 minut.
+- Wiadomość dostarcza telefon, tą samą drogą co odpowiedź z zegarka (`sendCarReply`), więc sesja
+  docelowa dostaje zwykłą wiadomość od właściciela. Z treści znika tylko nazwa sesji z początku albo
+  końca, gdy pasuje dokładnie. Reszty słów rozdzielacz zmienić nie może.
+- Odpowiedzi rozdzielacza nie są czytane (`carLetsRead`), nie trafiają do „Ostatnich” i nie zapalają
+  Pucka. Pojedyncze naciśnięcie Pucka przy wybranym rozdzielaczu czyta ostatnią wiadomość bieżącej
+  sesji (`routedPane`).
+- Zegarek i Puck mówią zdanie złożone przez telefon: „Wysłałem do …: …”, „Bieżąca sesja: …”, pytanie
+  rozdzielacza albo powód, dla którego nic nie poszło (`PhoneVoiceTest.kt`, `Session.router`). Na
+  decyzję telefon czeka do 75 s, a strona natywna na całość do 150 s (`CarData.kt`; zwykła
+  odpowiedź 30 s).
+- Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
+  idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
+- **Na komputerze, przy scaleniu:** folder `Rozdzielacz` dodany do Orki jako projekt folderowy
+  (`orca repo add --path … --kind folder`) i w nim czat na szybkim modelu (`orca agent launch
+  --agent claude --worktree path:… --model claude-sonnet-5-5 --effort low --surface chat`). Wszystko
+  na abonamencie, bez klucza API (decyzja właściciela).
+- Do sprawdzenia: ile trwa decyzja (Sonnet przy niskim wysiłku, Haiku, jeśli za wolno); czy dopisek
+  hooka trybu głosowego nie psuje odpowiedzi JSON; rosnąca historia czatu rozdzielacza. `/clear`
+  może dać czatowi nowy identyfikator (`replacementSessionId`) i zegarek zgubiłby wybór, więc na
+  razie zostaje autokompaktowanie Claude'a.

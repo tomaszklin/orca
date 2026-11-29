@@ -22,7 +22,9 @@ object CarData {
     val title: String,
     val state: String,
     val snippet: String?,
-    val canReply: Boolean
+    val canReply: Boolean,
+    /** The router chat: JS picks the session a reply goes to and says how it went. */
+    val router: Boolean = false
   )
 
   data class Recent(val id: String, val paneKey: String, val project: String, val at: Long, val snippet: String)
@@ -60,6 +62,8 @@ object CarData {
 
   private const val TICK_MS = 8_000L
   private const val REPLY_TIMEOUT_MS = 30_000L
+  // The router's own turn comes before the reply is sent.
+  private const val ROUTER_REPLY_TIMEOUT_MS = 150_000L
   private val main = Handler(Looper.getMainLooper())
   // Main thread only.
   private val screens = mutableSetOf<Screen>()
@@ -89,7 +93,8 @@ object CarData {
           it.optString("title").ifEmpty { "Agent" },
           it.optString("state"),
           text(it, "snippet"),
-          it.optBoolean("canReply")
+          it.optBoolean("canReply"),
+          it.optBoolean("router")
         )
       },
       objects(root.optJSONArray("recent")).map {
@@ -158,7 +163,8 @@ object CarData {
     val send = listener ?: return onResult(false, CarWords.phoneAppGone)
     val id = "reply-${nextReply++}"
     replies[id] = onResult
-    main.postDelayed({ replies.remove(id)?.invoke(false, CarWords.noAnswer) }, REPLY_TIMEOUT_MS)
+    val timeout = if (session(paneKey)?.router == true) ROUTER_REPLY_TIMEOUT_MS else REPLY_TIMEOUT_MS
+    main.postDelayed({ replies.remove(id)?.invoke(false, CarWords.noAnswer) }, timeout)
     send("onCarReply", mapOf("requestId" to id, "paneKey" to paneKey, "text" to text))
   }
 

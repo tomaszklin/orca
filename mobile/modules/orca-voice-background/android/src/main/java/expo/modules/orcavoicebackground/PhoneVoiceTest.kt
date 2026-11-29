@@ -262,7 +262,11 @@ object PhoneVoiceTest {
         when {
           text != null && to != null -> CarData.reply(to.paneKey, text) { ok, message ->
             GarminRemote.note(context, "Reply to ${to.paneKey}: $ok $message")
-            val said = if (ok) "Wysłałem do ${to.title}: $text" else "Nie wysłałem do ${to.title}. $message Treść: $text"
+            val said = when {
+              to.router -> message
+              ok -> "Wysłałem do ${to.title}: $text"
+              else -> "Nie wysłałem do ${to.title}. $message Treść: $text"
+            }
             GarminRemote.say(context, said) { done(context) }
           }
           text != null -> GarminRemote.say(context, "Usłyszałem: $text") { done(context) }

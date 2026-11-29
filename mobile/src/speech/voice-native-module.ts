@@ -93,8 +93,10 @@ export type VoiceNativeModule = {
   setCarData(json: string): void
   /** A session's messages for the car, newest first, as JSON (`car-agents.ts`). */
   setCarHistory(paneKey: string, json: string): void
-  /** How a reply spoken in the car went; the car shows `message`. */
+  /** How a reply spoken in the car went; the car shows `message`, and says it for a router chat. */
   carReplyResult(requestId: string, ok: boolean, message: string): void
+  /** A wait that also ends off screen, where JS timers stop. */
+  sleep(ms: number): Promise<void>
   /** A new chat from the car: its pane key for the car's reply screen, or why it failed. */
   carNewSessionResult(requestId: string, ok: boolean, value: string): void
   /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */

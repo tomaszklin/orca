@@ -1,0 +1,49 @@
+import { describe, expect, it } from 'vitest'
+import { parseRouterDecision, withoutTargetWords } from './voice-router-decision'
+
+const sessions = new Set(['s1', 's2'])
+
+describe('parseRouterDecision', () => {
+  it('finds the JSON line in prose or a code fence', () => {
+    expect(
+      parseRouterDecision(
+        'Sure.\n```json\n{"action":"send","session":"s2","cut":"Garmin"}\n```',
+        sessions
+      )
+    ).toEqual({ action: 'send', session: 's2', cut: 'Garmin' })
+    expect(parseRouterDecision('{"action":"select","session":"s1"}', sessions)).toEqual({
+      action: 'select',
+      session: 's1'
+    })
+    expect(parseRouterDecision('{"action":"ask","question":"Garmin czy auto?"}', sessions)).toEqual(
+      { action: 'ask', question: 'Garmin czy auto?' }
+    )
+  })
+
+  it('refuses a session the phone did not list and an empty question', () => {
+    expect(parseRouterDecision('{"action":"send","session":"s9","cut":""}', sessions)).toBeNull()
+    expect(parseRouterDecision('{"action":"ask","question":" "}', sessions)).toBeNull()
+    expect(parseRouterDecision('Wysłałem do Garmina.', sessions)).toBeNull()
+  })
+})
+
+describe('withoutTargetWords', () => {
+  it('drops naming words at the start or the end', () => {
+    expect(withoutTargetWords('Garmin, dodaj przycisk pauzy.', 'Garmin')).toBe(
+      'Dodaj przycisk pauzy.'
+    )
+    expect(
+      withoutTargetWords('dodaj przycisk pauzy, to do sesji o zegarku.', 'to do sesji o zegarku')
+    ).toBe('Dodaj przycisk pauzy')
+    expect(withoutTargetWords('Garmin.', 'Garmin')).toBe('')
+  })
+
+  it('keeps the words whole when the cut is elsewhere or inside a word', () => {
+    expect(withoutTargetWords('dodaj do Garmina przycisk', 'do Garmina')).toBe(
+      'dodaj do Garmina przycisk'
+    )
+    expect(withoutTargetWords('Garminowi dodaj przycisk', 'Garmin')).toBe(
+      'Garminowi dodaj przycisk'
+    )
+  })
+})

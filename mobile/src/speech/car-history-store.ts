@@ -3,6 +3,7 @@ import { carMessages, carSessions, carSnippet, clientOf, type HostClient } from 
 import { speakReply } from './reply-speaker'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
+import { routedPane } from './voice-router'
 
 // Orca Voice fork: the session histories the car asked for, and reading one message aloud.
 
@@ -70,7 +71,9 @@ export async function readForCar(
     paneKey && messageId ? histories.get(paneKey)?.find(({ id }) => id === messageId) : undefined
   const recent =
     !inHistory && messageId ? carMessages.recent().find(({ id }) => id === messageId) : undefined
-  const pane = recent?.paneKey ?? paneKey
+  const listed = recent?.paneKey ?? paneKey
+  // A router chat's last message is its answer to the phone; the session it sends to stands in.
+  const pane = listed && !inHistory && !recent ? routedPane(listed) : listed
   let message = inHistory?.markdown ?? recent?.markdown ?? (pane ? carMessages.get(pane) : null)
   const target = pane ? carSessions.get(pane) : undefined
   const client = target ? clientOf(hosts, target.hostId) : undefined
