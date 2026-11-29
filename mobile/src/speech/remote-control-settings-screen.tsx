@@ -84,11 +84,11 @@ export default function RemoteControlSettingsScreen() {
       <SettingsSection
         first
         title="TEST"
-        footer="On: a press on the Puck, the watch or the headset only shows below as what Orca understood, and nothing happens. Off again when Orca restarts."
+        footer="Presses on the Puck, watch or headset just show up in the log below, nothing else happens. Turns itself off when Orca restarts."
       >
         <ListRow
           title="Test mode"
-          subtitle={testMode ? 'On: presses are only logged' : 'Off'}
+          subtitle={testMode ? 'On' : 'Off'}
           accessory={
             <MobileSwitch
               accessibilityLabel="Test mode"
@@ -102,10 +102,7 @@ export default function RemoteControlSettingsScreen() {
           }
         />
       </SettingsSection>
-      <SettingsSection
-        title="LOG"
-        footer="Newest first. The same lines go to garmin-remote.log on the phone."
-      >
+      <SettingsSection title="LOG" footer="Newest on top.">
         <View style={styles.filters}>
           {SOURCES.map((item) => (
             <Pressable
