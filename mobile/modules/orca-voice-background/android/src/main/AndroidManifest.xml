@@ -100,6 +100,11 @@
     <receiver
       android:name="expo.modules.orcavoicebackground.UpdateOpenReceiver"
       android:exported="false" />
+    <!-- The computer's install of a release (install-phone.ps1); DUMP: only the shell may call it. -->
+    <receiver
+      android:name="expo.modules.orcavoicebackground.ShellUpdateReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
     <!-- Shizuku client: receives Shizuku's binder so Orca can start its shell service. -->
     <provider
       android:name="rikka.shizuku.ShizukuProvider"

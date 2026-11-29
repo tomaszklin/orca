@@ -1808,3 +1808,8 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Puck, zegarek i przytrzymanie słuchawek wysyłają już polecenia do rdzenia zamiast do
   `PhoneVoiceTest`, `RemoteSelection` i `ReadAloudControls`. Auto zostaje na razie bez zmian.
 - Dziennik na ekranie „Remote controls” pokazuje każde polecenie, np. „Puck → RecordReply(selected)”.
+- Od buildu 132 także wydania z komputera (`install-phone.ps1`) idą przez samą Orkę: adb wysyła APK do
+  `/sdcard/Android/data/com.stably.orca.mobile/files/update.apk`, a potem wywołuje
+  `ShellUpdateReceiver` (chroniony uprawnieniem `DUMP`, które ma tylko powłoka). Orka instaluje
+  wtedy przez Shizuku, a właściciel naciska tylko „Aktualizuj”. UnknownAuto zostaje jako zapas dla
+  starszych buildów albo gdy Shizuku nie działa.

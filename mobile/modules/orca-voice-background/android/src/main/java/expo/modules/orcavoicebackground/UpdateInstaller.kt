@@ -234,6 +234,18 @@ object UpdateInstaller {
     }
   }
 
+  /**
+   * A release the computer pushed into Orca's own folder (install-phone.ps1): it installs like an
+   * in-app update, through Shizuku. False without Shizuku, so the computer goes to UnknownAuto.
+   */
+  fun installPushed(context: Context, pushed: File): Boolean {
+    if (!pushed.isFile || !ShizukuInstall.usable(context)) return false
+    updatesDir(context).mkdirs()
+    pushed.copyTo(apkFile(context), overwrite = true)
+    pushed.delete()
+    return openInstaller(context)
+  }
+
   fun installFailed(context: Context, message: String) {
     clearRelaunch(context)
     notify(context, "Update failed", message, null, null)

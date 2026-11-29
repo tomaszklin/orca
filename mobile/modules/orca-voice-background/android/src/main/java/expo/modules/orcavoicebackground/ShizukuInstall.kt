@@ -169,6 +169,25 @@ class OrcaShellService() : Binder() {
   }
 }
 
+/**
+ * The computer's way in (install-phone.ps1, owner 2026-11-29: "no more UnknownAuto"): adb pushes
+ * the release to Orca's external files folder and calls this; result 1 means the installer is on
+ * its way. Only the shell and the system hold DUMP, so no app can call it.
+ */
+class ShellUpdateReceiver : BroadcastReceiver() {
+  override fun onReceive(context: Context, intent: Intent) {
+    val app = context.applicationContext
+    val pending = goAsync()
+    Thread {
+      val started = runCatching {
+        UpdateInstaller.installPushed(app, java.io.File(app.getExternalFilesDir(null), "update.apk"))
+      }.getOrDefault(false)
+      pending.resultCode = if (started) 1 else 2
+      pending.finish()
+    }.start()
+  }
+}
+
 /** The "Update downloaded" notification's tap when Shizuku installs: no activity to open first. */
 class UpdateOpenReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
