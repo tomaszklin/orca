@@ -292,6 +292,14 @@ object GarminRemote {
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
   private var utterances = 0
 
+  /** Whether Orca Remote's own voice is talking ("Wysłałem do …", a session's name). */
+  fun isSpeaking(): Boolean = speech?.isSpeaking == true
+
+  /** Cuts Orca Remote's voice short; what was to follow it still runs (onStop). */
+  fun stopSpeaking() {
+    speech?.stop()
+  }
+
   /** Says [text] on Orca Remote's own voice; [then] runs on the main thread once it is said. */
   fun say(context: Context, text: String, then: (() -> Unit)? = null) {
     val engine = speech
@@ -318,6 +326,11 @@ object GarminRemote {
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
           // With the log's milliseconds, how long a press waits for the voice.
           override fun onStart(utteranceId: String?) = note(context, "Speech starts")
+
+          // Cut short by a press or by the next utterance: what waited for it goes on.
+          override fun onStop(utteranceId: String?, interrupted: Boolean) {
+            main.post { afterSpeech.remove(utteranceId)?.invoke() }
+          }
 
           override fun onDone(utteranceId: String?) {
             AudioWarmup.played()

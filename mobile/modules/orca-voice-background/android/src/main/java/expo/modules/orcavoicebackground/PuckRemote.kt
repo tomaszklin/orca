@@ -147,10 +147,18 @@ object PuckRemote {
     GarminRemote.note(context, "Puck: gesture $gesture")
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
     if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
-    // While a reply is read, any press (one, two or three) stops the reading and does nothing
-    // else (owner, 2026-11-29: three presses switched the session and the reading went on).
-    if (gesture in STOPS_READING && CarData.readerState == "reading") {
-      return ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
+    // While Orca talks, any short press (one, two or three) stops it and does nothing else
+    // (owner, 2026-11-29: presses did not stop it). Orca has two voices: the reader, and
+    // Orca Remote's own ("Wysłałem do …"), during which the presses used to be ignored.
+    if (gesture in STOPS_READING) {
+      val reading = CarData.readerState == "reading"
+      val speaking = GarminRemote.isSpeaking()
+      if (reading || speaking) {
+        GarminRemote.note(context, "Puck: stop (reader $reading, own voice $speaking)")
+        if (reading) ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
+        if (speaking) GarminRemote.stopSpeaking()
+        return
+      }
     }
     when (gesture) {
       HOLD -> {
