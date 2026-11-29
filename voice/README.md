@@ -1745,3 +1745,21 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Liczba ostatnich sesji (1–3) mieści się teraz obok routera, „Ostatnich wiadomości” i komputerów.
 - „Ostatnie wiadomości”: tytuł wiersza to nazwa sesji, pod nim projekt i godzina, potem początek
   wiadomości. Wcześniej był tylko projekt.
+
+## Odpowiedzi na wiadomości innych czatów nie są czytane (build 128, 2026-11-29)
+
+- Właściciel usłyszał „OK.”, które jeden czat odpisał innemu czatowi. Prośba właściciela: to
+  „wiadomość do agenta, a nie odpowiedź”, więc telefon ma jej nie czytać. Agent może pisać w takiej
+  turze pełnymi zdaniami.
+- Przyczyna: czat Orki ukrywa wiadomość od innej sesji (`isMeta`). Dlatego odpowiedź na nią
+  wyglądała jak druga odpowiedź na ostatnią wiadomość właściciela, a strumień czatu też uznawał ją
+  za odpowiedź właścicielowi.
+- Historia czatu wie, co zaczęło turę. Wiadomość wysłana przez Orkę (wpisana, podyktowana albo
+  wysłana przez telefon w imieniu właściciela) staje się w wierszu tury `userItemId` i ma
+  `requestedAt`. Turę zaczętą wiadomością innej sesji albo końcem zadania w tle wiersz wskazuje
+  sam siebie i nie ma `requestedAt` (sprawdzone na prawdziwym czacie 2026-11-29).
+- `speech/structured-turn-opener.ts`: odpowiedź z takiej tury nie jest czytana, chyba że
+  właściciel napisał coś w trakcie tej tury (od tej wiadomości) albo w ustawieniach jest włączone
+  czytanie odpowiedzi z innych tur. Działa dla odpowiedzi końcowych (`structured-reply-text.ts`) i
+  dla każdej wiadomości ze strumienia (`chat-message-feeds.ts` pyta historię, w kolejności).
+  Gdy historii nie da się odczytać, wiadomość jest czytana jak dotąd. Czaty terminalowe bez zmian.

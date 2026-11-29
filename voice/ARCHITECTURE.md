@@ -153,6 +153,8 @@ czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej se
   przez czasownik mostka `native.speech.control`.
 - **Stan czytnika** wraca przez `setReaderState` do powiadomienia (`ReadAloudService`), do
   przycisków słuchawek (`ReadAloudMediaSession`) i do auta (`CarData.setReader`).
+- **Czyja tura**: odpowiedź w turze, której nie zaczęła wiadomość właściciela (wiadomość innej
+  sesji, koniec zadania w tle), nie jest czytana (`structured-turn-opener.ts`, od buildu 128).
 - **Przyciski** ze wszystkich miejsc idą jedną drogą: `ReadAloudControls.send(polecenie, skąd)`,
   potem zdarzenie `onReaderControl`, potem `reader-controls` w JS.
 
