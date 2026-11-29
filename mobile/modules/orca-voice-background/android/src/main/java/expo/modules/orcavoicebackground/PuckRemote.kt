@@ -21,6 +21,7 @@ import android.os.Looper
 import android.os.SystemClock
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import java.util.Locale
 import java.util.UUID
 
 /**
@@ -60,6 +61,35 @@ object PuckRemote {
   private val UART = UUID.fromString("6e400001-b5a3-f393-e0a9-e50e24dcca9e")
   private val UART_RX = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
 
+  private val GESTURE_NAMES = mapOf(
+    CLICK to "jedno naciśnięcie",
+    DOUBLE to "dwa naciśnięcia",
+    HOLD to "trzymanie (nagrywanie)",
+    RELEASE to "puszczenie",
+    TRIPLE to "trzy naciśnięcia",
+    WHICH to "krótko, potem długo",
+    PRESS to "wciśnięcie"
+  )
+  private var testPressAt = 0L
+
+  /** The gesture as the log names it ("dwa naciśnięcia"). */
+  private fun gestureName(gesture: Int): String = GESTURE_NAMES[gesture] ?: "gest $gesture"
+
+  // In the test mode a hold and its release also say how long after the press they came.
+  private fun testName(gesture: Int): String {
+    val now = SystemClock.elapsedRealtime()
+    val held = when (gesture) {
+      PRESS -> {
+        testPressAt = now
+        ""
+      }
+      HOLD, RELEASE ->
+        if (testPressAt > 0) ", %.2f s od wciśnięcia".format(Locale.US, (now - testPressAt) / 1000.0) else ""
+      else -> ""
+    }
+    return gestureName(gesture) + held
+  }
+
   private val main = Handler(Looper.getMainLooper())
   private var appContext: Context? = null
   private var scanning = false
@@ -91,7 +121,7 @@ object PuckRemote {
       if (missing.isNotEmpty()) {
         if (activity != null && !askedPermission) {
           askedPermission = true
-          GarminRemote.note(app, "Puck: asking for ${missing.joinToString()}")
+          RemoteHub.log(app, "Puck: asking for ${missing.joinToString()}")
           ActivityCompat.requestPermissions(activity, missing.toTypedArray(), PERMISSION_REQUEST)
         }
         return@post
@@ -99,7 +129,7 @@ object PuckRemote {
       val adapter = (app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter
       val scanner = adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner
       if (scanner == null) {
-        GarminRemote.note(app, "Puck: Bluetooth is off")
+        RemoteHub.log(app, "Puck: Bluetooth is off")
         return@post
       }
       // A filtered scan is the kind Android keeps running with the screen off.
@@ -113,9 +143,9 @@ object PuckRemote {
       try {
         scanner.startScan(listOf(filter), settings, scan)
         scanning = true
-        GarminRemote.note(app, "Puck: scanning")
+        RemoteHub.log(app, "Puck: scanning")
       } catch (e: Exception) {
-        GarminRemote.note(app, "Puck: scan failed: $e")
+        RemoteHub.log(app, "Puck: scan failed: $e")
       }
     }
   }
@@ -126,7 +156,7 @@ object PuckRemote {
       if (data.size < 4) return
       if (puck?.address != result.device.address) {
         puck = result.device
-        appContext?.let { GarminRemote.note(it, "Puck: found ${result.device.address}") }
+        appContext?.let { RemoteHub.log(it, "Puck: found ${result.device.address}") }
       }
       val gesture = data[2].toInt()
       val count = data[3].toInt() and 0xff
@@ -138,16 +168,19 @@ object PuckRemote {
 
     override fun onScanFailed(errorCode: Int) {
       scanning = false
-      appContext?.let { GarminRemote.note(it, "Puck: scan stopped, error $errorCode") }
+      appContext?.let { RemoteHub.log(it, "Puck: scan stopped, error $errorCode") }
     }
   }
 
   private fun handle(gesture: Int) {
     val context = appContext ?: return
     // The Controls screen's test mode: only logged, by name.
-    if (RemoteTest.puck(context, gesture)) return
+    if (RemoteHub.testMode) {
+      RemoteHub.onlyLogged(context, "Puck", testName(gesture))
+      return
+    }
     // By name, as the owner reads the log on the phone ("gesture 7" told him nothing).
-    GarminRemote.note(context, "Puck: ${RemoteTest.puckName(gesture)}")
+    RemoteHub.log(context, "Puck: ${gestureName(gesture)}")
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
     if (gesture != RELEASE && RemoteHub.recording) {
       RemoteHub.command(context, RemoteCommand.FinishReply, "Puck")
@@ -204,7 +237,7 @@ object PuckRemote {
       connecting = true
       val done = Runnable { connecting = false }
       main.postDelayed(done, 15_000)
-      GarminRemote.note(context, "Puck: sending $js")
+      RemoteHub.log(context, "Puck: sending $js")
       try {
         device.connectGatt(context, false, object : BluetoothGattCallback() {
           override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
@@ -221,7 +254,7 @@ object PuckRemote {
           override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
             val rx = gatt.getService(UART)?.getCharacteristic(UART_RX)
             if (rx == null) {
-              GarminRemote.note(context, "Puck: no UART")
+              RemoteHub.log(context, "Puck: no UART")
               gatt.disconnect()
               return
             }
@@ -238,12 +271,12 @@ object PuckRemote {
           }
 
           override fun onCharacteristicWrite(gatt: BluetoothGatt, characteristic: BluetoothGattCharacteristic, status: Int) {
-            GarminRemote.note(context, "Puck: written, status $status")
+            RemoteHub.log(context, "Puck: written, status $status")
             gatt.disconnect()
           }
         }, BluetoothDevice.TRANSPORT_LE)
       } catch (e: Exception) {
-        GarminRemote.note(context, "Puck: connect failed: $e")
+        RemoteHub.log(context, "Puck: connect failed: $e")
         main.removeCallbacks(done)
         connecting = false
       }
@@ -251,26 +284,3 @@ object PuckRemote {
   }
 }
 
-/** The session the watch and the Puck act on: the watch's choice, else the one that replied last. */
-object RemoteSelection {
-  @Volatile var paneKey: String? = null
-
-  private fun choices() = CarData.sessions.filter { it.canReply }.take(GarminRemote.MAX_SESSIONS)
-
-  fun current(): CarData.Session? {
-    val sessions = choices()
-    return sessions.firstOrNull { it.paneKey == paneKey }
-      ?: CarData.recent.firstNotNullOfOrNull { recent -> sessions.firstOrNull { it.paneKey == recent.paneKey } }
-      ?: sessions.firstOrNull()
-  }
-
-  /** Moves [by] sessions on (-1: back); the caller shows it on the watch ([GarminRemote.showSelected]). */
-  fun step(by: Int): CarData.Session? {
-    val sessions = choices()
-    if (sessions.isEmpty()) return null
-    val at = sessions.indexOf(current()).coerceAtLeast(0)
-    val next = sessions[((at + by) % sessions.size + sessions.size) % sessions.size]
-    paneKey = next.paneKey
-    return next
-  }
-}

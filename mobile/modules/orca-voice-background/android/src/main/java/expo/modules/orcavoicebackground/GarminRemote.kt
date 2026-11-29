@@ -1,16 +1,12 @@
 package expo.modules.orcavoicebackground
 
 import android.content.Context
-import android.media.AudioAttributes
 import android.os.Handler
 import android.os.Looper
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import com.garmin.android.connectiq.ConnectIQ
 import com.garmin.android.connectiq.IQApp
 import com.garmin.android.connectiq.IQDevice
-import java.util.Locale
 
 /**
  * Orca Voice fork: Orca Remote, a Garmin watch app (voice/garmin/orca-remote) on the watch's
@@ -34,9 +30,6 @@ object GarminRemote {
   private val main = Handler(Looper.getMainLooper())
   private var connectIQ: ConnectIQ? = null
   private var appContext: Context? = null
-  private var speech: TextToSpeech? = null
-  private var speechReady = false
-  private var pending: Pair<String, (() -> Unit)?>? = null
 
   fun start(context: Context) {
     val app = context.applicationContext
@@ -50,7 +43,7 @@ object GarminRemote {
           override fun onSdkReady() = listen(app, ciq)
 
           override fun onInitializeError(status: ConnectIQ.IQSdkErrorStatus) {
-            note(app, "Connect IQ not available: $status")
+            RemoteHub.log(app, "Connect IQ not available: $status")
             connectIQ = null
           }
 
@@ -67,7 +60,7 @@ object GarminRemote {
 
   private fun listen(context: Context, ciq: ConnectIQ) {
     val onMessage = ConnectIQ.IQApplicationEventListener { device, app, messages, status ->
-      note(context, "From ${device.friendlyName}: $status $messages")
+      RemoteHub.log(context, "From ${device.friendlyName}: $status $messages")
       if (status == ConnectIQ.IQMessageStatus.SUCCESS) messages.forEach { handle(context, ciq, device, app, it) }
     }
     // Garmin Connect broadcasts messages to the per-device listeners below (build 86-87 got them
@@ -77,7 +70,7 @@ object GarminRemote {
     try {
       ciq.registerForAppEvents(onMessage)
     } catch (e: Exception) {
-      note(context, "App-wide listener failed: $e")
+      RemoteHub.log(context, "App-wide listener failed: $e")
     }
     val devices = try {
       ciq.knownDevices.orEmpty()
@@ -85,28 +78,28 @@ object GarminRemote {
       Log.w(TAG, "No Garmin devices", e)
       return
     }
-    note(context, "Listening on ${devices.size} Garmin device(s)")
+    RemoteHub.log(context, "Listening on ${devices.size} Garmin device(s)")
     for (device in devices) {
-      note(context, "${device.friendlyName}: ${runCatching { ciq.getDeviceStatus(device) }.getOrNull()}")
+      RemoteHub.log(context, "${device.friendlyName}: ${runCatching { ciq.getDeviceStatus(device) }.getOrNull()}")
       register(ciq, device, onMessage)
       for (id in APP_IDS) {
         try {
           ciq.getApplicationInfo(id, device, object : ConnectIQ.IQApplicationInfoListener {
             override fun onApplicationInfoReceived(app: IQApp) {
-              note(context, "Watch app $id ${app.status} v${app.version()} on ${device.friendlyName}")
+              RemoteHub.log(context, "Watch app $id ${app.status} v${app.version()} on ${device.friendlyName}")
               if (app.status == IQApp.IQAppStatus.INSTALLED) installedAppId = id
             }
 
             override fun onApplicationNotInstalled(applicationId: String) =
-              note(context, "Watch app $id not installed on ${device.friendlyName}")
+              RemoteHub.log(context, "Watch app $id not installed on ${device.friendlyName}")
           })
         } catch (e: Exception) {
-          note(context, "App info failed: $e")
+          RemoteHub.log(context, "App info failed: $e")
         }
       }
       try {
         ciq.registerForDeviceEvents(device) { changed, status ->
-          note(context, "${changed.friendlyName}: $status")
+          RemoteHub.log(context, "${changed.friendlyName}: $status")
           if (status == IQDevice.IQDeviceStatus.CONNECTED) register(ciq, changed, onMessage)
         }
       } catch (e: Exception) {
@@ -122,21 +115,6 @@ object GarminRemote {
       } catch (e: Exception) {
         Log.w(TAG, "Could not listen for $id on ${device.friendlyName}", e)
       }
-    }
-  }
-
-  /** Logcat rotates fast in this app, so the same lines also go to a file adb can read. */
-  /** Every remote's log (Puck, watch, headset, voice), shown on the Controls screen ([RemoteTest]). */
-  const val LOG_FILE = "garmin-remote.log"
-
-  fun note(context: Context, text: String) {
-    Log.i(TAG, text)
-    try {
-      val file = java.io.File(context.getExternalFilesDir(null), LOG_FILE)
-      if (file.length() > 64_000) file.delete()
-      val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(java.util.Date())
-      file.appendText("$time $text\n")
-    } catch (_: Exception) {
     }
   }
 
@@ -162,11 +140,11 @@ object GarminRemote {
     watch = device to app
     watchSeenAt = now
     // The Puck replies to the session the watch shows.
-    if (paneKey != null) RemoteSelection.paneKey = paneKey
+    if (paneKey != null) RemoteHub.select(paneKey)
     // Tells the watch's log that the phone got it, whatever happens next.
     send(context, mapOf("ack" to event))
     // The Controls screen's test mode: only logged ("hello" still brings the session list).
-    if (event != "hello" && RemoteTest.watch(context, event, session)) return
+    if (event != "hello" && RemoteHub.onlyLogged(context, WATCH, "$event ($session)")) return
     when (event) {
       "hello" -> sendSessions(context, select = true)
       // Play starts a reply to the selected session (a long tone, then the recording); pause
@@ -182,7 +160,7 @@ object GarminRemote {
         }
         if (RemoteHub.busy) return@post
         val target = paneKey?.let { key -> CarData.session(key) ?: newSession?.takeIf { it.paneKey == key } }
-        if (target == null) say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
+        if (target == null) RemoteHub.say(context, "Nie wiem, do której sesji. Przełącz sesję na zegarku.")
         else RemoteHub.command(context, RemoteCommand.RecordReply(ReplyTarget.Session(target)), WATCH)
       }
       // The microphone test from the watch's menu: hears for 7 s and repeats, sends nothing.
@@ -194,18 +172,18 @@ object GarminRemote {
       "nowa" -> main.post {
         val hostId = paneKey?.let { CarData.session(it)?.hostId }
         if (hostId == null) {
-          say(context, "Nie wiem, na którym komputerze. Otwórz Orkę na telefonie.")
+          RemoteHub.say(context, "Nie wiem, na którym komputerze. Otwórz Orkę na telefonie.")
           return@post
         }
         CarData.newSession(hostId, session, false) { ok, value ->
-          note(context, "New session in $session: $ok $value")
+          RemoteHub.log(context, "New session in $session: $ok $value")
           if (!ok) {
-            say(context, "Nie udało się utworzyć sesji. $value")
+            RemoteHub.say(context, "Nie udało się utworzyć sesji. $value")
             return@newSession
           }
           val made = CarData.Session(value, hostId, session, "Nowa sesja", "", null, true)
           newSession = made
-          RemoteSelection.paneKey = value
+          RemoteHub.select(value)
           sendSessions(context, select = true)
           // The first message at once: the long tone, then the recording; the watch's pause
           // sends it (owner, 2026-11-29: choosing "+ Nowa sesja" should start recording).
@@ -214,7 +192,7 @@ object GarminRemote {
           }
         }
       }
-      else -> note(context, "Unhandled watch event $event")
+      else -> RemoteHub.log(context, "Unhandled watch event $event")
     }
   }
 
@@ -223,16 +201,16 @@ object GarminRemote {
     val (device, app) = watch ?: return
     try {
       ciq.sendMessage(device, app, payload) { _, _, status ->
-        if (status != ConnectIQ.IQMessageStatus.SUCCESS) note(context, "Send to watch: $status")
+        if (status != ConnectIQ.IQMessageStatus.SUCCESS) RemoteHub.log(context, "Send to watch: $status")
       }
     } catch (e: Exception) {
-      note(context, "Send to watch failed: $e")
+      RemoteHub.log(context, "Send to watch failed: $e")
     }
   }
 
   /**
    * Sends the watch the sessions it can reply to, most recently active first. [select] also
-   * moves the watch to the chosen session ([RemoteSelection]: the watch's or the Puck's last
+   * moves the watch to the chosen session ([RemoteHub.selected]: the watch's or the Puck's last
    * choice, else the session whose reply came last).
    */
   // A chat made from the watch, under its temporary key until the computer lists it.
@@ -241,23 +219,23 @@ object GarminRemote {
   fun sendSessions(context: Context, select: Boolean) {
     val listed = CarData.sessions.filter { it.canReply }
     val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
-    val sessions = (listOfNotNull(fresh) + listed).take(MAX_SESSIONS)
+    val sessions = (listOfNotNull(fresh) + listed).take(RemoteHub.MAX_SESSIONS)
     val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
     if (!select && list == sentList) return
     sentList = list
     // The session already chosen (on the watch or the Puck) wins over the last reply: build 93
     // sent the last reply's session on every hello, and each restart of the watch's player by a
     // Puck choice jumped back to it (watch log 2026-11-28 19:30).
-    val chosen = RemoteSelection.paneKey?.takeIf { key -> sessions.any { it.paneKey == key } }
-      ?: RemoteSelection.current()?.paneKey
+    val chosen = RemoteHub.selectedKey?.takeIf { key -> sessions.any { it.paneKey == key } }
+      ?: RemoteHub.selected()?.paneKey
     val payload = mutableMapOf<String, Any?>("sessions" to list)
     if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == chosen }.coerceAtLeast(0)
-    note(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
+    RemoteHub.log(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
     send(context, payload)
   }
 
   /**
-   * The Puck moved to another session ([RemoteSelection]): the watch moves too. `show` makes the
+   * The Puck moved to another session ([RemoteHub.selected]): the watch moves too. `show` makes the
    * watch restart its player, whose title does not follow the phone otherwise. Since a fresh start
    * of Orca no watch has spoken yet, so the first connected one gets it.
    */
@@ -269,11 +247,11 @@ object GarminRemote {
         val device = runCatching { ciq.connectedDevices.orEmpty().firstOrNull() }.getOrNull() ?: return@post
         watch = device to IQApp(installedAppId)
       }
-      val sessions = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
-      val index = sessions.indexOfFirst { it.paneKey == RemoteSelection.paneKey }
+      val sessions = CarData.sessions.filter { it.canReply }.take(RemoteHub.MAX_SESSIONS)
+      val index = sessions.indexOfFirst { it.paneKey == RemoteHub.selectedKey }
       if (index < 0) return@post
       sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
-      note(context, "Puck selection to watch: $index")
+      RemoteHub.log(context, "Puck selection to watch: $index")
       send(context, mapOf("sessions" to sentList, "current" to index, "show" to 1))
     }
   }
@@ -288,72 +266,5 @@ object GarminRemote {
     }
   }
 
-  // Owner, 2026-11-29: 8 left out active sessions; projects hidden or collapsed in Orca stay out.
-  const val MAX_SESSIONS = 20
   private const val WATCH_ACTIVE_MS = 3 * 60 * 60 * 1000L
-
-  private val SPEECH_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
-    .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-    .build()
-
-  private val afterSpeech = mutableMapOf<String, () -> Unit>()
-  private var utterances = 0
-
-  /** Whether Orca Remote's own voice is talking ("Wysłałem do …", a session's name). */
-  fun isSpeaking(): Boolean = speech?.isSpeaking == true
-
-  /** Cuts Orca Remote's voice short; what was to follow it still runs (onStop). */
-  fun stopSpeaking() {
-    speech?.stop()
-  }
-
-  /** Says [text] on Orca Remote's own voice; [then] runs on the main thread once it is said. */
-  fun say(context: Context, text: String, then: (() -> Unit)? = null) {
-    val engine = speech
-    if (engine != null && speechReady) {
-      val id = "garmin-remote-${++utterances}"
-      if (then != null) afterSpeech[id] = then
-      // A sleeping headset would cut off the start (AudioWarmup).
-      if (AudioWarmup.needed(context)) AudioWarmup.play(SPEECH_ATTRIBUTES) { engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) }
-      else engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
-      return
-    }
-    pending = text to then
-    if (engine != null) return
-    speech = TextToSpeech(context) { status ->
-      main.post {
-        val tts = speech ?: return@post
-        if (status != TextToSpeech.SUCCESS) {
-          note(context, "No speech engine: $status")
-          speech = null
-          return@post
-        }
-        tts.language = Locale("pl", "PL")
-        tts.setAudioAttributes(SPEECH_ATTRIBUTES)
-        tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-          // With the log's milliseconds, how long a press waits for the voice.
-          override fun onStart(utteranceId: String?) = note(context, "Speech starts")
-
-          // Cut short by a press or by the next utterance: what waited for it goes on.
-          override fun onStop(utteranceId: String?, interrupted: Boolean) {
-            main.post { afterSpeech.remove(utteranceId)?.invoke() }
-          }
-
-          override fun onDone(utteranceId: String?) {
-            AudioWarmup.played()
-            main.post { afterSpeech.remove(utteranceId)?.invoke() }
-          }
-
-          @Deprecated("Deprecated in Java")
-          override fun onError(utteranceId: String?) {
-            main.post { afterSpeech.remove(utteranceId)?.invoke() }
-          }
-        })
-        speechReady = true
-        pending?.let { (waiting, after) -> say(context, waiting, after) }
-        pending = null
-      }
-    }
-  }
 }

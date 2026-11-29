@@ -1,6 +1,6 @@
 # Jak części forka ze sobą rozmawiają
 
-Stan z 2026-11-29 (build 131, pierwszy krok przebudowy). Fork zmienia tylko aplikację na telefon, a na komputerze działa
+Stan z 2026-11-29 (build 133, drugi krok przebudowy). Fork zmienia tylko aplikację na telefon, a na komputerze działa
 oficjalna Orka. Historia zmian, z powodami decyzji, jest w [README.md](README.md). Szczegóły zegarka
 są w [garmin/README.md](garmin/README.md), a Pucka w [puck/README.md](puck/README.md).
 
@@ -40,12 +40,11 @@ flowchart TB
     end
     subgraph CORE["Części wspólne"]
       direction LR
-      HUB["RemoteHub<br/>polecenia pilotów"]
-      SEL["RemoteSelection<br/>wybrana sesja"]
+      HUB["RemoteHub<br/>polecenia, wybrana sesja,<br/>dziennik, tryb testu"]
       VOICE["PhoneVoiceTest<br/>nagranie odpowiedzi"]
       CTL["ReadAloudControls<br/>polecenia czytnika"]
       CD["CarData<br/>lista sesji i prośby do JS"]
-      LOG["GarminRemote.note i say,<br/>RemoteTest: dziennik"]
+      LOG["RemoteVoice<br/>własny głos pilotów"]
       TTS["ReadAloudSpeech,<br/>ReadAloudService"]
     end
     BR["OrcaVoiceBackgroundModule<br/>most do JS"]
@@ -77,7 +76,6 @@ flowchart TB
   GR --> HUB
   PR --> HUB
   HV --> HUB
-  HUB --> SEL
   HUB --> VOICE
   HUB --> CTL
   HUB --> CD
@@ -86,14 +84,11 @@ flowchart TB
   CAR --> CTL
   VOICE --> CD
   CAR --> CD
-  PR --> LOG
-  HV --> LOG
-  VOICE --> LOG
+  VOICE -->|dziennik, głos| HUB
 
   CD -.->|woła wprost| GR
   CD -.->|woła wprost| PR
   CD -.->|woła wprost| CAR
-  PR -.->|dziennik| GR
   VOICE -.->|woła wprost| HV
 
   CTL --> BR
@@ -168,7 +163,7 @@ czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej se
   `carReplyResult` i `carNewSessionResult`.
 - Z komputerem rozmawia tylko JS (RPC). Część natywna nie zna komputera.
 - Router to zwykła sesja na liście (`withRouters`), więc każdy pilot może do niego mówić.
-- Jeden dziennik i tryb testu dla pilotów (`RemoteTest`, ekran „Remote controls” w ustawieniach).
+- Jeden dziennik i tryb testu dla pilotów (`RemoteHub`, ekran „Remote controls” w ustawieniach).
 
 ## Gdzie części gadają wprost
 
@@ -180,12 +175,13 @@ czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa do wybranej se
 3. Wspólne nagranie odpowiedzi to `PhoneVoiceTest` („Test” zostało w nazwie z prototypu). Woła
    wprost `ReplyCall`, czyli część słuchawek. Od buildu 131 zegarek, Puck i słuchawki nie wołają
    go same, tylko przez `RemoteHub`.
-4. Wspólny dziennik i mówienie do właściciela są w module zegarka. Z `GarminRemote.note` i
-   `GarminRemote.say` korzystają Puck, słuchawki, nagranie i tryb testu.
-5. Wybrana sesja (`RemoteSelection`) jest w pliku Pucka i ma limit zegarka
-   (`GarminRemote.MAX_SESSIONS`).
-6. Puck wołał zegarek wprost: `GarminRemote.showSelected`, `say` i `note`. Od buildu 131 woła tylko
-   `note` (dziennik), a wybór sesji i mówienie idą przez `RemoteHub`.
+4. Wspólny dziennik i mówienie do właściciela były w module zegarka. Od buildu 133 są w rdzeniu:
+   `RemoteHub.log` i `RemoteHub.say` (własny głos w `RemoteVoice.kt`).
+5. Wybrana sesja była w pliku Pucka i miała limit zegarka. Od buildu 133 to `RemoteHub.selected`, z
+   limitem `RemoteHub.MAX_SESSIONS`.
+6. Puck wołał zegarek wprost: `GarminRemote.showSelected`, `say` i `note`. Od buildu 133 nie woła
+   go wcale. Zegarek pokazuje wybór Pucka, bo rdzeń woła `GarminRemote.showSelected` (krok 3 zamieni
+   to na słuchanie stanu).
 7. Zdarzenia i funkcje mostu mają nazwy od auta (`onCarReply`, `carReplyResult`, `setCarData`),
    choć korzysta z nich każdy pilot.
 8. Każdy pilot ma gesty zaszyte w kodzie: Puck ma przytrzymanie i 1–3 naciśnięcia, zegarek ma
@@ -371,7 +367,8 @@ Każdy krok to osobny build, sprawdzony na biegu albo w aucie.
 1. **Zrobione w buildzie 131:** `RemoteHub` z listą poleceń, który na razie woła obecny kod.
    Działanie się nie zmienia. Zegarek, Puck i słuchawki wysyłają już polecenia do rdzenia, a auto
    jeszcze nie. Dziennik pokazuje każde polecenie, np. „Puck → Select(+1)”.
-2. Wybrana sesja, dziennik, mówienie i tryb testu przechodzą do rdzenia.
+2. **Zrobione w buildzie 133:** wybrana sesja, dziennik, mówienie i tryb testu przechodzą do rdzenia.
+   `RemoteTest.kt` znikł, a nazwy gestów Pucka są teraz w samym `PuckRemote.kt`.
 3. `CarData` przestaje wołać piloty po nazwie, a piloty słuchają stanu.
 4. Nowe nazwy: `SessionHub`, `VoiceReply`, `onRemote*` (także w JS).
 5. Adaptery: zegarek, Puck, słuchawki i auto, po kolei.
@@ -382,10 +379,10 @@ Każdy krok to osobny build, sprawdzony na biegu albo w aucie.
 | Część               | Pliki                                                                                                                                                                                                                                 |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Zegarek             | `voice/garmin/orca-remote` (Monkey C), `GarminRemote.kt`                                                                                                                                                                              |
-| Puck.js             | `voice/puck/orca-puck.js`, `PuckRemote.kt` (z `RemoteSelection`)                                                                                                                                                                      |
+| Puck.js             | `voice/puck/orca-puck.js`, `PuckRemote.kt`                                                                                                                                                                                            |
 | Słuchawki           | `ReadAloudMediaSession.kt` (przyciski podczas czytania), `HeadsetVoice.kt` (przytrzymanie 2 s), `ReplyCall.kt` (rozmowa Orki; kliknięcie kończy nagranie)                                                                             |
 | Auto                | `OrcaCarApp.kt`, `CarMediaBrowser.kt`, `CarReplyScreen.kt`, `CarVoiceInput.kt`, `CarReplyNotification.kt`                                                                                                                             |
-| Wspólne natywne     | `CarData.kt`, `PhoneVoiceTest.kt`, `RemoteTest.kt`, `ReadAloudService.kt` (z `ReadAloudControls`), `ReadAloudSpeech.kt`, `OrcaVoiceBackgroundModule.kt`                                                                               |
+| Wspólne natywne     | `RemoteHub.kt`, `RemoteVoice.kt`, `CarData.kt`, `PhoneVoiceTest.kt`, `ReadAloudService.kt` (z `ReadAloudControls`), `ReadAloudSpeech.kt`, `OrcaVoiceBackgroundModule.kt`                                                              |
 | JS                  | `car-agents.ts`, `car-replies.ts`, `voice-router*.ts`, `reply-speaker.ts`, `reader-controls.ts`, `tts-engine.ts`, `use-auto-read-replies.ts`, `chat-message-feeds.ts`, `voice-native-module.ts`, `remote-control-settings-screen.tsx` |
 | Strona czatu (Read) | `bridge-reply-speech-verbs.ts`, `native-reply-speech.ts`                                                                                                                                                                              |
 

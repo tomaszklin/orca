@@ -88,17 +88,17 @@ class OrcaVoiceBackgroundModule : Module() {
 
     /** The remotes' log for the Controls screen: its last `lines` lines, oldest first. */
     Function("readRemoteLog") { lines: Int ->
-      appContext.reactContext?.let { RemoteTest.read(it, lines) } ?: emptyList()
+      appContext.reactContext?.let { RemoteHub.readLog(it, lines) } ?: emptyList()
     }
 
     Function("clearRemoteLog") {
-      appContext.reactContext?.let { RemoteTest.clear(it) }
+      appContext.reactContext?.let { RemoteHub.clearLog(it) }
     }
 
     /** Test mode: presses on the Puck, the watch and the headset are only logged. Off on restart. */
-    Function("setRemoteTest") { on: Boolean -> RemoteTest.on = on }
+    Function("setRemoteTest") { on: Boolean -> RemoteHub.testMode = on }
 
-    Function("isRemoteTest") { RemoteTest.on }
+    Function("isRemoteTest") { RemoteHub.testMode }
 
     /** False when Android refused the service, e.g. a start attempted from the background. */
     Function("start") { tickMs: Double ->

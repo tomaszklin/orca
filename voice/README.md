@@ -1813,3 +1813,19 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   `ShellUpdateReceiver` (chroniony uprawnieniem `DUMP`, które ma tylko powłoka). Orka instaluje
   wtedy przez Shizuku, a właściciel naciska tylko „Aktualizuj”. UnknownAuto zostaje jako zapas dla
   starszych buildów albo gdy Shizuku nie działa.
+
+## Rdzeń pilotów, krok 2 (build 133, 2026-11-29)
+
+- Do `RemoteHub` przeszło to, co piloty mają wspólne:
+  - wybrana sesja (`RemoteHub.selected`, `select`, limit `MAX_SESSIONS`; wcześniej `RemoteSelection`
+    w pliku Pucka),
+  - dziennik (`RemoteHub.log`, `readLog`, `clearLog`; wcześniej `GarminRemote.note`; plik
+    `garmin-remote.log` ten sam),
+  - tryb testu (`RemoteHub.testMode`, `onlyLogged`; wcześniej `RemoteTest.kt`, którego już nie ma),
+  - własny głos pilotów (`RemoteHub.say`, silnik w nowym `RemoteVoice.kt`; wcześniej w
+    `GarminRemote`).
+- Nazwy gestów Pucka i czas od wciśnięcia w trybie testu są w `PuckRemote.kt`, bo to wiedza samego
+  Pucka.
+- Puck nie woła już kodu zegarka. Nagranie odpowiedzi (`PhoneVoiceTest`) i rozmowa Orki
+  (`ReplyCall`) piszą do dziennika i mówią przez rdzeń.
+- Działanie bez zmian. Krok 3: `CarData` przestaje wołać piloty po nazwie, a piloty słuchają stanu.

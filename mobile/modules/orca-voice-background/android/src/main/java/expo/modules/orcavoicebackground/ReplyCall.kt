@@ -108,7 +108,7 @@ object ReplyCall {
   private val endAfterHangUp = Runnable { end() }
 
   private fun note(text: String) {
-    context?.let { GarminRemote.note(it, "Voice call: $text") }
+    context?.let { RemoteHub.log(it, "Voice call: $text") }
   }
 
   private fun deliver(bluetooth: Boolean, why: String) {

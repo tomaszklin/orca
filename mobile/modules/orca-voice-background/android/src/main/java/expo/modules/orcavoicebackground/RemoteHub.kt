@@ -3,6 +3,8 @@ package expo.modules.orcavoicebackground
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
+import java.util.Locale
 
 /** What a remote asks of [RemoteHub]; a remote turns its own gestures into these. */
 sealed interface RemoteCommand {
@@ -33,7 +35,7 @@ sealed interface RemoteCommand {
 
 /** Where a recorded reply goes. */
 sealed interface ReplyTarget {
-  /** The session the remotes act on ([RemoteSelection]). */
+  /** The session the remotes act on ([RemoteHub.selected]). */
   data object Selected : ReplyTarget
 
   /** The router chat when there is one, else the selected session. */
@@ -44,16 +46,26 @@ sealed interface ReplyTarget {
 }
 
 /**
- * Orca Voice fork: the one core every remote talks to (voice/ARCHITECTURE.md, "Po przebudowie",
- * step 1, 2026-11-29). A remote sends [RemoteCommand]s here and calls no other remote. For now the
- * core runs the same code the remotes called themselves, so they do what they did before. The
- * next steps move the selection, Orca Remote's voice, the log and the state into the core.
+ * Orca Voice fork: the one core every remote talks to (voice/ARCHITECTURE.md, "Po przebudowie").
+ * A remote sends [RemoteCommand]s here and calls no other remote. Step 1 (build 131) brought the
+ * commands; step 2 (2026-11-29) moved here what the remotes share: the selected session, the log,
+ * Orca Remote's own voice ([RemoteVoice]) and the test mode of the Controls screen. The commands
+ * still run the code the remotes called before, so the remotes do what they did.
  */
 object RemoteHub {
+  private const val TAG = "OrcaGarmin"
   private const val NO_SESSION = "Nie ma sesji, na którą mogę odpowiedzieć."
   private const val MICROPHONE_TEST_MS = 8_500L
 
+  /** How many sessions the remotes offer (owner, 2026-11-29: 8 left out active sessions). */
+  const val MAX_SESSIONS = 20
+
+  /** Every remote's log (Puck, watch, headset, voice), on the Controls screen; adb reads it too. */
+  const val LOG_FILE = "garmin-remote.log"
+
   private val main = Handler(Looper.getMainLooper())
+
+  // ---- State the remotes read
 
   /** True from a reply's start tone until it ends: the next press ends the recording. */
   val recording: Boolean get() = PhoneVoiceTest.isRecording
@@ -62,42 +74,112 @@ object RemoteHub {
   val busy: Boolean get() = PhoneVoiceTest.isBusy
 
   /** Whether the reader or Orca Remote's own voice is talking. */
-  val talking: Boolean get() = CarData.readerState == "reading" || GarminRemote.isSpeaking()
+  val talking: Boolean get() = CarData.readerState == "reading" || RemoteVoice.isSpeaking()
+
+  /** The pane key the watch or the Puck chose last, if any. */
+  @Volatile var selectedKey: String? = null
+    private set
+
+  /** The session the watch shows, which the Puck and the headset then reply to. */
+  fun select(paneKey: String) {
+    selectedKey = paneKey
+  }
+
+  private fun choices() = CarData.sessions.filter { it.canReply }.take(MAX_SESSIONS)
+
+  /** The session the remotes act on: the watch's or the Puck's choice, else the one that replied last. */
+  fun selected(): CarData.Session? {
+    val sessions = choices()
+    return sessions.firstOrNull { it.paneKey == selectedKey }
+      ?: CarData.recent.firstNotNullOfOrNull { recent -> sessions.firstOrNull { it.paneKey == recent.paneKey } }
+      ?: sessions.firstOrNull()
+  }
+
+  // Moves [by] sessions on (-1: back).
+  private fun step(by: Int): CarData.Session? {
+    val sessions = choices()
+    if (sessions.isEmpty()) return null
+    val at = sessions.indexOf(selected()).coerceAtLeast(0)
+    val next = sessions[((at + by) % sessions.size + sessions.size) % sessions.size]
+    selectedKey = next.paneKey
+    return next
+  }
+
+  // ---- Services
+
+  /** Writes [text] to the remotes' log; logcat rotates fast in this app, so a file keeps it. */
+  fun log(context: Context, text: String) {
+    Log.i(TAG, text)
+    try {
+      val file = java.io.File(context.getExternalFilesDir(null), LOG_FILE)
+      if (file.length() > 64_000) file.delete()
+      val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(java.util.Date())
+      file.appendText("$time $text\n")
+    } catch (_: Exception) {
+    }
+  }
+
+  /** The log's last [lines], oldest first. */
+  fun readLog(context: Context, lines: Int): List<String> =
+    runCatching { java.io.File(context.getExternalFilesDir(null), LOG_FILE).readLines().takeLast(lines) }
+      .getOrDefault(emptyList())
+
+  fun clearLog(context: Context) {
+    runCatching { java.io.File(context.getExternalFilesDir(null), LOG_FILE).delete() }
+  }
+
+  /**
+   * The Controls screen's test mode (owner's request, 2026-11-29): a press is only written to the log
+   * as what Orca understood ("TEST Puck: dwa naciśnięcia"), and Orca does nothing else. Off after
+   * Orca restarts, so a forgotten test cannot leave the remotes dead on a run.
+   */
+  @Volatile var testMode = false
+
+  /** True when the test mode is on; then [what] from the remote [from] was only logged. */
+  fun onlyLogged(context: Context, from: String, what: String): Boolean {
+    if (!testMode) return false
+    log(context, "TEST $from: $what")
+    return true
+  }
+
+  /** Says [text] on Orca Remote's own voice; [then] runs on the main thread once it is said. */
+  fun say(context: Context, text: String, then: (() -> Unit)? = null) = RemoteVoice.say(context, text, then)
+
+  // ---- Commands
 
   /**
    * Runs [command] for the remote named [from] (the log's "Puck", "Zegarek", "Słuchawki"). False
    * when it could not start: a reply without a session to go to, which is said aloud instead.
    */
   fun command(context: Context, command: RemoteCommand, from: String): Boolean {
-    GarminRemote.note(context, "$from → ${describe(command)}")
+    log(context, "$from → ${describe(command)}")
     when (command) {
-      RemoteCommand.ReadLast -> CarData.read(RemoteSelection.current()?.paneKey)
+      RemoteCommand.ReadLast -> CarData.read(selected()?.paneKey)
       RemoteCommand.StopReading -> {
         if (CarData.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, from)
-        if (GarminRemote.isSpeaking()) GarminRemote.stopSpeaking()
+        if (RemoteVoice.isSpeaking()) RemoteVoice.stop()
       }
       is RemoteCommand.Select -> {
-        val next = RemoteSelection.step(command.by)
+        val next = step(command.by)
         // The name first, the watch after: restarting the watch's player held the speech up for
         // 5 to 9 seconds (log, 2026-11-29). A press that cuts the name short moves on, and only
         // the last name said moves the watch.
-        GarminRemote.say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.") {
+        say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.") {
           GarminRemote.showSelected()
         }
       }
       RemoteCommand.SaySelected -> {
-        val selected = RemoteSelection.current()
-        GarminRemote.say(context, selected?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
+        val selected = selected()
+        say(context, selected?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
       }
       is RemoteCommand.RecordReply -> {
         val target = when (val to = command.to) {
-          ReplyTarget.Selected -> RemoteSelection.current()
-          ReplyTarget.RouterOrSelected ->
-            CarData.sessions.firstOrNull { it.router && it.canReply } ?: RemoteSelection.current()
+          ReplyTarget.Selected -> selected()
+          ReplyTarget.RouterOrSelected -> CarData.sessions.firstOrNull { it.router && it.canReply } ?: selected()
           is ReplyTarget.Session -> to.session
         }
         if (target == null) {
-          GarminRemote.say(context, NO_SESSION)
+          say(context, NO_SESSION)
           return false
         }
         PhoneVoiceTest.listen(context, target)

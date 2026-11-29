@@ -90,7 +90,7 @@ object PhoneVoiceTest {
     isRecording = true
     timedOut = false
     holdFocus(context)
-    GarminRemote.note(context, "Voice: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
+    RemoteHub.log(context, "Voice: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return finish(context, null, "Za stary Android")
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       return finish(context, null, "Orka nie ma zgody na mikrofon")
@@ -109,19 +109,19 @@ object PhoneVoiceTest {
         onReady = { throughHeadset ->
           if (isRecording) {
             val routed = throughHeadset || audio.setCommunicationDevice(headset)
-            GarminRemote.note(context, "Voice: microphone ${if (routed) headset.productName else "of the phone"}")
+            RemoteHub.log(context, "Voice: microphone ${if (routed) headset.productName else "of the phone"}")
             startTone(context, ROUTE_SETTLE_MS)
           }
         },
         onHangUp = {
-          GarminRemote.note(context, "Voice: the headset hung up, so the reply ends")
+          RemoteHub.log(context, "Voice: the headset hung up, so the reply ends")
           stop()
         }
       )
       return
     }
     val routed = headset != null && audio.setCommunicationDevice(headset)
-    GarminRemote.note(context, "Voice: microphone ${if (routed) headset?.productName else "of the phone"}")
+    RemoteHub.log(context, "Voice: microphone ${if (routed) headset?.productName else "of the phone"}")
     startTone(context, if (routed) ROUTE_SETTLE_MS else 0L)
   }
 
@@ -129,7 +129,7 @@ object PhoneVoiceTest {
   private fun startTone(context: Context, afterMs: Long) {
     main.postDelayed({
       if (!isRecording) return@postDelayed
-      GarminRemote.note(context, "Voice: start tone")
+      RemoteHub.log(context, "Voice: start tone")
       tone(START_TONE)
       main.postDelayed({ if (isRecording) record(context) }, START_TONE_MS + 100L)
     }, afterMs)
@@ -146,7 +146,7 @@ object PhoneVoiceTest {
         main.postDelayed(this, 5_000)
         return
       }
-      listenContext?.let { GarminRemote.note(it, "Voice: a minute without words, so the reply ends") }
+      listenContext?.let { RemoteHub.log(it, "Voice: a minute without words, so the reply ends") }
       stop()
     }
   }
@@ -178,7 +178,7 @@ object PhoneVoiceTest {
   fun toRouter(context: Context, to: CarData.Session) {
     if (!isRecording) return
     target = to
-    GarminRemote.note(context, "Voice: words go to the router ${to.paneKey}")
+    RemoteHub.log(context, "Voice: words go to the router ${to.paneKey}")
     tone(ROUTER_TONE)
   }
 
@@ -219,7 +219,7 @@ object PhoneVoiceTest {
       }
       runCatching { recorder.stop() }
       // All zeros means Android silenced the microphone for an app in the background.
-      GarminRemote.note(context, "Voice: recording ended, loudest sample $loudest")
+      RemoteHub.log(context, "Voice: recording ended, loudest sample $loudest")
       // Three minutes without a second press: the recording ends as if it had come.
       main.post {
         if (isRecording) {
@@ -266,14 +266,14 @@ object PhoneVoiceTest {
       }
 
       override fun onEndOfSegmentedSession() {
-        GarminRemote.note(context, "Voice: end of session, ${segments.size} segment(s), partial '${lastPartial ?: ""}'")
+        RemoteHub.log(context, "Voice: end of session, ${segments.size} segment(s), partial '${lastPartial ?: ""}'")
         finish(context, heard(), null)
       }
 
       override fun onResults(results: Bundle?) {
         textOf(results)?.let { segments += it }
         lastPartial = null
-        GarminRemote.note(context, "Voice: results ${results?.keySet()}")
+        RemoteHub.log(context, "Voice: results ${results?.keySet()}")
         finish(context, heard(), null)
       }
 
@@ -285,7 +285,7 @@ object PhoneVoiceTest {
       }
 
       override fun onError(error: Int) {
-        GarminRemote.note(context, "Voice: recognizer error $error")
+        RemoteHub.log(context, "Voice: recognizer error $error")
         val text = heard()
         val nothingHeard = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
         if (text != null) finish(context, text, null)
@@ -335,14 +335,14 @@ object PhoneVoiceTest {
             }
           else -> null
         } ?: return
-        GarminRemote.note(
+        RemoteHub.log(
           context,
           "Voice: call channel ${if (open) "open" else "closed"} (${intent.action?.substringAfterLast('.')})"
         )
         if (open) {
           callChannelOpen = true
         } else if (callChannelOpen && isRecording) {
-          GarminRemote.note(context, "Voice: the headset ended the call, so the reply ends")
+          RemoteHub.log(context, "Voice: the headset ended the call, so the reply ends")
           stop()
         }
       }
@@ -376,7 +376,7 @@ object PhoneVoiceTest {
       record = null
       recognizer?.destroy()
       recognizer = null
-      GarminRemote.note(context, "Voice: ${text ?: error ?: "nothing heard"}")
+      RemoteHub.log(context, "Voice: ${text ?: error ?: "nothing heard"}")
       // The end tone, still in the call channel, then speech in the normal one.
       if (!wasRecording || text != null) tone(END_TONE)
       main.postDelayed({
@@ -391,16 +391,16 @@ object PhoneVoiceTest {
       main.postDelayed({
         when {
           text != null && to != null -> CarData.reply(to.paneKey, text) { ok, message ->
-            GarminRemote.note(context, "Reply to ${to.paneKey}: $ok $message")
+            RemoteHub.log(context, "Reply to ${to.paneKey}: $ok $message")
             val said = when {
               to.router -> message
               ok -> "Wysłałem do ${to.title}: $text"
               else -> "Nie wysłałem do ${to.title}. $message Treść: $text"
             }
-            GarminRemote.say(context, said) { done(context) }
+            RemoteHub.say(context, said) { done(context) }
           }
-          text != null -> GarminRemote.say(context, "Usłyszałem: $text") { done(context) }
-          else -> GarminRemote.say(
+          text != null -> RemoteHub.say(context, "Usłyszałem: $text") { done(context) }
+          else -> RemoteHub.say(
             context,
             error ?: if (timedOut) "Nagrywanie przerwane po 3 minutach, nic nie wysłałem" else "Nic nie usłyszałem"
           ) { done(context) }
@@ -431,7 +431,7 @@ object PhoneVoiceTest {
       .setOnAudioFocusChangeListener { }
       .build()
     focus = request
-    GarminRemote.note(context, "Voice: focus ${audio.requestAudioFocus(request)}")
+    RemoteHub.log(context, "Voice: focus ${audio.requestAudioFocus(request)}")
   }
 
   private fun releaseFocus(context: Context) {

@@ -32,11 +32,11 @@ class HeadsetVoiceActivity : Activity() {
 
 internal object HeadsetVoice {
   fun hold(context: Context, intent: Intent?) {
-    GarminRemote.note(
+    RemoteHub.log(
       context,
       "Headset: hold (${intent?.action}), mic type in service: ${ReadAloudService.hasMicrophone}"
     )
-    if (RemoteTest.headset(context, "trzymanie 2 s")) return
+    if (RemoteHub.onlyLogged(context, "Słuchawki", "trzymanie 2 s")) return
     // During a reply the headset is in a call, where Android does not pass the hold on.
     if (RemoteHub.recording) {
       RemoteHub.command(context, RemoteCommand.FinishReply, "Słuchawki")

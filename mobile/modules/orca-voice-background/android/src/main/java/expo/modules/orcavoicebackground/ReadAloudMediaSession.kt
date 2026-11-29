@@ -64,8 +64,8 @@ internal object ReadAloudMediaSession {
       val key = keyOf(mediaButtonIntent)
       if (key != null && key.action == KeyEvent.ACTION_DOWN) {
         val tested = appContext?.let {
-          GarminRemote.note(it, "Headset key: ${KeyEvent.keyCodeToString(key.keyCode)} from ${caller()}, $lastState")
-          RemoteTest.headset(it, KeyEvent.keyCodeToString(key.keyCode).removePrefix("KEYCODE_"))
+          RemoteHub.log(it, "Headset key: ${KeyEvent.keyCodeToString(key.keyCode)} from ${caller()}, $lastState")
+          RemoteHub.onlyLogged(it, "Słuchawki", KeyEvent.keyCodeToString(key.keyCode).removePrefix("KEYCODE_"))
         } == true
         if (tested) return true
         val offered = session?.controller?.playbackState?.actions ?: 0L
@@ -78,7 +78,7 @@ internal object ReadAloudMediaSession {
         }
       }
       // Test mode takes the key's release too, so nothing acts on it.
-      if (key != null && RemoteTest.on) return true
+      if (key != null && RemoteHub.testMode) return true
       return super.onMediaButtonEvent(mediaButtonIntent)
     }
 
