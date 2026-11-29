@@ -25,12 +25,24 @@ module OrcaSessions {
 
     // Called with the phone's list; `current` (or null) is the session to select.
     function setList(sessions, current) {
+        // The phone reorders the list as sessions become active. Without a
+        // `current`, the selected session is kept by its key, not its place:
+        // keeping the place moved the selection to another session while the
+        // player still showed the old title, and a reply went to the wrong one
+        // (owner, 2026-11-29).
+        var keep = currentKey();
         Storage.setValue(KEY_LIST, sessions);
         if (current instanceof Number) {
             setIndex(current);
-        } else if (index() >= sessions.size()) {
-            setIndex(0);
+            return;
         }
+        for (var i = 0; i < sessions.size(); i++) {
+            if (sessions[i][0].equals(keep)) {
+                setIndex(i);
+                return;
+            }
+        }
+        setIndex(0);
     }
 
     function count() {
