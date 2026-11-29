@@ -129,7 +129,7 @@ object GarminRemote {
     try {
       val file = java.io.File(context.getExternalFilesDir(null), "garmin-remote.log")
       if (file.length() > 64_000) file.delete()
-      val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss", Locale.US).format(java.util.Date())
+      val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(java.util.Date())
       file.appendText("$time $text\n")
     } catch (_: Exception) {
     }
@@ -311,7 +311,8 @@ object GarminRemote {
             .build()
         )
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-          override fun onStart(utteranceId: String?) = Unit
+          // With the log's milliseconds, how long a press waits for the voice.
+          override fun onStart(utteranceId: String?) = note(context, "Speech starts")
 
           override fun onDone(utteranceId: String?) {
             main.post { afterSpeech.remove(utteranceId)?.invoke() }

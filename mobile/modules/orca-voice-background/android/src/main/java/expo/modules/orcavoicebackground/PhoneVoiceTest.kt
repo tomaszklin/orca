@@ -97,6 +97,7 @@ object PhoneVoiceTest {
     // The tone goes through the call channel, which the headset prefers over the watch's music.
     main.postDelayed({
       if (!isRecording) return@postDelayed
+      GarminRemote.note(context, "Voice: start tone")
       tone(START_TONE)
       main.postDelayed({ if (isRecording) record(context) }, START_TONE_MS + 100L)
     }, if (routed) ROUTE_SETTLE_MS else 0L)

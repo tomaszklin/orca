@@ -78,6 +78,7 @@ setWatch(
     stopBlink()
     if (e.state) {
       send(7)
+      flash(LED1, 40) // at once: the Puck heard the press
       // Presses so far are counted once this press ends, or it becomes a press-then-hold.
       if (clickTimer) {
         clearTimeout(clickTimer)
@@ -124,7 +125,6 @@ setWatch(
       clickTimer = undefined
       var n = clicks
       clicks = 0
-      flash(LED1, 60)
       send(n >= 3 ? 5 : n === 2 ? 2 : 1)
     }, DOUBLE_MS)
   },
