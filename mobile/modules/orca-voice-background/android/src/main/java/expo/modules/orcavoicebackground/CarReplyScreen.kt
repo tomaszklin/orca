@@ -14,8 +14,8 @@ import androidx.lifecycle.LifecycleOwner
 /**
  * Orca Voice fork: a reply said in the car. It listens through the car's microphone across pauses
  * until Send ([CarVoiceInput]), or until a minute without words; Continue then adds to it. All of
- * the text shows, a line in each row title and text (owner, 2026-11-29: one row cut it off after
- * the first sentence).
+ * the text shows, a line in each text line of the rows (owner, 2026-11-29: one row cut it off
+ * after the first sentence).
  */
 class ReplyScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
@@ -143,23 +143,25 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
 private fun joined(vararg parts: String) = parts.filter { it.isNotBlank() }.joinToString(" ").trim()
 
-// A pane row holds a title and two text lines.
-private const val LINES_PER_ROW = 3
-// About what a pane row's line holds; a longer line would be cut.
-private const val LINE_CHARS = 32
+// A pane row has a title and up to two text lines.
+private const val TEXTS_PER_ROW = 2
+// About what a pane row's text line holds; a longer line would be cut.
+private const val LINE_CHARS = 36
 
 /**
- * The status, then [text] a line at a time in the row titles and texts. Always [count] rows, so
- * each update keeps the layout and stays a refresh. Past the rows, the newest lines stay.
+ * The status, then [text] a line at a time in the rows' text lines. The row titles and the
+ * number of lines never change, so each update is a refresh. Build 124 put lines into the titles,
+ * and the car took each change as a new step. While driving, it then refused the screen with
+ * "Tego zadania nie można wykonać podczas jazdy" (owner, 2026-11-29). When the text does not fit,
+ * the newest lines stay.
  */
 internal fun replyRows(status: String, text: String, count: Int): List<Row> {
-  val room = count * LINES_PER_ROW - 1
+  val room = count * TEXTS_PER_ROW - 1
   val lines = wrapLines(text, LINE_CHARS).let { if (it.size > room) listOf("…") + it.takeLast(room - 1) else it }
   val cells = listOf(status) + lines
   return (0 until count).map { index ->
-    val part = cells.drop(index * LINES_PER_ROW).take(LINES_PER_ROW)
-    val row = Row.Builder().setTitle(part.firstOrNull() ?: " ")
-    part.drop(1).forEach { row.addText(it) }
+    val row = Row.Builder().setTitle(if (index == 0) CarWords.yourReply else " ")
+    repeat(TEXTS_PER_ROW) { line -> row.addText(cells.getOrNull(index * TEXTS_PER_ROW + line) ?: " ") }
     row.build()
   }
 }

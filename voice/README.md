@@ -1712,3 +1712,14 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   `ConstraintManager`, najwyżej 4), więc każda zmiana jest odświeżeniem. Gdy tekst się nie mieści,
   widać najnowsze wiersze.
 - „Wyślij” w trakcie słuchania czeka na ostatnie słowa („Kończę słuchanie…”) i dopiero wysyła.
+
+## Odpowiedź w aucie: bez „Tego zadania nie można wykonać podczas jazdy” (build 125, 2026-11-29)
+
+- W 124 ekran odpowiedzi od razu pokazywał „Tego zadania nie można wykonać podczas jazdy”.
+- Przyczyna: wiersze dyktowanego tekstu siedziały też w tytułach wierszy panelu. Android Auto
+  liczy zmianę tytułu w `PaneTemplate` jako nowy krok, a nie jako odświeżenie. Ekran odpowiedzi
+  jest piątym krokiem (komputer, projekt, sesje, sesja, odpowiedź), więc już pierwsza zmiana
+  przekraczała limit, którego w czasie jazdy nie wolno przekroczyć.
+- Do 123 tytuł był stały, a zmieniał się tylko tekst wiersza, i to Android Auto przyjmował.
+- Teraz tytuły są stałe („Twoja odpowiedź”, pozostałe puste), a każdy wiersz ma zawsze dwa
+  teksty. Status i tekst idą tylko w teksty wierszy.
