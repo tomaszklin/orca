@@ -14,6 +14,7 @@ która ostatnio odpisała.
   puścić. Telefon liczy czas sam, od naciśnięcia (gest 7), a puszczenie przed 3 sekundami (gest 4)
   zostawia wybraną sesję, więc działa to też ze starszym programem Pucka.
 - **Jedno naciśnięcie:** zatrzymuje czytanie albo czyta ostatnią odpowiedź wybranej sesji.
+  Podczas czytania każde krótkie naciśnięcie (jedno, dwa, trzy) tylko zatrzymuje czytanie.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
 - **Trzy naciśnięcia:** poprzednia sesja.
 - **Krótko, potem długo:** Orka mówi, która sesja jest wybrana.

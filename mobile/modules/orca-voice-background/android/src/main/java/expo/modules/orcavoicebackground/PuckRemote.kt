@@ -48,6 +48,7 @@ object PuckRemote {
   private const val TRIPLE = 5
   private const val WHICH = 6
   private const val PRESS = 7
+  private val STOPS_READING = setOf(CLICK, DOUBLE, TRIPLE, WHICH)
   private const val PERMISSION_REQUEST = 0x5055
   // A 3 s hold sends the words to the router, whichever session is selected, with its own sound at
   // 3 s (owner, 2026-11-29). Timed from the press, which the Puck reports at once.
@@ -146,6 +147,11 @@ object PuckRemote {
     GarminRemote.note(context, "Puck: gesture $gesture")
     // Any press ends a recording, also when the Puck's immediate PRESS was missed.
     if (gesture != RELEASE && PhoneVoiceTest.isRecording) return PhoneVoiceTest.stop()
+    // While a reply is read, any press (one, two or three) stops the reading and does nothing
+    // else (owner, 2026-11-29: three presses switched the session and the reading went on).
+    if (gesture in STOPS_READING && CarData.readerState == "reading") {
+      return ReadAloudControls.send(ReadAloudControls.STOP_READING, "Puck")
+    }
     when (gesture) {
       HOLD -> {
         val now = SystemClock.elapsedRealtime()
