@@ -3,18 +3,22 @@
 # na GitHubie i instaluje je na telefonie (publish-github.ps1, a on install-phone.ps1). Bez notatek nie ma
 # buildu. Notatki: zwięźle, po polsku, to, co widać na telefonie, jeden punkt na zmianę.
 #
-# Użycie:  pwsh -File voice\release.ps1 -Notes 'Pierwsza zmiana.', 'Druga zmiana.'
+# Użycie:  pwsh -File voice\release.ps1 -Notes 'Pierwsza zmiana.' 'Druga zmiana.'
 #          -NoPhone     wydanie bez instalacji z komputera (aktualizacja z samej Orki)
 #          -NoPublish   tylko build, notatki i commit; wydanie później: publish-github.ps1 -Build <N>
 #          -Trailer     dopisek do commitu buildu, np. 'Co-Authored-By: ...'
+# Każdy punkt to osobny argument po -Notes. W samym PowerShellu działa też -Notes 'a', 'b'.
 #
 # Najpierw commit zmian. Skrypt nie rusza, gdy w drzewie są niezacommitowane zmiany (APK byłby z czegoś
 # innego niż wydany commit) albo gdy trwa inny build (sesje mają wspólne drzewo robocze, zob. AGENTS.md).
+[CmdletBinding(PositionalBinding = $false)]
 param(
     [Parameter(Mandatory)][string[]]$Notes,
     [switch]$NoPhone,
     [switch]$NoPublish,
-    [string]$Trailer
+    [string]$Trailer,
+    # Why: pwsh -File nie składa tablic, więc kolejne punkty po -Notes przychodzą jako reszta argumentów.
+    [Parameter(ValueFromRemainingArguments)][string[]]$MoreNotes
 )
 
 $ErrorActionPreference = 'Stop'
@@ -41,7 +45,8 @@ function Format-Point([string]$Point) {
     ($lines + $line) -join "`n"
 }
 
-$points = @($Notes | ForEach-Object { ($_ -replace '^\s*[-*]\s+', '').Trim() } | Where-Object { $_ })
+$points = @(@($Notes) + @($MoreNotes) | ForEach-Object { ($_ -replace '^\s*[-*]\s+', '').Trim().TrimEnd(',').Trim() } |
+    Where-Object { $_ })
 if (-not $points) { throw "Brak notatek wydania: -Notes 'Co się zmieniło.'" }
 
 $dirty = @(git -C $root status --porcelain)

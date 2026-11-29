@@ -936,7 +936,7 @@ Nowy build do wydania (od 2026-11-30, prośba właściciela) robi jeden skrypt, 
 jego argumentem. Najpierw commit zmian, potem:
 
 ```powershell
-pwsh -File E:\Projects\OrcaVoice\voice\release.ps1 -Notes 'Pierwsza zmiana.', 'Druga zmiana.'
+pwsh -File E:\Projects\OrcaVoice\voice\release.ps1 -Notes 'Pierwsza zmiana.' 'Druga zmiana.'
 ```
 
 - Buduje APK (`build-apk.ps1`), dopisuje notatki na górę [RELEASE-NOTES.md](RELEASE-NOTES.md),
