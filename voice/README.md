@@ -1620,8 +1620,9 @@ przełączania sesji na zegarku czy Pucku.
 
 ## Przycisk słuchawek Shokz (2026-11-29)
 
-**Stan: zbudowane, niesprawdzone na telefonie.** Prośba właściciela: wycisnąć więcej z przycisku
-OpenRun Pro (S810, „OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
+**Stan: podwójny klik i przytrzymanie działają (build 119); klik kończący nagranie przez rozmowę
+Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z przycisku OpenRun Pro (S810,
+„OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
 
 - Co wysyła przycisk (instrukcja S810): klik to play/pauza, podwójny klik to następny, potrójny to
   poprzedni (oba tylko, gdy coś gra), przytrzymanie 2 s woła asystenta głosowego telefonu. Klik w
@@ -1640,13 +1641,21 @@ OpenRun Pro (S810, „OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
   wybranej sesji. Działa też wtedy, gdy przyciski muzyki ma YouTube. Przy pierwszym przytrzymaniu
   Android może zapytać, która aplikacja ma odpowiadać: Orka i „Zawsze”. Przytrzymanie przestaje
   wtedy otwierać asystenta Google.
-- **Klik w trakcie nagrywania wysyła:** nagranie idzie w rozmowie wirtualnej, w której klik znaczy
-  „zakończ rozmowę” (`AT+CHUP`). Android zamyka wtedy kanał rozmowy (`hangupCall`), a
-  `PhoneVoiceTest` traktuje to jak drugie naciśnięcie. Utrata kanału z innego powodu też kończy.
-- Do sprawdzenia: czy Android pyta o aplikację, czy sam wybiera Google (`cmd package
-  query-activities -a android.intent.action.VOICE_COMMAND`); czy słuchawki po 5 s dostają błąd, bo
-  nikt nie przyjął ich rozpoznawania mowy (`sStartVrTimeoutMs`), i czy wtedy kończą rozmowę; czy
-  klik naprawdę kończy nagranie.
+- Test właściciela (build 119): przytrzymanie dochodzi (`startVoiceRecognitionByHeadset`, potem
+  okno wyboru z Orką, Home Assistant i Google). Po wyborze Orki nagranie rusza.
+- **Klik w trakcie nagrywania wysyła (rozmowa Orki, `ReplyCall.kt`):** w rozmowie klik słuchawek
+  znaczy „zakończ rozmowę” (`AT+CHUP`). Rozmowa wirtualna z `setCommunicationDevice` kończy się wtedy
+  w samym stosie Bluetooth (`stopScoUsingVirtualVoiceCall` z procesu Bluetooth), bez żadnego znaku
+  dla aplikacji, a kanał dźwięku na tym telefonie zostaje otwarty. Tak było w teście 119: klik
+  nic nie zrobił, nagranie stało do limitu 3 minut. Dlatego nagranie idzie teraz w rozmowie
+  samodzielnej Orki (Telecom, `CAPABILITY_SELF_MANAGED`, `ReplyCallService`). Stos Bluetooth
+  zgłasza ją słuchawkom (jego `BluetoothInCallService` ma `INCLUDE_SELF_MANAGED_CALLS`), a
+  „zakończ rozmowę” trafia do `ReplyConnection.onDisconnect` i kończy nagranie. Bez słuchawek
+  Bluetooth, bez Telecom albo bez trasy do słuchawek w 4 s zostaje stara droga. Dotyczy też
+  nagrań z zegarka i Pucka.
+- **Minuta bez słów kończy nagranie** (prośba właściciela, 2026-11-29), tak jak drugie naciśnięcie:
+  liczy się od ostatnich słów rozpoznawania (wynik częściowy albo segment). Limit 3 minut zostaje.
+- Utrata kanału dźwięku w trakcie nagrania (`watchCallChannel`) też je kończy.
 
 ## Android Auto w osobnym menu, powrót w odtwarzaczu (2026-11-29)
 

@@ -5,6 +5,8 @@
   <!-- Orca Remote's voice test: the microphone with the screen off (PhoneVoiceTest.kt). -->
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <!-- Orca Voice fork: a spoken reply records in a call of Orca's own, so the headset's click ends it (ReplyCall.kt). -->
+  <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
   <!-- Orca Voice fork: the Puck.js button's presses come in its advertisements (PuckRemote.kt). -->
   <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
   <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -62,6 +64,14 @@
         <category android:name="android.intent.category.DEFAULT" />
       </intent-filter>
     </activity>
+    <service
+      android:name="expo.modules.orcavoicebackground.ReplyCallService"
+      android:exported="true"
+      android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE">
+      <intent-filter>
+        <action android:name="android.telecom.ConnectionService" />
+      </intent-filter>
+    </service>
     <service
       android:name="expo.modules.orcavoicebackground.ReadAloudService"
       android:exported="false"

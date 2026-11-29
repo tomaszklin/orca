@@ -22,6 +22,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -34,9 +35,10 @@ import kotlin.math.sin
  * the screen off, started by a Garmin watch or a Puck.js.
  *
  * Like an answering machine (owner's request, 2026-11-28): a long tone, then the recording, which
- * runs until the watch's play/pause is pressed again ([stop]) or the Puck is let go ([release]),
- * never ending on a pause in speech. Then a short double tone, and the reply is sent at once and
- * read back ("Wysłałem do …"). The watch menu's microphone test only repeats what it heard.
+ * runs until the watch's play/pause is pressed again ([stop]), the Puck is let go ([release]) or
+ * the headset's click hangs up Orca's call ([ReplyCall]). A pause in speech does not end it; a
+ * minute without words does (2026-11-29). Then a short double tone, and the reply is sent at once
+ * and read back ("Wysłałem do …"). The watch menu's microphone test only repeats what it heard.
  *
  * Orca records the audio itself and pipes it to the recognizer (Android 13+), as [CarVoiceInput]
  * does with the car's microphone: a recognizer recording on its own would not get the microphone
@@ -99,15 +101,58 @@ object PhoneVoiceTest {
       it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
     }
     watchCallChannel(context.applicationContext)
+    // A Bluetooth headset gets a call of Orca's own, so that its click ("end call") ends the
+    // reply (owner's request, 2026-11-29). Without the call, Orca routes the microphone itself.
+    if (headset != null && headset.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO && ReplyCall.usable()) {
+      ReplyCall.start(
+        context,
+        onReady = { throughHeadset ->
+          if (isRecording) {
+            val routed = throughHeadset || audio.setCommunicationDevice(headset)
+            GarminRemote.note(context, "Voice: microphone ${if (routed) headset.productName else "of the phone"}")
+            startTone(context, ROUTE_SETTLE_MS)
+          }
+        },
+        onHangUp = {
+          GarminRemote.note(context, "Voice: the headset hung up, so the reply ends")
+          stop()
+        }
+      )
+      return
+    }
     val routed = headset != null && audio.setCommunicationDevice(headset)
     GarminRemote.note(context, "Voice: microphone ${if (routed) headset?.productName else "of the phone"}")
-    // The tone goes through the call channel, which the headset prefers over the watch's music.
+    startTone(context, if (routed) ROUTE_SETTLE_MS else 0L)
+  }
+
+  /** The tone goes through the call channel, which the headset prefers over the watch's music. */
+  private fun startTone(context: Context, afterMs: Long) {
     main.postDelayed({
       if (!isRecording) return@postDelayed
       GarminRemote.note(context, "Voice: start tone")
       tone(START_TONE)
       main.postDelayed({ if (isRecording) record(context) }, START_TONE_MS + 100L)
-    }, if (routed) ROUTE_SETTLE_MS else 0L)
+    }, afterMs)
+  }
+
+  // A minute without words ends the reply as a second press would (owner's request, 2026-11-29);
+  // before, only the 3-minute limit did. Words are what the recognizer makes of the sound.
+  private const val QUIET_END_MS = 60_000L
+  private var wordsAt = 0L
+  private val quietCheck = object : Runnable {
+    override fun run() {
+      if (!isRecording) return
+      if (SystemClock.elapsedRealtime() - wordsAt < QUIET_END_MS) {
+        main.postDelayed(this, 5_000)
+        return
+      }
+      listenContext?.let { GarminRemote.note(it, "Voice: a minute without words, so the reply ends") }
+      stop()
+    }
+  }
+
+  private fun heardWords() {
+    wordsAt = SystemClock.elapsedRealtime()
   }
 
   /** The watch's second press: the recording ends and the reply goes out. */
@@ -213,7 +258,10 @@ object PhoneVoiceTest {
     }
     speech.setRecognitionListener(object : RecognitionListener {
       override fun onSegmentResults(segmentResults: Bundle) {
-        textOf(segmentResults)?.let { segments += it }
+        textOf(segmentResults)?.let {
+          segments += it
+          heardWords()
+        }
         lastPartial = null
       }
 
@@ -230,7 +278,10 @@ object PhoneVoiceTest {
       }
 
       override fun onPartialResults(partialResults: Bundle?) {
-        textOf(partialResults)?.let { lastPartial = it }
+        textOf(partialResults)?.let {
+          if (it != lastPartial) heardWords()
+          lastPartial = it
+        }
       }
 
       override fun onError(error: Int) {
@@ -249,6 +300,9 @@ object PhoneVoiceTest {
       override fun onEvent(eventType: Int, params: Bundle?) = Unit
     })
     speech.startListening(intent)
+    heardWords()
+    main.removeCallbacks(quietCheck)
+    main.postDelayed(quietCheck, 5_000)
   }
 
   /**
@@ -313,6 +367,7 @@ object PhoneVoiceTest {
     main.post {
       if (!busy) return@post
       unwatchCallChannel(context)
+      main.removeCallbacks(quietCheck)
       val wasRecording = isRecording
       isRecording = false
       pumping = false
@@ -328,6 +383,7 @@ object PhoneVoiceTest {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
           (context.getSystemService(Context.AUDIO_SERVICE) as AudioManager).clearCommunicationDevice()
         }
+        ReplyCall.end()
       }, 500)
       val to = target
       target = null
