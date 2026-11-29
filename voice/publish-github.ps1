@@ -7,7 +7,8 @@
 # orca-voice-<wersja>-b<N>.apk i version.json { build, version, file, date }. Aplikacja czyta version.json
 # przez https://github.com/tomaszklin/orca/releases/latest/download/, czyli zawsze z najnowszego
 # wydania, a APK pobiera od buildu 45 z adresu znacznika voice-b<N> (app-update/voice-build-update-source.ts).
-param([int]$Build)
+# -NoPhone: nie instaluje na telefonie, żeby właściciel sprawdził aktualizację z samej Orki.
+param([int]$Build, [switch]$NoPhone)
 
 $ErrorActionPreference = 'Stop'
 $repo = 'tomaszklin/orca'
@@ -59,7 +60,7 @@ Remove-Item -Recurse $tmp
 Write-Host "Gotowe: https://github.com/$repo/releases/tag/$tag"
 
 # Od razu na telefon, gdy jest w sieci (prośba właściciela, 2026-11-29).
-$phone = & (Join-Path $PSScriptRoot 'install-phone.ps1') -Build $Build 6>&1 | Out-String
+$phone = if ($NoPhone) { 'TELEFON: nie instalowano (-NoPhone), aktualizacja z samej Orki' } else { & (Join-Path $PSScriptRoot 'install-phone.ps1') -Build $Build 6>&1 | Out-String }
 Write-Host $phone.Trim()
 
 # Podsumowanie dla właściciela: numer, czy zainstalowany, co nowego (agent przepisuje to prostym polskim).
