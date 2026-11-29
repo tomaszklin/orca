@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 137 (2026-11-30)
+
+- Aktualizacja w aplikacji nie korzysta już z UnknownAuto. Bez Shizuku otwiera się zwykły instalator
+  Androida.
+- Wydania na GitHubie mają krótkie notatki po polsku, a wszystkie od buildu 120 są w jednym pliku.
+
 ## Build 136 (2026-11-29)
 
 - Ekran pilotów ma sekcję gestów. Ustawiasz w niej, co robią naciśnięcia i przytrzymanie Pucka oraz
