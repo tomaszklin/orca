@@ -1647,3 +1647,15 @@ OpenRun Pro (S810, „OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
   query-activities -a android.intent.action.VOICE_COMMAND`); czy słuchawki po 5 s dostają błąd, bo
   nikt nie przyjął ich rozpoznawania mowy (`sStartVrTimeoutMs`), i czy wtedy kończą rozmowę; czy
   klik naprawdę kończy nagranie.
+
+## Android Auto w osobnym menu, powrót w odtwarzaczu (2026-11-29)
+
+- Przełącznik odtwarzacza przeniesiony z Read aloud do osobnego menu, o co prosił właściciel.
+  Ścieżka: Ustawienia → Android Auto → „Media player in the car”. Menu jest tylko na Androidzie
+  (`android-auto-settings-screen.tsx`).
+- Według właściciela wyłączenie odtwarzacza nic w aucie nie zmieniło. Android Auto może sprawdzać
+  listę aplikacji dopiero przy nowym połączeniu, dlatego notatka pod przełącznikiem każe wyłączyć
+  i włączyć auto.
+- W odtwarzaczu nie dało się wrócić podczas przeglądania projektów. Przyczyną mogło być
+  `CarMediaBrowser.refresh()`: zgłaszał zmianę również dla korzenia, czyli dwóch zakładek, a to
+  może cofać listę w aucie do zakładki. Teraz korzeń jest pomijany. Jeszcze nie sprawdzone w aucie.

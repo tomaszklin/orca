@@ -1,5 +1,7 @@
+import { Platform } from 'react-native'
 import {
   Bell,
+  Car,
   Globe,
   Info,
   MessageSquare,
@@ -50,6 +52,17 @@ export function mobileSettingsMenuItems(push: (route: string) => void): MobileSe
       icon: Volume2,
       onPress: () => push('/read-aloud-settings')
     },
+    // Orca Voice fork: Orca's car screens, Android only.
+    ...(Platform.OS === 'android'
+      ? [
+          {
+            id: 'androidAuto',
+            label: translate('settings.menuItems.androidAuto', 'Android Auto'),
+            icon: Car,
+            onPress: () => push('/android-auto-settings')
+          }
+        ]
+      : []),
     {
       id: 'notifications',
       label: translate('settings.menuItems.notifications', 'Notifications'),

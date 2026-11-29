@@ -179,7 +179,9 @@ class CarMediaBrowser : MediaBrowserService() {
     fun refresh() {
       main.post {
         val browser = instance ?: return@post
-        shown.forEach { browser.notifyChildrenChanged(it) }
+        // Not the root: its two tabs never change, and a changed root can reset the car's list to
+        // the tab, which took the way back away while the owner went through projects (2026-11-29).
+        shown.filter { it != ROOT }.forEach { browser.notifyChildrenChanged(it) }
       }
     }
 
