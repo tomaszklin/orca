@@ -51,7 +51,13 @@ try {
     if (Test-Path $sodiumGradle) {
         $sodium = Get-Content $sodiumGradle -Raw
         $sodiumFixed = $sodium.Replace('"-DNODE_MODULES_DIR=${nodeModules}"', '"-DNODE_MODULES_DIR=${nodeModules.replace(''\\'', ''/'')}"')
-        if ($sodiumFixed -ne $sodium) { Set-Content $sodiumGradle $sodiumFixed -NoNewline -Encoding utf8 }
+        # Why: ten plik jest twardym dowiązaniem do magazynu pnpm, więc zapis na miejscu zmieniał
+        # też kopię w magazynie. 2026-11-29 inny `pnpm install` sprawdził magazyn i w trakcie
+        # budowania przywrócił oryginał, a CMake znowu dostał "\". Nowy plik nie rusza magazynu.
+        if ($sodiumFixed -ne $sodium) {
+            Remove-Item $sodiumGradle -Force
+            Set-Content $sodiumGradle $sodiumFixed -NoNewline -Encoding utf8
+        }
     }
     # --clean: generowany katalog android/ trzyma w cache ścieżki modułów (autolinking), które
     # po zmianie układu node_modules wskazują w próżnię.
