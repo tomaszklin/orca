@@ -24,6 +24,9 @@ object RemoteTest {
     7 to "wciśnięcie"
   )
 
+  /** The gesture as the log names it ("dwa naciśnięcia"). */
+  fun puckName(gesture: Int): String = PUCK_GESTURES[gesture] ?: "gest $gesture"
+
   /** True when the Puck's gesture was only logged. */
   fun puck(context: Context, gesture: Int): Boolean {
     if (!on) return false
@@ -36,7 +39,7 @@ object RemoteTest {
       3, 4 -> if (puckPressAt > 0) ", %.2f s od wciśnięcia".format(java.util.Locale.US, (now - puckPressAt) / 1000.0) else ""
       else -> ""
     }
-    GarminRemote.note(context, "TEST Puck: ${PUCK_GESTURES[gesture] ?: "gest $gesture"}$held")
+    GarminRemote.note(context, "TEST Puck: ${puckName(gesture)}$held")
     return true
   }
 
