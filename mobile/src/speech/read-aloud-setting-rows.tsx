@@ -1,9 +1,9 @@
 import { View, Text, Pressable } from 'react-native'
 import { ChevronRight } from 'lucide-react-native'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
-import { readAloudScreenStyles as styles } from './read-aloud-screen-styles'
-import { colors } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { readAloudScreenStylesSheet } from './read-aloud-screen-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { useThemedStyles } from '../theme/themed-styles'
 
 export type Option<T extends string> = { value: T; label: string; sublabel?: string }
 
@@ -19,7 +19,8 @@ export function ChoiceRow({
   onPress: () => void
   disabled?: boolean
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
+  const colors = useMobileColors()
   return (
     <Pressable
       accessibilityRole="button"
@@ -53,7 +54,7 @@ export function SwitchRow({
   disabled?: boolean
   accessibilityLabel?: string
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   return (
     <View style={styles.row}>
       <View style={styles.rowContent}>

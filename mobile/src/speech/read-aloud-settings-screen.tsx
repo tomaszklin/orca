@@ -5,9 +5,10 @@ import { useRouter } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
-import { readAloudScreenStyles as styles } from './read-aloud-screen-styles'
-import { colors, spacing } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { readAloudScreenStylesSheet } from './read-aloud-screen-styles'
+import { spacing } from '../theme/mobile-theme'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { useThemedStyles } from '../theme/themed-styles'
 import { useAnnounceWaits } from './agent-wait-announcement'
 import { useOtherTurnReplies } from './user-turn-guard'
 import { useAutoReadRepliesPreference } from './auto-read-preference'
@@ -23,7 +24,7 @@ import {
 } from './read-aloud-choices'
 import { ChoiceDrawer } from './read-aloud-choice-drawer'
 import { ChoiceRow, SwitchRow, type Option } from './read-aloud-setting-rows'
-import { readAloudStyles } from './read-aloud-settings-styles'
+import { readAloudStylesSheet } from './read-aloud-settings-styles'
 import {
   ReadAloudVoiceGroup,
   ReadAloudVoicePickers,
@@ -156,7 +157,7 @@ function ChoiceRows({
   onOpen: (key: ChoiceKey) => void
   disabled?: boolean
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   return (
     <View style={[styles.section, styles.sectionTopGap]}>
       {keys.map((key, index) => (
@@ -184,7 +185,7 @@ function AutoReadOptions({
   choices: Record<ChoiceKey, Choice>
   onOpenChoice: (key: ChoiceKey) => void
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   const { backgroundReading, setBackgroundReading } = useBackgroundReadingPreference()
   const { value: announceWaits, setValue: setAnnounceWaits } = useAnnounceWaits()
   const { value: headphonesOnly, setValue: setHeadphonesOnly } = useHeadphonesOnly()
@@ -236,7 +237,9 @@ function AutoReadOptions({
 
 /** Orca Voice fork: every read-aloud option in one menu (Settings → Read aloud). */
 export default function ReadAloudSettingsScreen() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
+  const readAloudStyles = useThemedStyles(readAloudStylesSheet)
+  const colors = useMobileColors()
   const router = useRouter()
   const insets = useSafeAreaInsets()
   const { autoRead, setAutoRead } = useAutoReadRepliesPreference()

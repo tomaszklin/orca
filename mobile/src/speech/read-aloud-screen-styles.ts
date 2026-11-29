@@ -1,11 +1,11 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
+import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 
 // Orca Voice fork: the settings-screen styles Orca had up to v1.4.245, which its v1.4.247
 // redesign dropped; the Read aloud screen still lays itself out with them.
 
-export const readAloudScreenStyles = themedStyleSheet(() => ({
+export const readAloudScreenStylesSheet = themedStyleSheet((colors) => ({
   container: {
     flex: 1,
     backgroundColor: colors.bgBase,

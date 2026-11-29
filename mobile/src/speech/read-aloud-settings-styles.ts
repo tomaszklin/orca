@@ -1,9 +1,9 @@
 import { StyleSheet } from 'react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
+import { radii, spacing, typography } from '../theme/mobile-theme'
 import { themedStyleSheet } from '../theme/themed-styles'
 
 /** Orca Voice fork: what the Read aloud screen and its voice group add to voiceSettingsStyles. */
-export const readAloudStyles = themedStyleSheet(() => ({
+export const readAloudStylesSheet = themedStyleSheet((colors) => ({
   groupDescription: {
     fontSize: typography.bodySize - 1,
     color: colors.textSecondary,

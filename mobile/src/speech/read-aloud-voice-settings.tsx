@@ -3,11 +3,11 @@ import { View, Text, Pressable } from 'react-native'
 import { Minus, Plus, Volume2, type LucideIcon } from 'lucide-react-native'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { PickerModal } from '../components/sheets/PickerModal'
-import { readAloudScreenStyles as styles } from './read-aloud-screen-styles'
-import { colors } from '../theme/mobile-theme'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { readAloudScreenStylesSheet } from './read-aloud-screen-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
+import { useThemedStyles } from '../theme/themed-styles'
 import { ChoiceRow } from './read-aloud-setting-rows'
-import { readAloudStyles } from './read-aloud-settings-styles'
+import { readAloudStylesSheet } from './read-aloud-settings-styles'
 import { useLanguageVoices } from './reading-preferences'
 import { speakVoiceSample, useSpeechOptions } from './speech-options'
 import { voiceNativeModule } from './voice-native-module'
@@ -42,7 +42,9 @@ function StepButton({
   disabled: boolean
   onPress: () => void
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
+  const readAloudStyles = useThemedStyles(readAloudStylesSheet)
+  const colors = useMobileColors()
   return (
     <Pressable
       accessibilityRole="button"
@@ -60,7 +62,7 @@ function StepButton({
 
 /** 0.05 steps between 0.75× and 2× (owner's choice, 2026-10-23). */
 function SpeedRows({ state }: { state: SpeechOptionsState }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   const { options, phoneRate, setOptions } = state
   const current = options.rate ?? phoneRate
   const step = (direction: 1 | -1) =>
@@ -90,7 +92,7 @@ function SpeedRows({ state }: { state: SpeechOptionsState }) {
 // Orca Voice fork: screen recorders leave navigation audio out, and recording with the mic
 // silences the reader, so for a demo recording speech can play as media (owner's request).
 export function ScreenRecordingRow() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   const native = voiceNativeModule()
   const [on, setOn] = useState(() => native?.getSpeechOptions()?.recordable ?? false)
   return (
@@ -114,7 +116,7 @@ export function ScreenRecordingRow() {
 }
 
 function LanguageVoicesRow() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
   const { value, setValue } = useLanguageVoices()
   return (
     <View style={styles.row}>
@@ -141,7 +143,9 @@ export function ReadAloudVoiceGroup({
   state: SpeechOptionsState
   onOpenPicker: (picker: VoicePicker) => void
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(readAloudScreenStylesSheet)
+  const readAloudStyles = useThemedStyles(readAloudStylesSheet)
+  const colors = useMobileColors()
   const choices = useVoiceChoices(state)
   return (
     <>

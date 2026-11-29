@@ -4,3 +4,7 @@
 -keep interface com.garmin.** { *; }
 # Orca Voice fork: Shizuku creates the shell service by class name (ShizukuInstall.kt).
 -keep class expo.modules.orcavoicebackground.OrcaShellService { *; }
+# Orca Voice fork: since Orca v1.4.282 release builds run R8 with minify and resource shrinking.
+# Upstream keeps its own local modules whole (app.json extraProguardRules); the same for this one,
+# whose receivers, services and Shizuku shell service are also reached by class name from adb.
+-keep class expo.modules.orcavoicebackground.** { *; }

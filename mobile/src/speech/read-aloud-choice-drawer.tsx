@@ -2,9 +2,8 @@ import type { ReactNode } from 'react'
 import { View, Text } from 'react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import { LIST_ROW_PADDING, ListGroup, ListRow } from '../components/list/ListGroup'
-import { colors, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { Option } from './read-aloud-setting-rows'
 
 /**
@@ -30,7 +29,7 @@ export function ChoiceDrawer({
   onClose: () => void
   footer?: ReactNode
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   return (
     <BottomDrawer visible={visible} onClose={onClose}>
       <View style={styles.header}>
@@ -59,7 +58,7 @@ export function ChoiceDrawer({
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   header: {
     paddingHorizontal: LIST_ROW_PADDING,
     paddingBottom: spacing.sm

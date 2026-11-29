@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { X } from 'lucide-react-native'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { radii, spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useVoiceUpdateStatus, voiceUpdateInstaller } from './voice-update-install'
 
 const FINISHED_PHASES = {
@@ -18,7 +18,8 @@ const FINISHED_PHASES = {
  * including the pages the desktop serves.
  */
 export function VoiceUpdateOverlay(): React.JSX.Element | null {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const status = useVoiceUpdateStatus()
   const insets = useSafeAreaInsets()
   if (status.phase === 'idle') {
@@ -82,7 +83,7 @@ export function VoiceUpdateOverlay(): React.JSX.Element | null {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   layer: {
     position: 'absolute',
     left: spacing.lg,

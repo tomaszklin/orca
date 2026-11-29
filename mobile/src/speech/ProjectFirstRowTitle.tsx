@@ -1,7 +1,6 @@
 import { Text, type StyleProp, type TextStyle } from 'react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
-import { colors } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { projectFirstRow } from './project-first-labels'
 
 /** Orca Voice fork: a workspace row's title, quiet or gone when it would repeat its project header. */
@@ -10,6 +9,7 @@ export function ProjectFirstRowTitle(props: {
   style: StyleProp<TextStyle>
 }) {
   const t = useMobileTranslation()
+  const styles = useThemedStyles(stylesSheet)
   if (props.look.hideTitle) {
     return null
   }
@@ -22,6 +22,6 @@ export function ProjectFirstRowTitle(props: {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   quiet: { fontWeight: '400', color: colors.textMuted }
 }))

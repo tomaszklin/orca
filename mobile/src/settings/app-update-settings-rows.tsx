@@ -1,9 +1,7 @@
 import { Text } from 'react-native'
 import { ListRow } from '../components/list/ListGroup'
 import type { KnownAppUpdate } from '../storage/app-update-preferences'
-import { colors } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { SettingsSection } from './settings-screen-frame'
 
 export type AppUpdateCheckRowStatus = 'idle' | 'checking' | 'up-to-date' | 'failed'
@@ -38,7 +36,7 @@ export function AppUpdateSettingsRows(props: {
   /** Omitted when the install has no update channel to ask; hides the check row. */
   onCheck?: () => void
 }) {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   const { available, onUpdate, onCheck } = props
   const checking = props.checkStatus === 'checking'
   const label = props.installedVersion ? `Version ${props.installedVersion}` : 'Version'
@@ -59,6 +57,6 @@ export function AppUpdateSettingsRows(props: {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   actionValue: { fontSize: 15, fontWeight: '600', color: colors.textPrimary }
 }))

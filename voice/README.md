@@ -60,7 +60,7 @@ Settings → Chat UI pokaże, czy problem jest w odpytywaniu `worktree.ps`, czy 
 Właściciel chce: auto-czytanie jako opcja + **niezależnie** przycisk „Read” pod każdą odpowiedzią.
 Czat to strona z desktopu, więc APK niesie **własną kopię strony** i serwuje ją zamiast desktopowej.
 
-- **Baza forka = wydanie Orki** (od 2026-11-20 `v1.4.265`; wcześniej `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
+- **Baza forka = wydanie Orki** (od 2026-11-30 `v1.4.282`; wcześniej `v1.4.265`, `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
   z upstream”.
 - **Mostek:** jeden czasownik `native.speech.control` (`{action:'speak', id, markdown}` |
   `{action:'stop'}`) — `bridge/bridge-reply-speech-verbs.ts`, wpis w `bridge-native-verbs.ts`, obsługa
@@ -1063,6 +1063,13 @@ jest w `speech/read-aloud-screen-styles.ts`. Do zrobienia kiedyś: przenieść t
 2026-11-13 z `v1.4.255` na `v1.4.258` (kopia: `voice-before-1.4.258`, lokalna), skillem `update-orca-base`.
 2026-11-20 z `v1.4.258` na `v1.4.265` (kopia: `voice-before-1.4.265`, lokalna), skillem `update-orca-base`.
 Orka zmieniła pakiet Androida na `dev.orca.app`; fork zostaje przy `com.stably.orca.mobile` (`app.config.js`).
+2026-11-30 z `v1.4.265` na `v1.4.282` (kopia: `voice-before-1.4.282`, lokalna), skillem `update-orca-base`.
+Orka zmieniła motyw: nie ma już `colors` w `mobile-theme`, a style i kolory dają hooki `useThemedStyles` i
+`useMobileColors` (React Compiler). Ekrany forka przeszły na nie. Orka skróciła testy aplikacji (z 286 do 66
+plików) i usunęła ich pomocniki. Dwa zostały jako pliki forka (`settings-chrome-test-double.ts`,
+`bridge-host-test-harness.ts`), a test pola wiadomości forka (`composer-files.test.ts`) usunięty. Wydania
+mają teraz R8 (minify i shrink resources), więc moduł `orca-voice-background` trzyma swoje klasy regułą
+w `consumer-rules.pro`.
 
 Uwaga: oficjalne APK Orki zainstalowane na tę wersję usuwa czytanie (wraca oryginał).
 
@@ -1906,3 +1913,35 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   - [RELEASE-NOTES.md](RELEASE-NOTES.md) ma wpisy od buildu 120.
   - `release.ps1` robi build, notatki, commit, wydanie i instalację (sekcja „Budowanie”).
   - `publish-github.ps1` bierze „Co nowego” z tego pliku. Zasada jest w `AGENTS.md`.
+
+## Wersja Orki 1.4.282 (build 138, 2026-11-30)
+
+**Stan: zbudowane, niepotwierdzone na telefonie.** Prośba właściciela: scalić z najnowszą Orką z
+GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice-before-1.4.282`).
+
+- Konflikty: 65 plików, w tym 13 plików forka. Pliki spoza forka wzięte z tagu. W plikach forka kod
+  Orki z nowego tagu i wstawki forka na nowo:
+  - przycisk Read przy odpowiedzi (`MobileNativeChatMessageMeta.tsx`; Orka usunęła z niego
+    `rowKey` i `fontScale`, więc `fontScale` podaje teraz wstawka);
+  - jeden wiersz wersji w Settings;
+  - menu ustawień w trzech grupach Orki: Read aloud po Voice, a Android Auto i Remote controls
+    (tylko Android) po Browser;
+  - czasownik `native.speech.control` obok nowych czasowników Orki.
+- Pliki w czacie: wstawki w kodzie Orki mają po kilka linii.
+  - Kontekst plików daje `file-attach/chat-file-attach-provider.tsx` w `MobileSessionContentRow.tsx`,
+    więc `MobileSessionActiveContent.tsx` jest znów plikiem Orki bez zmian.
+  - Pole wiadomości i przycisk + czytają go przez `file-attach/use-fork-chat-files.ts`.
+  - Arkusz Photos/Files czatu terminalowego robi funkcja Orki `mobileNativeChatAttachActions`, więc
+    `terminal-chat-attach-actions.ts` zniknął.
+  - Wyłączone sprawdzanie pisowni jest teraz w `MobileNativeChatComposerField.tsx`.
+- Nowy motyw Orki, R8 i testy: zob. „Aktualizacja z upstream”.
+- Sprawdzone tutaj: `tsc` (tylko znany błąd typów `semver` w kodzie desktopu), 387 testów w 61
+  plikach, oxlint i oxfmt plików forka, budowa wbudowanej strony (`build-page.mjs`, desktop 1.4.282).
+- Desktop właściciela ma 1.4.264, czyli starszy od nowej bazy. Nowe funkcje Orki mogą wymagać
+  aktualizacji desktopu.
+- Do sprawdzenia na telefonie:
+  - przycisk Read i czytanie automatyczne;
+  - Files w czacie terminalowym;
+  - nowe menu ustawień i wiersz wersji;
+  - ekrany auta, Puck, zegarek i słuchawki (R8 mógłby coś wyciąć);
+  - aktualizacja przez Orkę.

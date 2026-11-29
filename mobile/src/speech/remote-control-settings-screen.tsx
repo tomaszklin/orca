@@ -4,9 +4,8 @@ import { useFocusEffect, useRouter } from 'expo-router'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
 import { SettingsScreen, SettingsSection } from '../settings/settings-screen-frame'
-import { colors, pressedStyle, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { pressedStyle, radii, spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import { RemoteGestureSettings } from './remote-gesture-settings'
 import { voiceNativeModule } from './voice-native-module'
 
@@ -55,7 +54,7 @@ export function remoteLineSource(line: string): Exclude<Source, 'all'> | null {
 }
 
 export default function RemoteControlSettingsScreen() {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
   const router = useRouter()
   const native = voiceNativeModule()
   const [testMode, setTestMode] = useState(() => native?.isRemoteTest() ?? false)
@@ -160,7 +159,7 @@ export default function RemoteControlSettingsScreen() {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   filters: {
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,

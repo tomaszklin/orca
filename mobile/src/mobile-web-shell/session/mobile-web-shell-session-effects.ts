@@ -146,7 +146,8 @@ async function fetchAndStage(
       .openReusableAssets(hostKey, args.opened?.manifest)
       .catch(() => undefined)
     const onProgress = foreground
-      ? (progress: MobileWebBundleFetchProgress) => send({ type: 'fetch-progress', flow, ...progress })
+      ? (progress: MobileWebBundleFetchProgress) =>
+          send({ type: 'fetch-progress', flow, ...progress })
       : undefined
     // Orca Voice fork: the built-in page instead of the desktop's, as in readManifest.
     const fetched =

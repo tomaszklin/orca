@@ -6,9 +6,9 @@ const transcripts = new Map<string, unknown[]>()
 // Orca moved the tabs read to its own module; both mocks hand out the same object.
 vi.mock('../session/tabs/mobile-session-tab-read-operations', async () => ({
   sessionTabsListRead: (
-    (await import(
-      '../session/native-chat/agent-session/mobile-native-chat-page-read-operations'
-    )) as unknown as { sessionTabsListRead: unknown }
+    (await import('../session/native-chat/agent-session/mobile-native-chat-page-read-operations')) as unknown as {
+      sessionTabsListRead: unknown
+    }
   ).sessionTabsListRead
 }))
 vi.mock('../session/native-chat/agent-session/mobile-native-chat-page-read-operations', () => ({

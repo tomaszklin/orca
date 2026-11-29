@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Pause, Play, Square } from 'lucide-react-native'
-import { colors, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useReaderControls } from './reader-controls'
 import { pauseReading, playReading, stopReading, useReaderState } from './reply-speaker'
 import { useAutoReadReplies } from './use-auto-read-replies'
@@ -17,7 +17,8 @@ const MAIN_PILL = { reading: 'Pause', paused: 'Resume', stopped: 'Play' }
  * them and Stop marks them as read, as the notification exists only with screen-off reading.
  */
 export function ReplyReaderOverlay(): React.JSX.Element | null {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   useAutoReadReplies()
   useReaderControls()
   const state = useReaderState()
@@ -57,7 +58,7 @@ export function ReplyReaderOverlay(): React.JSX.Element | null {
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   layer: {
     position: 'absolute',
     left: 0,

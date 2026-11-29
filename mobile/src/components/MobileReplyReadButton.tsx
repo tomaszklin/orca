@@ -1,9 +1,9 @@
 import { Pressable, Text } from 'react-native'
 import { Volume2 } from 'lucide-react-native'
 import { useReplySpeech } from '../platform/reply-speech'
-import { colors, radii, spacing, typography } from '../theme/mobile-theme'
-import { themedStyleSheet } from '../theme/themed-styles'
-import { useMobileColorScheme } from '../theme/use-mobile-color-scheme'
+import { radii, spacing, typography } from '../theme/mobile-theme'
+import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
+import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { scaledType } from '../session/native-chat/transcript/messages/mobile-native-chat-message-styles'
 
 /**
@@ -23,7 +23,8 @@ export function MobileReplyReadButton({
   fontScale?: number
   disabled?: boolean
 }): React.JSX.Element | null {
-  useMobileColorScheme()
+  const styles = useThemedStyles(stylesSheet)
+  const colors = useMobileColors()
   const speech = useReplySpeech()
   if (!speech.canSpeak || text.length === 0) {
     return null
@@ -49,7 +50,7 @@ export function MobileReplyReadButton({
   )
 }
 
-const styles = themedStyleSheet(() => ({
+const stylesSheet = themedStyleSheet((colors) => ({
   button: {
     flexDirection: 'row',
     alignItems: 'center',

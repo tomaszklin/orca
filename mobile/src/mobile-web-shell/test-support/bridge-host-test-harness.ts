@@ -1,3 +1,4 @@
+// Orca Voice fork: kept for the fork's tests after upstream removed it in v1.4.282 (#46786).
 // Parse fake-client host frames with the page’s real reader so both halves meet in these tests.
 import type { HostStatusReply } from '../../transport/hosts/host-status-reply-schema'
 import { afterEach } from 'vitest'
