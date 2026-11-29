@@ -14,8 +14,6 @@ import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
-import androidx.car.app.model.Pane
-import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
@@ -52,7 +50,7 @@ class OrcaCarSession : Session() {
   override fun onCreateScreen(intent: Intent): Screen = HostsScreen(carContext)
 }
 
-private fun action(title: String, onClick: () -> Unit): Action =
+internal fun action(title: String, onClick: () -> Unit): Action =
   Action.Builder().setTitle(title).setOnClickListener { onClick() }.build()
 
 // A strip may hold one action with a title (Car App Library) and Refresh has it, so the reader's is
@@ -254,120 +252,6 @@ class HistoryScreen(carContext: CarContext, private val paneKey: String, private
   }
 }
 
-/**
- * Listens through the car's microphone until Send: each pause ends one recognition and the next
- * starts at once, so a pause never ends the reply (Android Auto's own dictation did, owner
- * 2026-11-26). It stops after a long silence; Continue picks it up again.
- */
-class ReplyScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
-  OrcaScreen(carContext) {
-  private val input = CarVoiceInput(carContext)
-  private val parts = mutableListOf<String>()
-  private var listening = false
-  private var sending = false
-  private var quietRounds = 0
-  private var problem: String? = null
-  private var started = false
-  // Paused here for the microphone, so leaving the screen lets it go on.
-  private var resumeReader = false
-
-  init {
-    lifecycle.addObserver(object : DefaultLifecycleObserver {
-      override fun onStart(owner: LifecycleOwner) {
-        if (!started) {
-          started = true
-          listen()
-        }
-      }
-
-      override fun onDestroy(owner: LifecycleOwner) {
-        listening = false
-        input.cancel()
-        if (resumeReader) ReadAloudControls.send(ReadAloudControls.PLAY)
-      }
-    })
-  }
-
-  private fun listen() {
-    if (sending) return
-    // The reader would talk over the user and into the microphone.
-    if (CarData.readerState == "reading") {
-      resumeReader = true
-      ReadAloudControls.send(ReadAloudControls.PAUSE)
-    }
-    listening = true
-    quietRounds = 0
-    problem = null
-    next()
-    invalidate()
-  }
-
-  private fun next() {
-    input.listen { text, error ->
-      if (!listening) return@listen
-      when {
-        text != null -> {
-          parts.add(text)
-          quietRounds = 0
-        }
-        error != null -> {
-          problem = error
-          listening = false
-        }
-        ++quietRounds >= QUIET_ROUNDS -> listening = false
-      }
-      if (listening) next()
-      invalidate()
-    }
-  }
-
-  private fun stop() {
-    listening = false
-    input.cancel()
-  }
-
-  private fun send() {
-    if (sending) return
-    stop()
-    val text = parts.joinToString(" ").trim()
-    if (text.isEmpty()) {
-      CarToast.makeText(carContext, CarWords.sayFirst, CarToast.LENGTH_SHORT).show()
-      invalidate()
-      return
-    }
-    sending = true
-    invalidate()
-    CarData.reply(paneKey, text) { ok, message ->
-      sending = false
-      CarToast.makeText(carContext, message, CarToast.LENGTH_LONG).show()
-      if (ok) parts.clear() else problem = message
-      if (ok && screenManager.top === this) screenManager.pop() else invalidate()
-    }
-  }
-
-  override fun onGetTemplate(): Template {
-    val heard = parts.joinToString(" ").trim()
-    val status = when {
-      sending -> CarWords.sending
-      listening -> CarWords.listening
-      else -> problem ?: CarWords.stopped
-    }
-    val row = Row.Builder().setTitle(CarWords.yourReply).addText(heard.ifEmpty { CarWords.sayNow }).addText(status)
-    val pane = Pane.Builder().addRow(row.build())
-      .addAction(action(CarWords.send) { send() })
-      .addAction(
-        if (listening) action(CarWords.startOver) { stop(); parts.clear(); listen() }
-        else action(CarWords.goOn) { listen() }
-      )
-    return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK).build()
-  }
-
-  private companion object {
-    // About a minute of silence: each quiet round is the recognizer's own timeout.
-    const val QUIET_ROUNDS = 6
-  }
-}
-
 class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val opened = CarData.recent
   private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
@@ -436,6 +320,7 @@ internal object CarWords {
   val listening get() = say("Słucham…", "Listening…")
   val send get() = say("Wyślij", "Send")
   val sending get() = say("Wysyłam…", "Sending…")
+  val finishing get() = say("Kończę słuchanie…", "Finishing…")
   val sayFirst get() = say("Najpierw powiedz odpowiedź.", "Say your reply first.")
   val noRecognizer get() = say("Telefon nie rozpoznaje mowy.", "The phone has no speech recognition.")
   val recognizerFailed get() = say("Rozpoznawanie mowy nie zadziałało.", "Speech recognition failed.")

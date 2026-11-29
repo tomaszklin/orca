@@ -1,0 +1,180 @@
+package expo.modules.orcavoicebackground
+
+import androidx.car.app.CarContext
+import androidx.car.app.CarToast
+import androidx.car.app.constraints.ConstraintManager
+import androidx.car.app.model.Action
+import androidx.car.app.model.Pane
+import androidx.car.app.model.PaneTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.Template
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+
+/**
+ * Orca Voice fork: a reply said in the car. It listens through the car's microphone across pauses
+ * until Send ([CarVoiceInput]), or until a minute without words; Continue then adds to it. All of
+ * the text shows, a line in each row title and text (owner, 2026-11-29: one row cut it off after
+ * the first sentence).
+ */
+class ReplyScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
+  OrcaScreen(carContext) {
+  private val input = CarVoiceInput(carContext)
+  // What earlier rounds heard (Continue after a stop), and what the current one has heard so far.
+  private var kept = ""
+  private var live = ""
+  private var listening = false
+  // Send was pressed while listening: the last words are still on their way.
+  private var finishing = false
+  private var sending = false
+  private var problem: String? = null
+  private var started = false
+  // Paused here for the microphone, so leaving the screen lets it go on.
+  private var resumeReader = false
+  private val rows = paneRows()
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onStart(owner: LifecycleOwner) {
+        if (!started) {
+          started = true
+          listen()
+        }
+      }
+
+      override fun onDestroy(owner: LifecycleOwner) {
+        input.cancel()
+        if (resumeReader) ReadAloudControls.send(ReadAloudControls.PLAY)
+      }
+    })
+  }
+
+  private fun text() = joined(kept, live)
+
+  private fun listen() {
+    if (sending || finishing) return
+    // The reader would talk over the user and into the microphone.
+    if (CarData.readerState == "reading") {
+      resumeReader = true
+      ReadAloudControls.send(ReadAloudControls.PAUSE)
+    }
+    listening = true
+    problem = null
+    live = ""
+    input.listen(
+      onHeard = { heard ->
+        live = heard
+        invalidate()
+      },
+      onDone = { heard, error ->
+        live = ""
+        if (heard != null) kept = joined(kept, heard)
+        listening = false
+        problem = error
+        if (finishing) {
+          finishing = false
+          send()
+        } else {
+          invalidate()
+        }
+      }
+    )
+    invalidate()
+  }
+
+  private fun startOver() {
+    input.cancel()
+    listening = false
+    finishing = false
+    kept = ""
+    live = ""
+    listen()
+  }
+
+  private fun send() {
+    if (sending || finishing) return
+    if (listening) {
+      finishing = true
+      input.stop()
+      invalidate()
+      return
+    }
+    val text = text()
+    if (text.isEmpty()) {
+      CarToast.makeText(carContext, CarWords.sayFirst, CarToast.LENGTH_SHORT).show()
+      invalidate()
+      return
+    }
+    sending = true
+    invalidate()
+    CarData.reply(paneKey, text) { ok, message ->
+      sending = false
+      CarToast.makeText(carContext, message, CarToast.LENGTH_LONG).show()
+      if (ok) kept = "" else problem = message
+      if (ok && screenManager.top === this) screenManager.pop() else invalidate()
+    }
+  }
+
+  override fun onGetTemplate(): Template {
+    val status = when {
+      sending -> CarWords.sending
+      finishing -> CarWords.finishing
+      listening -> CarWords.listening
+      else -> problem ?: CarWords.stopped
+    }
+    val pane = Pane.Builder()
+    replyRows(status, text().ifEmpty { CarWords.sayNow }, rows).forEach { pane.addRow(it) }
+    pane.addAction(action(CarWords.send) { send() })
+      .addAction(if (listening) action(CarWords.startOver) { startOver() } else action(CarWords.goOn) { listen() })
+    return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK).build()
+  }
+
+  // The rows a pane shows in this car; 4 where the car cannot say.
+  private fun paneRows(): Int =
+    if (carContext.carAppApiLevel < 2) MAX_ROWS
+    else runCatching {
+      carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_PANE)
+    }.getOrDefault(MAX_ROWS).coerceIn(2, MAX_ROWS)
+
+  private companion object {
+    const val MAX_ROWS = 4
+  }
+}
+
+private fun joined(vararg parts: String) = parts.filter { it.isNotBlank() }.joinToString(" ").trim()
+
+// A pane row holds a title and two text lines.
+private const val LINES_PER_ROW = 3
+// About what a pane row's line holds; a longer line would be cut.
+private const val LINE_CHARS = 32
+
+/**
+ * The status, then [text] a line at a time in the row titles and texts. Always [count] rows, so
+ * each update keeps the layout and stays a refresh. Past the rows, the newest lines stay.
+ */
+internal fun replyRows(status: String, text: String, count: Int): List<Row> {
+  val room = count * LINES_PER_ROW - 1
+  val lines = wrapLines(text, LINE_CHARS).let { if (it.size > room) listOf("…") + it.takeLast(room - 1) else it }
+  val cells = listOf(status) + lines
+  return (0 until count).map { index ->
+    val part = cells.drop(index * LINES_PER_ROW).take(LINES_PER_ROW)
+    val row = Row.Builder().setTitle(part.firstOrNull() ?: " ")
+    part.drop(1).forEach { row.addText(it) }
+    row.build()
+  }
+}
+
+internal fun wrapLines(text: String, width: Int): List<String> {
+  val lines = mutableListOf<String>()
+  val line = StringBuilder()
+  text.split(Regex("\\s+")).filter { it.isNotEmpty() }.forEach { word ->
+    if (line.isNotEmpty() && line.length + 1 + word.length > width) {
+      lines += line.toString()
+      line.clear()
+    }
+    if (line.isNotEmpty()) line.append(' ')
+    line.append(word)
+  }
+  if (line.isNotEmpty()) lines += line.toString()
+  return lines
+}

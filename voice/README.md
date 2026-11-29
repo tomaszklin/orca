@@ -1680,3 +1680,20 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   jeden przycisk, dlatego działał.
 - Teraz przycisk odtwarzania jest ikoną (pauza, odtwórz, stop; te same ikony co w powiadomieniu),
   a napis ma tylko „Odśwież”.
+
+## Odpowiedź w aucie: pauza nie przerywa, cały tekst widać (build 124, 2026-11-29)
+
+- Właściciel: dyktowanie w pełnym ekranie urywało się przy każdej pauzie, a widać było tylko
+  pierwsze zdanie w jednym wierszu.
+- `CarVoiceInput.kt`: zamiast nowego rozpoznawania po każdej pauzie jest jedna sesja
+  segmentowa (`EXTRA_SEGMENTED_SESSION` = `EXTRA_AUDIO_SOURCE`) z mikrofonem auta przez
+  potok, tak jak w `PhoneVoiceTest` przy słuchawkach.
+  - Pauza kończy tylko segment.
+  - Sesja kończy się po „Wyślij”, które zamyka dźwięk, a rozpoznawanie oddaje resztę słów, albo
+    po minucie bez słów.
+  - Interpunkcja przez `EXTRA_ENABLE_FORMATTING`.
+- `CarReplyScreen.kt`: tekst idzie wierszami (około 32 znaki) przez tytuły i teksty wierszy
+  panelu. Status jest w pierwszym tytule. Liczba wierszy jest stała (limit auta z
+  `ConstraintManager`, najwyżej 4), więc każda zmiana jest odświeżeniem. Gdy tekst się nie mieści,
+  widać najnowsze wiersze.
+- „Wyślij” w trakcie słuchania czeka na ostatnie słowa („Kończę słuchanie…”) i dopiero wysyła.
