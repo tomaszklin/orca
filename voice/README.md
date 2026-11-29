@@ -10,10 +10,13 @@ nazywa się „Orca”: tak w Orce na komputerze (krótka nazwa jest łatwiejsza
 Techniczne nazwy zostają, bo zależą od nich starsze buildy i aktualizacja z upstream: gałąź `voice`,
 znaczniki `voice-b<N>` (starsze buildy szukają pod nimi APK), pliki `orca-voice-*.apk`, moduł
 `orca-voice-background`, oznaczenia `Orca Voice fork:` w kodzie i przedrostek commitów `Orca Voice:`.
-Od następnego buildu po 124 odtwarzacz (powiadomienie, ekran auta) podpisuje czytanie „Orca”, nie
-„Orca Voice”, a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder
-`E:\Projects\OrcaVoice` na razie zostaje: przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w
-swoim stanie ścieżkę projektu.
+Od buildu 125 odtwarzacz (powiadomienie, ekran auta) podpisuje czytanie „Orca”, nie „Orca Voice”,
+a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder `E:\Projects\OrcaVoice` na razie
+zostaje: przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w swoim stanie ścieżkę projektu.
+
+**Architektura (2026-11-29):** jak czytnik, router, zegarek, Puck, słuchawki i auto rozmawiają ze
+sobą, z diagramem, listą miejsc do rozplątania i propozycją jednego rdzenia pilotów:
+[ARCHITECTURE.md](ARCHITECTURE.md). Przy zmianach w połączeniach poprawiaj też ten plik.
 
 Powód (2026-10-18): Orca nie ma czytania odpowiedzi agenta na głos (prośba
 [#15817](https://github.com/stablyai/orca/issues/15817) bez odzewu). Obejście przez ntfy + SpeakThat!
