@@ -11,6 +11,7 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Pane
@@ -19,6 +20,7 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.Template
 import androidx.car.app.model.Toggle
 import androidx.car.app.validation.HostValidator
+import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import java.text.DateFormat
@@ -53,10 +55,16 @@ class OrcaCarSession : Session() {
 private fun action(title: String, onClick: () -> Unit): Action =
   Action.Builder().setTitle(title).setOnClickListener { onClick() }.build()
 
-private fun readerAction(): Action = when (CarData.readerState) {
-  "reading" -> action(CarWords.pause) { ReadAloudControls.send(ReadAloudControls.PAUSE) }
-  "paused", "stopped" -> action(CarWords.play) { ReadAloudControls.send(ReadAloudControls.PLAY) }
-  else -> action(CarWords.stop) { ReadAloudControls.send(ReadAloudControls.STOP_READING) }
+// A strip may hold one action with a title (Car App Library) and Refresh has it, so the reader's is
+// an icon: two titles made every list with Refresh fail in the owner's car (2026-11-29).
+private fun readerAction(carContext: CarContext): Action {
+  val (drawable, control) = when (CarData.readerState) {
+    "reading" -> R.drawable.orca_voice_pause to ReadAloudControls.PAUSE
+    "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
+    else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
+  }
+  return Action.Builder().setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, drawable)).build())
+    .setOnClickListener { ReadAloudControls.send(control) }.build()
 }
 
 private fun firstLines(text: String?, count: Int, max: Int): List<String> =
@@ -81,7 +89,7 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   }
 
   protected fun listStrip(next: () -> Screen): ActionStrip =
-    ActionStrip.Builder().addAction(action(CarWords.refresh) { reopen(next) }).addAction(readerAction()).build()
+    ActionStrip.Builder().addAction(action(CarWords.refresh) { reopen(next) }).addAction(readerAction(carContext)).build()
 }
 
 class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
@@ -112,7 +120,7 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       list.addItem(Row.Builder().setTitle(CarWords.noHosts).addText(CarWords.updated()).build())
     }
     return ListTemplate.Builder().setTitle("Orca").setHeaderAction(Action.APP_ICON).setSingleList(list.build())
-      .setActionStrip(ActionStrip.Builder().addAction(readerAction()).build()).build()
+      .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
   }
 
   private companion object {
@@ -220,7 +228,7 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
         .setToggle(Toggle.Builder { on -> CarData.setLive(if (on) paneKey else null) }.setChecked(live).build()).build()
     )
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(ActionStrip.Builder().addAction(readerAction()).build()).build()
+      .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
   }
 
   private companion object {

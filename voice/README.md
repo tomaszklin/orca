@@ -1659,3 +1659,15 @@ OpenRun Pro (S810, „OpenRun Pro by Shokz”), obok zegarka, Pucka i auta.
 - W odtwarzaczu nie dało się wrócić podczas przeglądania projektów. Przyczyną mogło być
   `CarMediaBrowser.refresh()`: zgłaszał zmianę również dla korzenia, czyli dwóch zakładek, a to
   może cofać listę w aucie do zakładki. Teraz korzeń jest pomijany. Jeszcze nie sprawdzone w aucie.
+
+## Pełny ekran w aucie: listy się nie wywracają (build 121, 2026-11-29)
+
+- Po wyłączeniu odtwarzacza (i wymuszonym zatrzymaniu Android Auto) właściciel pierwszy raz
+  zobaczył w aucie pełny ekran Orki z komputerami. Po wejściu w komputer aplikacja się wywracała.
+- Przyczyna: listy z „Odśwież” miały na pasku dwa przyciski z napisami („Odśwież” i
+  odtwarzanie). Car App Library 1.4.0 dopuszcza na pasku listy najwyżej jeden napis
+  (`ActionsConstraints.ACTIONS_CONSTRAINTS_SIMPLE`, `setMaxCustomTitles(1)`, sprawdzone `javap`
+  w AAR), więc `ListTemplate.Builder.setActionStrip` rzucał wyjątek. Ekran komputerów miał tylko
+  jeden przycisk, dlatego działał.
+- Teraz przycisk odtwarzania jest ikoną (pauza, odtwórz, stop; te same ikony co w powiadomieniu),
+  a napis ma tylko „Odśwież”.
