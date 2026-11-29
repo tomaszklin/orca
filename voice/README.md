@@ -1730,3 +1730,15 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   (`CONTENT_LIMIT_TYPE_LIST`).
 - Przewijanie listy nie jest krokiem. Krokiem jest nowy ekran albo zmiana treści, która nie jest
   odświeżeniem.
+
+## Router sesji na górze, nazwy sesji w ostatnich wiadomościach (build 126, 2026-11-29)
+
+- Pierwszy wiersz pierwszego ekranu auta to „Router sesji” (prośba właściciela).
+  - Otwiera od razu dyktowanie do czatu SessionRouter, który kieruje polecenie do wskazanej sesji.
+    To drugi krok.
+  - Tekst wiersza to tytuł czatu routera („SessionRouter: <cel>”).
+  - Bez czatu routera wiersz mówi, że go nie ma.
+- „Ostatnia sesja” i kolejne pomijają czat routera. Withrouters stawia go na początku listy sesji.
+- Liczba ostatnich sesji (1–3) mieści się teraz obok routera, „Ostatnich wiadomości” i komputerów.
+- „Ostatnie wiadomości”: tytuł wiersza to nazwa sesji, pod nim projekt i godzina, potem początek
+  wiadomości. Wcześniej był tylko projekt.

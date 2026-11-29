@@ -106,13 +106,15 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       return ListTemplate.Builder().setTitle("Orca").setHeaderAction(Action.APP_ICON).setLoading(true).build()
     }
     val list = ItemList.Builder()
+    list.addItem(routerRow(CarData.sessions.firstOrNull { it.router }))
     list.addItem(
       Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(CarData.recent.size)).setBrowsable(true)
         .setOnClickListener { screenManager.push(RecentScreen(carContext)) }.build()
     )
     val latest = latestCount ?: latestRows().also { latestCount = it }
+    val others = CarData.sessions.filter { !it.router }
     LATEST.take(latest).forEachIndexed { index, place ->
-      val session = CarData.sessions.getOrNull(index)
+      val session = others.getOrNull(index)
       val row = Row.Builder().setTitle(place())
       if (session == null) {
         row.addText(CarWords.noSessions)
@@ -139,12 +141,22 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
   }
 
-  // As many latest sessions as fit beside the computers in the car's list: 1 to 3.
+  // The session router on top: a command said there goes to the session it names, so a reply
+  // anywhere is the second step (owner, 2026-11-29). Its title stays, as its place does.
+  private fun routerRow(router: CarData.Session?): Row {
+    val row = Row.Builder().setTitle(CarWords.router)
+    if (router == null || !router.canReply) return row.addText(CarWords.noRouter).build()
+    return row.addText(router.title).setBrowsable(true)
+      .setOnClickListener { screenManager.push(ReplyScreen(carContext, router.paneKey, router.title)) }.build()
+  }
+
+  // As many latest sessions as fit beside the router, Recent and the computers in the car's list:
+  // 1 to 3.
   private fun latestRows(): Int {
     val limit = if (carContext.carAppApiLevel < 2) LIST_LIMIT else runCatching {
       carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
     }.getOrDefault(LIST_LIMIT)
-    return (limit - 1 - CarData.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
+    return (limit - 2 - CarData.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
   }
 
   private companion object {
@@ -287,8 +299,11 @@ class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noRecent)
     opened.forEach { recent ->
+      // Which session it is from (owner, 2026-11-29); the project and the time below.
+      val session = CarData.session(recent.paneKey)
       list.addItem(
-        Row.Builder().setTitle("${recent.project} · ${time.format(Date(recent.at))}")
+        Row.Builder().setTitle(session?.title ?: recent.project)
+          .addText("${recent.project} · ${time.format(Date(recent.at))}")
           .addText(firstLines(recent.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
           .setOnClickListener { CarData.read(recent.paneKey, recent.id) }.build()
       )
@@ -352,6 +367,8 @@ internal object CarWords {
   val latestSession get() = say("Ostatnia sesja", "Latest session")
   val previousSession get() = say("Poprzednia sesja", "Previous session")
   val earlierSession get() = say("Wcześniejsza sesja", "Earlier session")
+  val router get() = say("Router sesji", "Session router")
+  val noRouter get() = say("Brak czatu SessionRouter na komputerze.", "No SessionRouter chat on the computer.")
   val sayFirst get() = say("Najpierw powiedz odpowiedź.", "Say your reply first.")
   val noRecognizer get() = say("Telefon nie rozpoznaje mowy.", "The phone has no speech recognition.")
   val recognizerFailed get() = say("Rozpoznawanie mowy nie zadziałało.", "Speech recognition failed.")
