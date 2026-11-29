@@ -21,14 +21,20 @@ import java.util.Locale
  * or post a message the driver answers by voice ([CarReplyNotification]).
  */
 class CarMediaBrowser : MediaBrowserService() {
+  // The player refreshes its folders when the sessions change, while Android Auto runs it.
+  private var stopListening: (() -> Unit)? = null
+
   override fun onCreate() {
     super.onCreate()
     instance = this
+    stopListening = RemoteHub.subscribe { if (it == RemoteEvent.SessionsChanged) refresh() }
     sessionToken = ReadAloudMediaSession.keep(this)
     ReadAloudSpeech.setForCar(true)
   }
 
   override fun onDestroy() {
+    stopListening?.invoke()
+    stopListening = null
     instance = null
     ReadAloudSpeech.setForCar(false)
     ReadAloudMediaSession.letGo()

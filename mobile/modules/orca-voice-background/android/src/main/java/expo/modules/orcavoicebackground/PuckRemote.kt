@@ -110,9 +110,15 @@ object PuckRemote {
     }
 
   /** Starts scanning; [activity], when Orca is on screen, asks once for "Nearby devices". */
+  @Volatile private var listening = false
+
   fun start(context: Context, activity: Activity?) {
     val app = context.applicationContext
     appContext = app
+    if (!listening) {
+      listening = true
+      RemoteHub.subscribe { if (it == RemoteEvent.AgentReplied) agentReplied() }
+    }
     main.post {
       if (scanning) return@post
       val missing = permissions().filter {
@@ -222,7 +228,7 @@ object PuckRemote {
    */
   private const val BLINK_ON_REPLY = false
 
-  fun agentReplied() {
+  private fun agentReplied() {
     if (BLINK_ON_REPLY) command("orcaReplied()")
   }
 

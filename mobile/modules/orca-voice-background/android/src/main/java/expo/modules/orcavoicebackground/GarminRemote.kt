@@ -31,9 +31,24 @@ object GarminRemote {
   private var connectIQ: ConnectIQ? = null
   private var appContext: Context? = null
 
+  @Volatile private var listening = false
+
   fun start(context: Context) {
     val app = context.applicationContext
     appContext = app
+    if (!listening) {
+      listening = true
+      RemoteHub.subscribe { event ->
+        when (event) {
+          RemoteEvent.SessionsChanged -> sessionsChanged()
+          // The Puck chose: the watch shows it too. The watch's own choice comes from the watch.
+          is RemoteEvent.SelectionMoved -> {
+            if (event.from != WATCH) showSelected()
+          }
+          RemoteEvent.AgentReplied -> Unit
+        }
+      }
+    }
     main.post {
       if (connectIQ != null) return@post
       val ciq = ConnectIQ.getInstance(app, ConnectIQ.IQConnectType.WIRELESS)
@@ -239,7 +254,7 @@ object GarminRemote {
    * watch restart its player, whose title does not follow the phone otherwise. Since a fresh start
    * of Orca no watch has spoken yet, so the first connected one gets it.
    */
-  fun showSelected() {
+  private fun showSelected() {
     val context = appContext ?: return
     main.post {
       if (watch == null) {
@@ -256,8 +271,8 @@ object GarminRemote {
     }
   }
 
-  /** CarData changed: a watch heard from in the last hours gets the new list. */
-  fun sessionsChanged() {
+  /** The sessions changed: a watch heard from in the last hours gets the new list. */
+  private fun sessionsChanged() {
     val context = appContext ?: return
     main.post {
       if (watch != null && System.currentTimeMillis() - watchSeenAt < WATCH_ACTIVE_MS) {

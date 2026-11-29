@@ -105,13 +105,13 @@ object CarData {
     val first = updatedAt == 0L
     updatedAt = System.currentTimeMillis()
     if (first || next != snapshot) {
-      // A new agent reply: the Puck's LED blinks green.
       val newest = next.recent.firstOrNull()?.id
-      if (!first && newest != null && newest != snapshot.recent.firstOrNull()?.id) PuckRemote.agentReplied()
+      val replied = !first && newest != null && newest != snapshot.recent.firstOrNull()?.id
       snapshot = next
       redraw()
-      CarMediaBrowser.refresh()
-      GarminRemote.sessionsChanged()
+      // The remotes listen (RemoteHub.subscribe): the watch's list, the car's player, the Puck's LED.
+      RemoteHub.publish(RemoteEvent.SessionsChanged)
+      if (replied) RemoteHub.publish(RemoteEvent.AgentReplied)
     }
   }
 

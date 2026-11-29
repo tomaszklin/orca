@@ -1829,3 +1829,15 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
 - Puck nie woła już kodu zegarka. Nagranie odpowiedzi (`PhoneVoiceTest`) i rozmowa Orki
   (`ReplyCall`) piszą do dziennika i mówią przez rdzeń.
 - Działanie bez zmian. Krok 3: `CarData` przestaje wołać piloty po nazwie, a piloty słuchają stanu.
+
+## Rdzeń pilotów, krok 3 (build 134, 2026-11-29)
+
+- `RemoteHub` ma listę słuchaczy: `subscribe` i `publish`, z trzema zdarzeniami (`RemoteEvent`):
+  `SessionsChanged` (nowa lista sesji z komputera), `AgentReplied` (nowa wiadomość agenta na górze
+  ostatnich) i `SelectionMoved` (pilot zmienił wybraną sesję).
+- `CarData.set` nie woła już `GarminRemote`, `PuckRemote` ani `CarMediaBrowser`, tylko ogłasza zmianę.
+  Zegarek słucha listy sesji i wyboru innego pilota, Puck odpowiedzi agenta (dioda, dziś wyłączona),
+  a odtwarzacz w aucie listy sesji, póki Android Auto go trzyma.
+- Wybór sesji Puckiem idzie do zegarka jako `SelectionMoved`, a nie przez wywołanie
+  `GarminRemote.showSelected`.
+- Działanie bez zmian.

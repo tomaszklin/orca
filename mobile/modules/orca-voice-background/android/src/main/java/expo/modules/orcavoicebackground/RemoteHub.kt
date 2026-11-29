@@ -33,6 +33,18 @@ sealed interface RemoteCommand {
   data object MicrophoneTest : RemoteCommand
 }
 
+/** What changed among the things the remotes show; [RemoteHub.subscribe] passes it on. */
+sealed interface RemoteEvent {
+  /** The computer's sessions changed: a new list, a new state or a new reply. */
+  data object SessionsChanged : RemoteEvent
+
+  /** An agent replied: a new message tops the list of recent ones. */
+  data object AgentReplied : RemoteEvent
+
+  /** The remote named [from] moved the selection; the other remotes show the new one. */
+  data class SelectionMoved(val from: String) : RemoteEvent
+}
+
 /** Where a recorded reply goes. */
 sealed interface ReplyTarget {
   /** The session the remotes act on ([RemoteHub.selected]). */
@@ -49,8 +61,9 @@ sealed interface ReplyTarget {
  * Orca Voice fork: the one core every remote talks to (voice/ARCHITECTURE.md, "Po przebudowie").
  * A remote sends [RemoteCommand]s here and calls no other remote. Step 1 (build 131) brought the
  * commands; step 2 (2026-11-29) moved here what the remotes share: the selected session, the log,
- * Orca Remote's own voice ([RemoteVoice]) and the test mode of the Controls screen. The commands
- * still run the code the remotes called before, so the remotes do what they did.
+ * Orca Remote's own voice ([RemoteVoice]) and the test mode of the Controls screen. Step 3 made the
+ * remotes listen ([subscribe]) instead of being called by name when the sessions or the selection
+ * change. The commands still run the code the remotes called before, so the remotes do what they did.
  */
 object RemoteHub {
   private const val TAG = "OrcaGarmin"
@@ -64,6 +77,26 @@ object RemoteHub {
   const val LOG_FILE = "garmin-remote.log"
 
   private val main = Handler(Looper.getMainLooper())
+  private val listeners = java.util.concurrent.CopyOnWriteArrayList<(RemoteEvent) -> Unit>()
+
+  // ---- Events the remotes listen to
+
+  /** [listener] hears every [RemoteEvent] from now on, on the sender's thread; the result stops it. */
+  fun subscribe(listener: (RemoteEvent) -> Unit): () -> Unit {
+    listeners.add(listener)
+    return { listeners.remove(listener) }
+  }
+
+  /** Tells every listening remote that [event] happened; one that fails does not stop the others. */
+  fun publish(event: RemoteEvent) {
+    for (listener in listeners) {
+      try {
+        listener(event)
+      } catch (e: Exception) {
+        Log.w(TAG, "A remote failed on $event", e)
+      }
+    }
+  }
 
   // ---- State the remotes read
 
@@ -165,7 +198,7 @@ object RemoteHub {
         // 5 to 9 seconds (log, 2026-11-29). A press that cuts the name short moves on, and only
         // the last name said moves the watch.
         say(context, next?.let { "${it.title}, ${it.project}" } ?: "Nie ma sesji.") {
-          GarminRemote.showSelected()
+          publish(RemoteEvent.SelectionMoved(from))
         }
       }
       RemoteCommand.SaySelected -> {
