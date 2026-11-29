@@ -1738,7 +1738,7 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
     To drugi krok.
   - Tekst wiersza to tytuł czatu routera („SessionRouter: <cel>”).
   - Bez czatu routera wiersz mówi, że go nie ma.
-- „Ostatnia sesja” i kolejne pomijają czat routera. Withrouters stawia go na początku listy sesji.
+- „Ostatnia sesja” i kolejne pomijają czat routera. `withRouters` stawia go na początku listy sesji.
 - Liczba ostatnich sesji (1–3) mieści się teraz obok routera, „Ostatnich wiadomości” i komputerów.
 - „Ostatnie wiadomości”: tytuł wiersza to nazwa sesji, pod nim projekt i godzina, potem początek
   wiadomości. Wcześniej był tylko projekt.
