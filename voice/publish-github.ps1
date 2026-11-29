@@ -31,12 +31,25 @@ $tmp = New-Item -ItemType Directory -Force (Join-Path ([IO.Path]::GetTempPath())
 $local = Join-Path $tmp 'version.json'
 $index | ConvertTo-Json -Compress | Set-Content $local -Encoding utf8NoBOM
 
+# Co nowego: tematy commitów od poprzedniego wydania, bez commitów samego numeru buildu.
+$previous = git -C $PSScriptRoot tag --list 'voice-b*' --sort=-v:refname | Where-Object { $_ -ne $tag } | Select-Object -First 1
+$changes = @()
+if ($previous) {
+    $changes = @(git -C $PSScriptRoot log --no-merges --format=%s "$previous..$tag" |
+        Where-Object { $_ -notmatch '^Orca( Voice)?: build \d+$' })
+}
+$changeList = if ($changes) { ($changes | ForEach-Object { "- $_" }) -join "`n" } else { '- (no code changes)' }
+
 $notes = @"
 Android build $Build of an unofficial fork of [Orca](https://github.com/stablyai/orca) Mobile. It reads agent replies aloud and adds a car app, watch and button remotes and a voice router. Not affiliated with the Orca team.
 
 Install: open this page on the phone, download **$($apk.Name)** and open it. It installs over the official Orca Mobile app and keeps its pairing. Later builds arrive in the app (Settings → Check for updates).
 
-Changes: [voice/README.md](https://github.com/$repo/blob/voice/voice/README.md) (Polish).
+What's new since $previous`:
+
+$changeList
+
+All changes: [voice/README.md](https://github.com/$repo/blob/voice/voice/README.md) (Polish).
 "@
 
 Write-Host "Wydanie $tag na github.com/$repo..."
@@ -44,3 +57,15 @@ Invoke-Checked gh @('release', 'create', $tag, $apk.FullName, $local, '--repo', 
     '--title', "Orca fork build $Build", '--notes', $notes, '--latest')
 Remove-Item -Recurse $tmp
 Write-Host "Gotowe: https://github.com/$repo/releases/tag/$tag"
+
+# Od razu na telefon, gdy jest w sieci (prośba właściciela, 2026-11-29).
+$phone = & (Join-Path $PSScriptRoot 'install-phone.ps1') -Build $Build 6>&1 | Out-String
+Write-Host $phone.Trim()
+
+# Podsumowanie dla właściciela: numer, czy zainstalowany, co nowego (agent przepisuje to prostym polskim).
+Write-Host ""
+Write-Host "=== WYDANIE ==="
+Write-Host "Wersja: $Build ($version)"
+Write-Host (($phone -split "`n" | Where-Object { $_ -match '^TELEFON:' } | Select-Object -Last 1) ?? 'TELEFON: ?')
+Write-Host "Zmiany od $previous`:"
+Write-Host $changeList

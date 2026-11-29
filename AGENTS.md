@@ -67,4 +67,8 @@ If changing code around `git`, `gh`, source-control, or review behavior read [`d
 
 ## Orca Voice fork: installing on the owner's phone
 
+Every release goes onto the owner's phone by itself (owner's request, 2026-11-29). `voice/publish-github.ps1` calls `voice/install-phone.ps1` at the end. That script finds the phone over USB or over Wi-Fi debugging on the local network (adb mDNS), installs the APK, checks the version and the installer mark, and starts Orca again. Don't skip that step or install by hand in some other way. When the phone isn't reachable, the script says so, and the owner updates from inside the app.
+
+After each release, tell the owner three things in plain, short Polish: the build number, whether it is installed on the phone (the script's `TELEFON:` line), and what's new in one or two short points. The script prints these under `=== WYDANIE ===`. Rewrite the commit subjects there in everyday words, and say nothing else about the build.
+
 When you install an APK on the owner's phone over USB, always run `adb install -r -i com.android.vending <apk>`. A plain `adb install` clears the Google Play installer mark, and then Android Auto hides Orca's car screens. After the install, check that `adb shell dumpsys package com.stably.orca.mobile | grep installerPackageName` shows `com.android.vending`. This keeps Orca's media player in Android Auto. UnknownAuto's README says Orca's full-screen car app (Car App Library) also needs the install to start from the system installer, not from the shell (Android 11+). On the owner's phone the shell was enough. The phone log of 2026-11-29 has an `adb install -i` at 13:34 and Android Auto opening the full screen at 14:43, with no install in between.
