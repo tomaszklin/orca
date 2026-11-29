@@ -1763,3 +1763,22 @@ Orki zbudowany, niesprawdzony.** Prośba właściciela: wycisnąć więcej z prz
   czytanie odpowiedzi z innych tur. Działa dla odpowiedzi końcowych (`structured-reply-text.ts`) i
   dla każdej wiadomości ze strumienia (`chat-message-feeds.ts` pyta historię, w kolejności).
   Gdy historii nie da się odczytać, wiadomość jest czytana jak dotąd. Czaty terminalowe bez zmian.
+
+## Instalacja na telefonie przez UnknownAuto, nie przez adb (2026-11-29)
+
+- Po wersji 128 auto znów pokazywało Orkę jako komunikator („Brak nowych wiadomości podczas tej
+  trasy”).
+- Log telefonu przy połączeniu z autem: `CAR.VALIDATOR: Package DENIED; failed all other checks
+  [com.stably.orca.mobile]`. Wersję 128 zainstalował `install-phone.ps1` przez
+  `adb install -r -i com.android.vending`, więc inicjatorem instalacji była powłoka
+  (`initiatingPackageName=com.android.shell`).
+- Pełny ekran działał w aucie tylko po instalacjach przez UnknownAuto, gdzie inicjatorem jest
+  systemowy instalator (`initiatingPackageName=com.google.android.packageinstaller`).
+  Wcześniejszy wniosek, że wystarczy `adb install -i`, był błędny.
+- `install-phone.ps1`:
+  - wysyła APK do `/sdcard/Android/data/com.mag.unknownauto/files/pending.apk`;
+  - otwiera `com.mag.unknownauto/.InstallActivity` z `--es apk`;
+  - czeka do 2 minut, aż właściciel naciśnie Install i Aktualizuj;
+  - na końcu sprawdza wersję, znak Google Play i inicjatora.
+- Gdy na telefonie nie ma UnknownAuto, zostaje `adb install -r -i com.android.vending`: działa wtedy
+  odtwarzacz i powiadomienia, ale bez pełnego ekranu.
