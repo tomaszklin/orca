@@ -1961,6 +1961,10 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
 - Czytanie: czytanie automatyczne i czytanie na życzenie pilota albo auta (`readForCar`).
   - Sesja zmienia się, gdy wiadomość się zaczyna, a nie gdy czeka w kolejce
     (`speech/remote-follow.ts`, most `selectRemoteSession`).
-  - Przycisk Read w czacie jej nie zmienia, bo nie zna klucza sesji.
-- Wiadomość wpisana w czacie na telefonie przestawia sesję dopiero wtedy, gdy przeczytana zostanie
-  odpowiedź agenta.
+- Potem (prośba właściciela, 2026-11-30) także wiadomość wysłana z czatu na telefonie i przycisk Read:
+  - `followSentMessages` obserwuje zapytania klienta komputera (`host-logical-client.ts`).
+    Wysłanie do czatu Orki (`agentSession.send` i `queuedMessageSend`, id sesji w kopercie) oraz
+    Enter albo polecenie w terminalu agenta przestawiają sesję. Pasującą sesję skrypt szuka na liście
+    sesji pilotów.
+  - Przycisk Read przestawia sesję czytanej wiadomości. Szuka jej po treści wśród wiadomości, które
+    obsłużyło czytanie automatyczne. Starej wiadomości, której tam nie ma, nie znajdzie.

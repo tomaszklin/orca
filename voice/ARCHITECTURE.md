@@ -155,6 +155,8 @@ do wybranej sesji.
   - wysłana odpowiedź (zegarek, Puck, słuchawki, auto) ustawia sesję, do której poszła;
   - wiadomość czytana na głos ustawia swoją sesję, gdy się zaczyna (`speech/remote-follow.ts`,
     most `selectRemoteSession`);
+  - wiadomość wysłana z czatu na telefonie i przycisk Read też: klient komputera zgłasza wysłanie
+    (`followSentMessages`), a Read szuka sesji po treści wiadomości;
   - router zostaje poza tym, bo sam wybiera cel, a odpowiedź celu przestawi sesję, gdy zostanie przeczytana.
 - **Zdarzenia** (`RemoteEvent`), których piloty słuchają przez `subscribe`: `SessionsChanged`,
   `AgentReplied`, `SelectionMoved(from, quiet)`. Przy `quiet` (po `follow`) zegarek dostaje nowy
