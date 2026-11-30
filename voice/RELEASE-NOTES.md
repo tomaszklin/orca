@@ -4,6 +4,17 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 146 (2026-11-30)
+
+- Android Auto: nowy pierwszy ekran z zakładkami Sesje, Komputery i Czytanie.
+- Sesje mają kolorowe kółka z inicjałami, kolorowy stan (pracuje, czeka, skończyła) i przycisk ▶ do
+  czytania.
+- Zielony pływający mikrofon dyktuje do routera sesji, niebieski przycisk włącza i wstrzymuje
+  czytanie.
+- Zakładka Czytanie ma duże okrągłe przyciski: poprzednia, odtwórz/pauza, następna, stop,
+  auto-czytanie.
+- Ustawienia → Android Auto pokazują poziom Android Auto w aucie.
+
 ## Build 145 (2026-11-30)
 
 - Zegarek przełącza się na sesję, do której właśnie napisałeś: na telefonie, na komputerze albo
