@@ -2004,3 +2004,23 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
   (`selectRemoteSession(paneKey, show)`). Wyjątkiem jest moment, gdy telefon akurat mówi: wtedy po
   cichu. Czytana wiadomość przełącza zawsze po cichu.
 - Zegarek, który od startu Orki niczego nie wysłał, jest odnajdywany jak przy wyborze Puckiem.
+
+## Ekran w aucie z zakładkami, kolorami i pływającym mikrofonem (build 146, 2026-11-30)
+
+Właściciel: „zobacz, jak wygląda WhatsApp: ikony, sensowny układ, wiszący przycisk; u nas wszystko
+szare, ściana tekstu”. Car App Library podniesiona z 1.4.0 do 1.7.0 (stabilna). Zostaje kategoria
+`IOT`, bez udawania nawigacji (własne rysowanie jak w Mapy.cz wymaga kategorii `NAVIGATION`; właściciel
+uznał, że nowsze szablony wystarczą).
+
+- `CarHomeScreen.kt`: `HomeScreen` na `TabTemplate` (car API 6+): zakładki Sesje (router, potem sesje
+  z ostatnimi wiadomościami: okrągłe inicjały w kolorze stanu, stan kolorem, ▶ przy wierszu, od API 8
+  też ↩ odpowiedź), Komputery (kafelki z kółkami), Czytanie (`playerGrid`). Pływające przyciski:
+  zielony mikrofon (dyktowanie do routera), niebieski odtwórz/pauza. Wiersze zakładki są ustalane przy
+  jej wyborze, więc dane z telefonu to odświeżenie; ponowny wybór zakładki bierze nowe wiersze.
+- `CarArt`: kółka z ikoną i inicjały rysowane jako bitmapy (host ich nie wyszarza), kolory stanów
+  przez standardowe `CarColor` (host zawsze je przepuszcza). Kolor tylko w drugim wierszu: tytuł wiersza
+  koloru nie przyjmuje.
+- `CarPlayerScreen.kt`: duże okrągłe przyciski (`ITEM_SIZE_LARGE`, kształt koła; API 8), główny w kolorze.
+- Hosty poniżej API 6 dostają dawny `HostsScreen`. Poziom API zapisany przy otwarciu ekranu, widoczny
+  w Settings → Android Auto („Car API level”).
+- Makieta i porównanie dróg: odpowiedź w czacie z 2026-11-30 (poza repo).

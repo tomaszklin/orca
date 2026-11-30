@@ -81,6 +81,11 @@ class OrcaVoiceBackgroundModule : Module() {
       appContext.reactContext?.let { CarMediaBrowser.isEnabled(it) } ?: true
     }
 
+    /** The car API level Android Auto reported when Orca's screen last opened; 0: never. */
+    Function("carApiLevel") {
+      appContext.reactContext?.getSharedPreferences(CAR_PREFS, android.content.Context.MODE_PRIVATE)?.getInt(CAR_API_LEVEL, 0) ?: 0
+    }
+
     Function("setCarMediaEnabled") { on: Boolean ->
       appContext.reactContext?.let { CarMediaBrowser.setEnabled(it, on) }
     }

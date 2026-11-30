@@ -47,8 +47,17 @@ class OrcaCarSession : Session() {
     })
   }
 
-  override fun onCreateScreen(intent: Intent): Screen = HostsScreen(carContext)
+  // Tabs, floating buttons and colours from car API 6 (owner, 2026-11-30); the plain list before.
+  // The level is kept for the phone's Android Auto settings, which show it.
+  override fun onCreateScreen(intent: Intent): Screen {
+    val level = carContext.carAppApiLevel
+    carContext.getSharedPreferences(CAR_PREFS, android.content.Context.MODE_PRIVATE).edit().putInt(CAR_API_LEVEL, level).apply()
+    return if (level >= 6) HomeScreen(carContext) else HostsScreen(carContext)
+  }
 }
+
+internal const val CAR_PREFS = "orca_car"
+internal const val CAR_API_LEVEL = "apiLevel"
 
 internal fun action(title: String, onClick: () -> Unit): Action =
   Action.Builder().setTitle(title).setOnClickListener { onClick() }.build()
@@ -65,11 +74,11 @@ private fun readerAction(carContext: CarContext): Action {
     .setOnClickListener { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }.build()
 }
 
-private fun firstLines(text: String?, count: Int, max: Int): List<String> =
+internal fun firstLines(text: String?, count: Int, max: Int): List<String> =
   text.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(count)
     .map { if (it.length > max) it.take(max - 1) + "…" else it }.toList()
 
-private fun sessionStatus(session: SessionHub.Session?): String = when {
+internal fun sessionStatus(session: SessionHub.Session?): String = when {
   session == null -> CarWords.ended
   session.paneKey == SessionHub.live -> "${CarWords.state(session.state)} · ${CarWords.liveOn}"
   else -> CarWords.state(session.state)
@@ -226,7 +235,11 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
     )
     if (messages.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noMessage).build())
     messages.forEach { message ->
-      val row = Row.Builder().setTitle(messageLabel(message))
+      val row = Row.Builder().setTitle(messageLabel(message)).setImage(
+        if (message.fromUser) CarArt.initials(CarWords.you, 0xFFC9CDD4)
+        else CarArt.round(carContext, R.drawable.orca_car_chat, CarArt.Look.MAIN),
+        Row.IMAGE_TYPE_SMALL
+      )
       val lines = firstLines(message.snippet, 2, 160)
       if (lines.isEmpty()) row.addText(CarWords.noMessage) else lines.forEach { row.addText(it) }
       row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }

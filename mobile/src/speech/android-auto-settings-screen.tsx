@@ -14,6 +14,7 @@ export default function AndroidAutoSettingsScreen() {
   const router = useRouter()
   const native = voiceNativeModule()
   const [player, setPlayer] = useState(() => native?.isCarMediaEnabled() ?? true)
+  const level = native?.carApiLevel?.() ?? 0
   return (
     <SettingsScreen title="Android Auto" onBack={() => router.back()}>
       <SettingsSection
@@ -36,6 +37,12 @@ export default function AndroidAutoSettingsScreen() {
             />
           }
         />
+      </SettingsSection>
+      <SettingsSection
+        title="ANDROID AUTO"
+        footer="Reported by Android Auto when Orca's car screen opens. Tabs and the floating microphone need 6, round buttons and two buttons per row 8."
+      >
+        <ListRow title="Car API level" subtitle={level > 0 ? String(level) : 'Not seen yet'} />
       </SettingsSection>
     </SettingsScreen>
   )
