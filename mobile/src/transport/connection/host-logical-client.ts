@@ -19,6 +19,7 @@ import {
   backgroundReadingActive,
   subscribeBackgroundReading
 } from '../../speech/background-reading-state'
+import { followSentMessages } from '../../speech/remote-follow'
 import { readvertiseOnPageChange } from './mobile-runtime-capability-negotiation'
 
 export function openHostLogicalClient(host: HostProfile, onLog: ConnectionLogSink): RpcClient {
@@ -33,6 +34,8 @@ export function openHostLogicalClient(host: HostProfile, onLog: ConnectionLogSin
   if (Platform.OS === 'web') {
     return logical
   }
+  // Orca Voice fork: a message sent from here makes its session the remotes' current one.
+  followSentMessages(host.id, logical)
 
   setHostReachesOffLan(host.id, host.relay !== undefined || isTailscaleEndpoint(host.endpoint))
   const endpointLifecycle = startMobileEndpointLifecycle(logical, host, onLog)

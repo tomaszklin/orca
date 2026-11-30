@@ -1,3 +1,4 @@
+import { followReadText } from '../speech/remote-follow'
 import { speakReply } from '../speech/reply-speaker'
 
 /** Orca Voice fork: reads a chat reply aloud. */
@@ -9,7 +10,11 @@ export type ReplySpeech = {
 
 const shellSpeech: ReplySpeech = {
   canSpeak: true,
-  speak: (id, markdown) => speakReply(id, markdown, 'interrupt')
+  speak: (id, markdown) => {
+    // The remotes then reply to the session of the message read (owner, 2026-11-30).
+    followReadText(markdown)
+    speakReply(id, markdown, 'interrupt')
+  }
 }
 
 /** Native side: the shell's own TTS, directly. The page sibling goes through the bridge. */
