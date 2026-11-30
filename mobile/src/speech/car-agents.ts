@@ -23,6 +23,9 @@ import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
 import { isRouterPane, routeFromVoice, withRouters } from './voice-router'
 
+// The auto-reader reaches it here, beside the other remotes' hooks it uses.
+export { followingSession } from './remote-follow'
+
 // Orca Voice fork: what Orca's Android Auto screens show (OrcaCarApp.kt, CarMediaBrowser.kt), and their requests.
 
 const HOST_NAMES_EVERY_MS = 60_000

@@ -61,8 +61,12 @@ sealed interface RemoteEvent {
   /** An agent replied: a new message tops the list of recent ones. */
   data object AgentReplied : RemoteEvent
 
-  /** The remote named [from] moved the selection; the other remotes show the new one. */
-  data class SelectionMoved(val from: String) : RemoteEvent
+  /**
+   * The remote named [from] moved the selection; the other remotes show the new one. [quiet]: it
+   * followed a sent or read message ([RemoteHub.follow]), so the watch takes it without restarting
+   * its player, which would hold up the reading.
+   */
+  data class SelectionMoved(val from: String, val quiet: Boolean = false) : RemoteEvent
 }
 
 /** Where a recorded reply goes. */
@@ -136,6 +140,21 @@ object RemoteHub {
   /** The session the watch shows, which the Puck and the headset then reply to. */
   fun select(paneKey: String) {
     selectedKey = paneKey
+  }
+
+  /**
+   * The selection follows what the owner just did (owner, 2026-11-30): a message sent to a session,
+   * or one read aloud from it, makes that session the current one, so the next reply from the Puck,
+   * the watch or the headset goes there. A router stays out: it picks its own target, whose answer
+   * then moves the selection when it is read.
+   */
+  fun follow(context: Context, paneKey: String, from: String) {
+    if (paneKey == selectedKey) return
+    val session = choices().firstOrNull { it.paneKey == paneKey } ?: return
+    if (session.router) return
+    selectedKey = paneKey
+    log(context, "$from → current session: ${session.title}")
+    publish(RemoteEvent.SelectionMoved(from, quiet = true))
   }
 
   private fun choices() = SessionHub.sessions.filter { it.canReply }.take(MAX_SESSIONS)
@@ -247,7 +266,10 @@ object RemoteHub {
       is RemoteCommand.Reader -> ReadAloudControls.send(command.control, from)
       is RemoteCommand.ReadMessage -> SessionHub.read(command.paneKey, command.messageId)
       is RemoteCommand.FollowLive -> SessionHub.setLive(command.paneKey, command.announce)
-      is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text, command.done)
+      is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text) { ok, message ->
+        if (ok) follow(context, command.paneKey, from)
+        command.done(ok, message)
+      }
       is RemoteCommand.NewSession ->
         SessionHub.newSession(command.hostId, command.project, command.announce, command.done)
     }

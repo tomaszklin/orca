@@ -99,6 +99,12 @@ class OrcaVoiceBackgroundModule : Module() {
 
     Function("isRemoteTest") { RemoteHub.testMode }
 
+    /** The reader started a message from this session: it becomes the remotes' current one. */
+    Function("selectRemoteSession") { paneKey: String ->
+      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, "Czytnik") }
+      Unit
+    }
+
     /** Which command each remote gesture runs (Remote controls screen): { "puck.click": "read-last", … }. */
     Function("getRemoteGestures") {
       appContext.reactContext?.let { RemoteGestures.all(it) } ?: RemoteGestures.DEFAULTS

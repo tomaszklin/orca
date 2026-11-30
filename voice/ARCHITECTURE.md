@@ -151,8 +151,14 @@ do wybranej sesji.
   - dla ekranów auta: `Reader(control)`, `ReadMessage(paneKey, messageId)`, `FollowLive(paneKey)`,
     `SendReply(paneKey, text)`, `NewSession(hostId, project)`.
 - **Stan**, który piloty czytają: `selected()`, `select(paneKey)`, `recording`, `busy`, `talking`.
+- **Wybrana sesja idzie za właścicielem** (`follow`, od buildu 139):
+  - wysłana odpowiedź (zegarek, Puck, słuchawki, auto) ustawia sesję, do której poszła;
+  - wiadomość czytana na głos ustawia swoją sesję, gdy się zaczyna (`speech/remote-follow.ts`,
+    most `selectRemoteSession`);
+  - router zostaje poza tym, bo sam wybiera cel, a odpowiedź celu przestawi sesję, gdy zostanie przeczytana.
 - **Zdarzenia** (`RemoteEvent`), których piloty słuchają przez `subscribe`: `SessionsChanged`,
-  `AgentReplied`, `SelectionMoved(from)`. Rdzeń nie zna pilotów po nazwie.
+  `AgentReplied`, `SelectionMoved(from, quiet)`. Przy `quiet` (po `follow`) zegarek dostaje nowy
+  wybór bez restartu odtwarzacza, który wstrzymywałby czytanie. Rdzeń nie zna pilotów po nazwie.
 - **Usługi**: `log` (jeden dziennik, ekran „Remote controls”), `testMode` i `onlyLogged` (tryb testu),
   `say` (własny głos pilotów, silnik w `RemoteVoice.kt`).
 - **Gesty** (`RemoteGestures.kt`): co robi każdy gest Pucka i przytrzymanie słuchawek, ustawiane na

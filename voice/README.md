@@ -1948,3 +1948,19 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
   - nowe menu ustawień i wiersz wersji;
   - ekrany auta, Puck, zegarek i słuchawki (R8 mógłby coś wyciąć);
   - aktualizacja przez Orkę.
+
+## Bieżąca sesja idzie za wysłaną i czytaną wiadomością (build 139, 2026-11-30)
+
+- Prośba właściciela: po wysłaniu wiadomości i po przeczytaniu wiadomości na głos ta sesja ma być
+  bieżąca dla pilotów, żeby od razu do niej odpowiadać. Ekrany auta nie idą za tą sesją (właściciel:
+  „nie podpinaj na razie”). Odpowiedź wysłana z auta i wiadomość czytana z auta też ją przestawiają.
+- `RemoteHub.follow(paneKey, from)` ustawia wybraną sesję. Router zostaje poza tym. Zdarzenie
+  `SelectionMoved(from, quiet = true)` przesuwa zegarek bez restartu jego odtwarzacza.
+- Wysłanie: odpowiedź głosem z zegarka, Pucka albo słuchawek (`VoiceReply`) i odpowiedź z auta
+  (`SendReply`), po potwierdzeniu wysłania.
+- Czytanie: czytanie automatyczne i czytanie na życzenie pilota albo auta (`readForCar`).
+  - Sesja zmienia się, gdy wiadomość się zaczyna, a nie gdy czeka w kolejce
+    (`speech/remote-follow.ts`, most `selectRemoteSession`).
+  - Przycisk Read w czacie jej nie zmienia, bo nie zna klucza sesji.
+- Wiadomość wpisana w czacie na telefonie przestawia sesję dopiero wtedy, gdy przeczytana zostanie
+  odpowiedź agenta.

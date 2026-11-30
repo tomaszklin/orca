@@ -42,8 +42,11 @@ object GarminRemote : Remote {
         when (event) {
           RemoteEvent.SessionsChanged -> sessionsChanged()
           // The Puck chose: the watch shows it too. The watch's own choice comes from the watch.
-          is RemoteEvent.SelectionMoved -> {
-            if (event.from != name) showSelected()
+          // A selection that followed a sent or read message moves the watch without a restart.
+          is RemoteEvent.SelectionMoved -> when {
+            event.from == name -> Unit
+            event.quiet -> followSelected()
+            else -> showSelected()
           }
           RemoteEvent.AgentReplied -> Unit
         }
@@ -268,6 +271,16 @@ object GarminRemote : Remote {
       sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
       RemoteHub.log(context, "Puck selection to watch: $index")
       send(context, mapOf("sessions" to sentList, "current" to index, "show" to 1))
+    }
+  }
+
+  /** The current session followed a message: the watch selects it, its player left as it is. */
+  private fun followSelected() {
+    val context = appContext ?: return
+    main.post {
+      if (watch != null && System.currentTimeMillis() - watchSeenAt < WATCH_ACTIVE_MS) {
+        sendSessions(context, select = true)
+      }
     }
   }
 

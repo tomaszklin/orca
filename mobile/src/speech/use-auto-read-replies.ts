@@ -14,7 +14,7 @@ import { useAutoReadRepliesPreference } from './auto-read-preference'
 import { useBackgroundReadingPreference, useBackgroundReadingService } from './background-reading'
 import { backgroundReadingActive } from './background-reading-state'
 import { createChatMessageFeeds, type FeedSpeak } from './chat-message-feeds'
-import { carLetsRead, publishCarData, useCarControls } from './car-agents'
+import { carLetsRead, followingSession, publishCarData, useCarControls } from './car-agents'
 import {
   chimeBeforeMessage,
   projectNameIntro,
@@ -182,7 +182,8 @@ export function useAutoReadReplies(): void {
         lastRead = { project, at: now }
         return said
       }
-      speakReply(id, text, 'queue', intro)
+      // The remotes then reply to this session (owner, 2026-11-30).
+      speakReply(id, text, 'queue', followingSession(paneKey, intro))
     }
     const readsEveryMessage = () =>
       readScopeRef.current === 'all' ||

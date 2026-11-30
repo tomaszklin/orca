@@ -112,6 +112,8 @@ export type VoiceNativeModule = {
   getRemoteGestures(): Record<string, string>
   /** False for a gesture or a command this build does not know. */
   setRemoteGesture(gesture: string, command: string): boolean
+  /** The reader started a message from this session: the remotes' current one (RemoteHub.follow). */
+  selectRemoteSession(paneKey: string): void
   isCarMediaEnabled(): boolean
   /** Off: the player is gone from the car until it is turned on again. */
   setCarMediaEnabled(on: boolean): void

@@ -1,5 +1,6 @@
 import { readCarHistory, wholeCarMessage, type CarHistoryMessage } from './car-history'
 import { carMessages, carSessions, carSnippet, clientOf, type HostClient } from './car-sessions'
+import { followReadSession } from './remote-follow'
 import { speakReply } from './reply-speaker'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
@@ -84,7 +85,9 @@ export async function readForCar(
     logSpeechEvent(`car read without a message: ${pane ?? messageId}`)
     return
   }
-  speakReply(`car:${messageId ?? pane}@${Date.now()}`, message, 'interrupt', {
-    title: target?.project ?? null
+  // Decided when it starts: the remotes then reply to this session (owner, 2026-11-30).
+  speakReply(`car:${messageId ?? pane}@${Date.now()}`, message, 'interrupt', () => {
+    followReadSession(pane)
+    return { title: target?.project ?? null }
   })
 }
