@@ -218,6 +218,11 @@ class OrcaVoiceBackgroundModule : Module() {
       UpdateInstaller.openInstaller(context)
     }
 
+    Function("downloadedUpdateUrl") {
+      val context = appContext.reactContext ?: return@Function null
+      UpdateInstaller.downloadedUrl(context)
+    }
+
     Function("canInstallUpdates") {
       val context = appContext.reactContext ?: return@Function false
       UpdateInstaller.canInstall(context)

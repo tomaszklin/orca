@@ -1968,3 +1968,20 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
     sesji pilotów.
   - Przycisk Read przestawia sesję czytanej wiadomości. Szuka jej po treści wśród wiadomości, które
     obsłużyło czytanie automatyczne. Starej wiadomości, której tam nie ma, nie znajdzie.
+
+## Aktualizacja pobiera się sama, wersja na pierwszym ekranie ustawień (build 144, 2026-11-30)
+
+- Prośba właściciela: po scaleniu z Orką 1.4.282 wiersz wersji był tylko w Settings → About, a w menu
+  głównym About pokazywało wersję Orki (`0.0.x`), nie nasz build. Aktualizacja miała się pobierać sama.
+- **Settings:** wiersz „Orca build N” z aktualizacją wrócił na pierwszy ekran (`app/settings.tsx`,
+  `SettingsAppUpdateSection`, tytuł `installedBuildTitle`). About go już nie ma.
+- **Pobieranie w tle:** gdy sprawdzanie (start, Settings, powrót do Orki co godzinę) znajdzie nowszy
+  build, `voiceUpdateInstaller.download(url)` pobiera go bez dotknięcia (`app-update-runtime.ts`).
+  - Status ma wtedy `quiet: true`: nakładka się nie pokazuje, instalator się nie otwiera, bo instalacja
+    restartuje Orkę i przerwałaby czytanie albo dyktowanie.
+  - Po pobraniu: powiadomienie „Update downloaded, Tap to install”, a karta na ekranie głównym i wiersz
+    w Settings instalują od razu, bez czekania (Shizuku).
+  - Dotknięcie w trakcie pobierania pokazuje nakładkę i instaluje zaraz po pobraniu.
+  - Pobiera tylko, gdy Orka może instalować (Shizuku albo zgoda); nie otwiera ekranu zgody sam.
+- **Po restarcie bez instalacji** nie pobiera drugi raz: `UpdateInstaller.kt` zapisuje adres obok APK
+  (`update-url.txt`), a `downloadedUpdateUrl()` go zwraca.

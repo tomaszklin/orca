@@ -85,6 +85,8 @@ export type VoiceNativeModule = {
   installUpdate(url: string): boolean
   /** Opens the system installer on the downloaded update; false when it could not. */
   openUpdateInstaller(): boolean
+  /** The address of the update downloaded in full and waiting to install, or null. */
+  downloadedUpdateUrl(): string | null
   /** Whether Android lets Orca open the installer; the user allows that once per app. */
   canInstallUpdates(): boolean
   /** The system screen with Orca's "Install unknown apps" switch; false when it did not open. */

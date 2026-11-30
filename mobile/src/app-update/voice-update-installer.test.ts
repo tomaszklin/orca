@@ -13,6 +13,7 @@ function harness(opts: { allowed?: boolean; moduleMissing?: boolean } = {}) {
     openUpdateInstaller: vi.fn(() => true),
     canInstallUpdates: vi.fn(() => state.allowed),
     openInstallPermission: vi.fn(() => true),
+    downloadedUpdateUrl: vi.fn((): string | null => null),
     addListener: vi.fn(
       (_event: 'onUpdateDownload', listener: (payload: UpdateDownloadEvent) => void) => {
         emit = listener
@@ -150,6 +151,65 @@ describe('the in-app update', () => {
     h.done()
     h.installer.dismiss()
     expect(h.installer.getStatus()).toEqual({ phase: 'idle' })
+  })
+
+  it('downloads a found build on its own and leaves the install to a tap', () => {
+    const h = harness()
+    h.installer.download(URL_A)
+    expect(h.installer.getStatus()).toEqual({
+      phase: 'downloading',
+      url: URL_A,
+      percent: 0,
+      quiet: true
+    })
+    h.installer.download(URL_A)
+    h.done()
+    expect(h.installer.getStatus()).toEqual({ phase: 'ready', url: URL_A, quiet: true })
+    expect(h.native.openUpdateInstaller).not.toHaveBeenCalled()
+    h.installer.download(URL_A)
+    expect(h.native.installUpdate).toHaveBeenCalledTimes(1)
+    h.installer.install(URL_A)
+    expect(h.installer.getStatus()).toEqual({ phase: 'ready', url: URL_A })
+    expect(h.native.openUpdateInstaller).toHaveBeenCalledTimes(1)
+    expect(h.native.installUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('installs a background download as soon as it ends once the user tapped', () => {
+    const h = harness()
+    h.installer.download(URL_A)
+    h.installer.install(URL_A)
+    expect(h.installer.getStatus()).toEqual({ phase: 'downloading', url: URL_A, percent: 0 })
+    h.done()
+    expect(h.native.openUpdateInstaller).toHaveBeenCalledTimes(1)
+  })
+
+  it('reuses a download from before a restart', () => {
+    const h = harness()
+    h.native.downloadedUpdateUrl.mockReturnValue(URL_A)
+    h.installer.download(URL_A)
+    expect(h.native.installUpdate).not.toHaveBeenCalled()
+    expect(h.installer.getStatus()).toEqual({ phase: 'ready', url: URL_A, quiet: true })
+  })
+
+  it('does not download on its own without the right to install', () => {
+    const h = harness({ allowed: false })
+    h.installer.download(URL_A)
+    expect(h.native.installUpdate).not.toHaveBeenCalled()
+    expect(h.native.openInstallPermission).not.toHaveBeenCalled()
+  })
+
+  it('retries a failed background download on the next check', () => {
+    const h = harness()
+    h.installer.download(URL_A)
+    h.fail('HTTP 502')
+    expect(h.installer.getStatus()).toEqual({
+      phase: 'failed',
+      url: URL_A,
+      message: 'HTTP 502',
+      quiet: true
+    })
+    h.installer.download(URL_A)
+    expect(h.native.installUpdate).toHaveBeenCalledTimes(2)
   })
 
   it('falls back to the browser only without the native module', () => {

@@ -116,6 +116,7 @@ object UpdateInstaller {
   const val EXTRA_URL = "url"
   private const val CHANNEL_ID = "orca-voice-updates"
   private const val RELAUNCH_MARKER = "relaunch"
+  private const val URL_FILE = "update-url.txt"
   @Volatile private var running = false
 
   /** Called with `progress` and a percent, then with `done`, or `failed` and a message. */
@@ -229,6 +230,7 @@ object UpdateInstaller {
   fun installPushed(context: Context, pushed: File): Boolean {
     if (!pushed.isFile || !ShizukuInstall.usable(context)) return false
     updatesDir(context).mkdirs()
+    File(updatesDir(context), URL_FILE).delete()
     pushed.copyTo(apkFile(context), overwrite = true)
     pushed.delete()
     return openInstaller(context)
@@ -337,6 +339,13 @@ object UpdateInstaller {
     if (!partial.renameTo(apkFile(context))) {
       throw IOException("Could not save the update")
     }
+    File(dir, URL_FILE).writeText(url)
+  }
+
+  /** The address of the build downloaded in full and not installed yet, so JS need not fetch it again. */
+  fun downloadedUrl(context: Context): String? {
+    if (running || !apkFile(context).isFile) return null
+    return runCatching { File(updatesDir(context), URL_FILE).readText() }.getOrNull()?.takeIf { it.isNotBlank() }
   }
 
   private fun notificationManager(context: Context) =

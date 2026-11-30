@@ -4,22 +4,24 @@ export type VoiceUpdateStatus =
   | { phase: 'idle' }
   /** Waiting for the user to allow Orca to install apps, in the system screen. */
   | { phase: 'allow'; url: string }
-  | { phase: 'downloading'; url: string; percent: number }
+  /** `quiet`: fetched on its own after a check, so nothing shows over the app until a tap. */
+  | { phase: 'downloading'; url: string; percent: number; quiet?: true }
   /** On the phone; the installer is open or opens next, and can be reopened if it was dismissed. */
-  | { phase: 'ready'; url: string }
-  | { phase: 'failed'; url: string; message: string }
+  | { phase: 'ready'; url: string; quiet?: true }
+  | { phase: 'failed'; url: string; message: string; quiet?: true }
 
 const IDLE: VoiceUpdateStatus = { phase: 'idle' }
 
 type UpdateNative = Pick<
   VoiceNativeModule,
   'installUpdate' | 'openUpdateInstaller' | 'canInstallUpdates' | 'openInstallPermission'
-> & {
-  addListener(
-    event: 'onUpdateDownload',
-    listener: (payload: UpdateDownloadEvent) => void
-  ): { remove(): void }
-}
+> &
+  Partial<Pick<VoiceNativeModule, 'downloadedUpdateUrl'>> & {
+    addListener(
+      event: 'onUpdateDownload',
+      listener: (payload: UpdateDownloadEvent) => void
+    ): { remove(): void }
+  }
 
 export type VoiceUpdateInstallerDeps = {
   native: () => UpdateNative | null
@@ -75,13 +77,22 @@ export function createVoiceUpdateInstaller(deps: VoiceUpdateInstallerDeps) {
         return
       }
       const { url } = status
+      const quiet = status.quiet ? { quiet: true as const } : {}
       if (event === 'progress') {
-        publish({ phase: 'downloading', url, percent: percent ?? 0 })
+        publish({ phase: 'downloading', url, percent: percent ?? 0, ...quiet })
       } else if (event === 'failed') {
-        publish({ phase: 'failed', url, message: message ?? "Couldn't download the update" })
+        publish({
+          phase: 'failed',
+          url,
+          message: message ?? "Couldn't download the update",
+          ...quiet
+        })
       } else {
-        publish({ phase: 'ready', url })
-        openInstaller(native, url)
+        publish({ phase: 'ready', url, ...quiet })
+        // Why not a quiet one: installing restarts Orca, which would cut off reading or dictation.
+        if (!status.quiet) {
+          openInstaller(native, url)
+        }
       }
     })
     deps.subscribeForeground(() => {
@@ -102,9 +113,16 @@ export function createVoiceUpdateInstaller(deps: VoiceUpdateInstallerDeps) {
     }
     wire(native)
     if (status.phase === 'downloading') {
+      // A tap on a quiet download shows it, and installs when it ends.
+      if (status.quiet) {
+        publish({ phase: 'downloading', url: status.url, percent: status.percent })
+      }
       return
     }
     if (status.phase === 'ready' && status.url === url) {
+      if (status.quiet) {
+        publish({ phase: 'ready', url })
+      }
       openInstaller(native, url)
       return
     }
@@ -120,8 +138,35 @@ export function createVoiceUpdateInstaller(deps: VoiceUpdateInstallerDeps) {
     )
   }
 
+  /**
+   * Orca Voice fork: a newer build a check found is fetched without a tap (owner, 2026-11-30).
+   * It stays out of sight; the update card, Settings or the notification then install it at once.
+   */
+  function download(url: string): void {
+    const native = deps.native()
+    if (native === null || !native.canInstallUpdates()) {
+      return
+    }
+    wire(native)
+    if (status.phase === 'downloading' || status.phase === 'allow') {
+      return
+    }
+    if (status.phase === 'ready' && status.url === url) {
+      return
+    }
+    // Why: a download from before a restart is still on the phone; 60 MB again would be waste.
+    if (native.downloadedUpdateUrl?.() === url) {
+      publish({ phase: 'ready', url, quiet: true })
+      return
+    }
+    if (native.installUpdate(url)) {
+      publish({ phase: 'downloading', url, percent: 0, quiet: true })
+    }
+  }
+
   return {
     install,
+    download,
     /** Hides a finished or failed update; a download in progress has nothing to dismiss. */
     dismiss(): void {
       if (status.phase !== 'downloading') {

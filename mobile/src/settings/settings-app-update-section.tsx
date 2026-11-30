@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   appUpdateChecker,
   canCheckForAppUpdates,
+  installedBuildTitle,
   installedVersionLabel,
   openAppUpdate,
   useAppUpdateState
@@ -25,6 +26,7 @@ export function SettingsAppUpdateSection() {
   return (
     <AppUpdateSettingsRows
       installedVersion={installedVersionLabel}
+      title={installedBuildTitle}
       available={state.available}
       lastCheckedAt={state.lastCheckedAt}
       checkStatus={checkStatus}

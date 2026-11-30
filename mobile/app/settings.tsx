@@ -2,6 +2,7 @@ import { Linking } from 'react-native'
 import { useRouter } from 'expo-router'
 import SettingsMenuScreen from '../src/settings/settings-menu-screen'
 import { PendingCredentialCleanupCard } from '../src/settings/pending-credential-cleanup-card'
+import { SettingsAppUpdateSection } from '../src/settings/settings-app-update-section'
 import { installedAppVersion, useAppUpdateState } from '../src/app-update/app-update-runtime'
 import { useMobileTranslation } from '../src/i18n/use-mobile-translation'
 
@@ -20,6 +21,8 @@ export default function NativeSettingsRoute() {
       }
     >
       <PendingCredentialCleanupCard />
+      {/* Orca Voice fork: the build and its update on the first Settings screen, not under About. */}
+      <SettingsAppUpdateSection />
     </SettingsMenuScreen>
   )
 }

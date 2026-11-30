@@ -29,6 +29,8 @@ function versionRowValue(
 
 export function AppUpdateSettingsRows(props: {
   installedVersion: string | null
+  /** Orca Voice fork: the row's own title ("Orca build 143") instead of "Version …". */
+  title?: string | null
   available: KnownAppUpdate | null
   lastCheckedAt: number | null
   checkStatus: AppUpdateCheckRowStatus
@@ -39,7 +41,8 @@ export function AppUpdateSettingsRows(props: {
   const styles = useThemedStyles(stylesSheet)
   const { available, onUpdate, onCheck } = props
   const checking = props.checkStatus === 'checking'
-  const label = props.installedVersion ? `Version ${props.installedVersion}` : 'Version'
+  const label =
+    props.title ?? (props.installedVersion ? `Version ${props.installedVersion}` : 'Version')
   const value = versionRowValue(props.checkStatus, available, props.lastCheckedAt)
   return (
     <SettingsSection>

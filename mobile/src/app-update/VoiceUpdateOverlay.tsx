@@ -22,7 +22,8 @@ export function VoiceUpdateOverlay(): React.JSX.Element | null {
   const colors = useMobileColors()
   const status = useVoiceUpdateStatus()
   const insets = useSafeAreaInsets()
-  if (status.phase === 'idle') {
+  // A quiet update shows in the update card, Settings and the notification instead.
+  if (status.phase === 'idle' || ('quiet' in status && status.quiet)) {
     return null
   }
   const layer = [styles.layer, { bottom: insets.bottom + spacing.md }]

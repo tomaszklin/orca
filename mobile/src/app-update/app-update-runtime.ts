@@ -23,7 +23,7 @@ import {
   voiceBuildLabel,
   voiceBuildUpdateSource
 } from './voice-build-update-source'
-import { installVoiceUpdate } from './voice-update-install'
+import { installVoiceUpdate, voiceUpdateInstaller } from './voice-update-install'
 
 // expoConfig is embedded binary manifest because app does not use expo-updates; SDK 55 removed nativeAppVersion. Revisit version source if adopting OTA updates.
 export const installedAppVersion: string | null = Constants.expoConfig?.version ?? null
@@ -31,6 +31,11 @@ export const installedAppVersion: string | null = Constants.expoConfig?.version 
 // Orca Voice fork: a build that carries its build number updates from the home server instead.
 const extraVoiceBuild: unknown = Constants.expoConfig?.extra?.voiceBuild
 const voiceBuild = typeof extraVoiceBuild === 'string' && extraVoiceBuild ? extraVoiceBuild : null
+
+/** Settings' version row on our builds: "Orca build 143". */
+export const installedBuildTitle: string | null = voiceBuild
+  ? `Orca ${voiceBuildLabel(voiceBuild)}`
+  : null
 
 /** What Settings shows as the installed version: "0.0.59 (build 45)" on our builds. */
 export const installedVersionLabel: string | null =
@@ -95,6 +100,17 @@ export const appUpdateChecker = createAppUpdateChecker({
   saveCheck: saveAppUpdateCheck,
   saveDismissedVersion: saveDismissedAppUpdateVersion
 })
+
+// Orca Voice fork: a newer build downloads by itself as soon as a check finds it (owner,
+// 2026-11-30); one tap or the notification then installs it.
+if (voiceBuild) {
+  appUpdateChecker.subscribe(() => {
+    const available = appUpdateChecker.getSnapshot().available
+    if (available && isVoiceUpdateUrl(available.url)) {
+      voiceUpdateInstaller.download(available.url)
+    }
+  })
+}
 
 export function useAppUpdateState(): AppUpdateState {
   return useSyncExternalStore(appUpdateChecker.subscribe, appUpdateChecker.getSnapshot)
