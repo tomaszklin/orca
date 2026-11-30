@@ -9,7 +9,6 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.Session
-import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
@@ -94,10 +93,6 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
 class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val openedAt = System.currentTimeMillis()
   private val main = Handler(Looper.getMainLooper())
-  // The latest sessions lead the list, so a reply is the third step, not the fifth (owner,
-  // 2026-11-29). Their rows are named by place, so a new session is a refresh, not another step;
-  // how many is fixed once the data comes.
-  private var latestCount: Int? = null
 
   override fun onGetTemplate(): Template {
     // Loading until the phone's first data, so its arrival is a refresh, not another step.
@@ -108,23 +103,9 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
     val list = ItemList.Builder()
     list.addItem(routerRow(SessionHub.sessions.firstOrNull { it.router }))
     list.addItem(
-      Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(SessionHub.recent.size)).setBrowsable(true)
+      Row.Builder().setTitle(CarWords.recent).addText(CarWords.count(SessionHub.recent.distinctBy { it.paneKey }.size)).setBrowsable(true)
         .setOnClickListener { screenManager.push(RecentScreen(carContext)) }.build()
     )
-    val latest = latestCount ?: latestRows().also { latestCount = it }
-    val others = SessionHub.sessions.filter { !it.router }
-    LATEST.take(latest).forEachIndexed { index, place ->
-      val session = others.getOrNull(index)
-      val row = Row.Builder().setTitle(place())
-      if (session == null) {
-        row.addText(CarWords.noSessions)
-      } else {
-        row.addText("${session.title} · ${session.project}")
-        row.addText(listOfNotNull(sessionStatus(session), firstLines(session.snippet, 1, 120).firstOrNull()).joinToString(" · "))
-        row.setBrowsable(true).setOnClickListener { screenManager.push(SessionScreen(carContext, session.paneKey, session.title)) }
-      }
-      list.addItem(row.build())
-    }
     SessionHub.hosts.forEach { host ->
       val sessions = SessionHub.sessions.filter { it.hostId == host.id }
       val text = if (!host.connected) CarWords.disconnected
@@ -150,19 +131,8 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .setOnClickListener { screenManager.push(ReplyScreen(carContext, router.paneKey, router.title)) }.build()
   }
 
-  // As many latest sessions as fit beside the router, Recent and the computers in the car's list:
-  // 1 to 3.
-  private fun latestRows(): Int {
-    val limit = if (carContext.carAppApiLevel < 2) LIST_LIMIT else runCatching {
-      carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-    }.getOrDefault(LIST_LIMIT)
-    return (limit - 2 - SessionHub.hosts.size.coerceAtLeast(1)).coerceIn(1, LATEST.size)
-  }
-
   private companion object {
     const val WAIT_MS = 6_000L
-    const val LIST_LIMIT = 6
-    val LATEST = listOf({ CarWords.latestSession }, { CarWords.previousSession }, { CarWords.earlierSession })
   }
 }
 
@@ -294,21 +264,28 @@ class HistoryScreen(carContext: CarContext, private val paneKey: String, private
   }
 }
 
+/**
+ * The sessions with the latest messages, newest first, one row each (owner, 2026-11-30: the first
+ * screen keeps no "latest session" rows; this list is where the latest sessions are). A row opens
+ * its session, so a reply is the fourth step.
+ */
 class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
-  private val opened = SessionHub.recent
+  private val opened = SessionHub.recent.distinctBy { it.paneKey }
   private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noRecent)
     opened.forEach { recent ->
-      // Which session it is from (owner, 2026-11-29); the project and the time below.
       val session = SessionHub.session(recent.paneKey)
-      list.addItem(
-        Row.Builder().setTitle(session?.title ?: recent.project)
-          .addText("${recent.project} · ${time.format(Date(recent.at))}")
-          .addText(firstLines(recent.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
-          .setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(recent.paneKey, recent.id), CarRemote.name) }.build()
-      )
+      val row = Row.Builder().setTitle(session?.title ?: recent.project)
+        .addText("${recent.project} · ${time.format(Date(recent.at))}")
+        .addText(firstLines(recent.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
+      if (session != null) {
+        row.setBrowsable(true).setOnClickListener { screenManager.push(SessionScreen(carContext, session.paneKey, session.title)) }
+      } else {
+        row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(recent.paneKey, recent.id), CarRemote.name) }
+      }
+      list.addItem(row.build())
     }
     return ListTemplate.Builder().setTitle(CarWords.recent).setHeaderAction(Action.BACK).setSingleList(list.build())
       .setActionStrip(listStrip { RecentScreen(carContext) }).build()
@@ -366,9 +343,6 @@ internal object CarWords {
   val send get() = say("Wyślij", "Send")
   val sending get() = say("Wysyłam…", "Sending…")
   val finishing get() = say("Kończę słuchanie…", "Finishing…")
-  val latestSession get() = say("Ostatnia sesja", "Latest session")
-  val previousSession get() = say("Poprzednia sesja", "Previous session")
-  val earlierSession get() = say("Wcześniejsza sesja", "Earlier session")
   val router get() = say("Router sesji", "Session router")
   val noRouter get() = say("Brak czatu SessionRouter na komputerze.", "No SessionRouter chat on the computer.")
   val sayFirst get() = say("Najpierw powiedz odpowiedź.", "Say your reply first.")
