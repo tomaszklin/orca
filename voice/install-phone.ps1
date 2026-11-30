@@ -29,6 +29,11 @@ if (-not (Get-Command adb -ErrorAction SilentlyContinue)) {
     exit 0
 }
 
+# Serwer adb zostaje w tle i trzyma folder, z którego go uruchomiono. Uruchomiony z folderu projektu
+# nie dał zmienić jego nazwy (2026-11-30), więc startuje z folderu tymczasowego.
+Push-Location ([IO.Path]::GetTempPath())
+try { adb start-server 2>$null | Out-Null } finally { Pop-Location }
+
 $devices = @(Get-ReadyDevices)
 if (-not $devices) {
     # Debugowanie przez Wi-Fi: sparowany telefon ogłasza się w sieci (mDNS) z portem, który zmienia się
