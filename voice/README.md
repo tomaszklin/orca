@@ -11,8 +11,11 @@ Techniczne nazwy zostają, bo zależą od nich starsze buildy i aktualizacja z u
 znaczniki `voice-b<N>` (starsze buildy szukają pod nimi APK), pliki `orca-voice-*.apk`, moduł
 `orca-voice-background`, oznaczenia `Orca Voice fork:` w kodzie i przedrostek commitów `Orca Voice:`.
 Od buildu 125 odtwarzacz (powiadomienie, ekran auta) podpisuje czytanie „Orca”, nie „Orca Voice”,
-a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder `E:\Projects\OrcaVoice` na razie
-zostaje: przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w swoim stanie ścieżkę projektu.
+a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder projektu (dotąd `OrcaVoice`) ma się
+nazywać `Orca`. Przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w swoim stanie ścieżkę projektu.
+Robi je lokalny skrypt spoza repozytorium (2026-11-30). Poprawia on ścieżkę w bazach Orki razem z ich
+sumami kontrolnymi, w ustawieniach Claude'a i w kopiach roboczych gita. Polecenia poniżej są względne,
+więc działają przy każdej nazwie folderu.
 
 **Architektura (2026-11-29):** jak czytnik, router, zegarek, Puck, słuchawki i auto rozmawiają ze
 sobą, z diagramem, listą miejsc do rozplątania i propozycją jednego rdzenia pilotów:
@@ -936,7 +939,7 @@ Nowy build do wydania (od 2026-11-30, prośba właściciela) robi jeden skrypt, 
 jego argumentem. Najpierw commit zmian, potem:
 
 ```powershell
-pwsh -File E:\Projects\OrcaVoice\voice\release.ps1 -Notes 'Pierwsza zmiana.' 'Druga zmiana.'
+pwsh -File voice\release.ps1 -Notes 'Pierwsza zmiana.' 'Druga zmiana.'
 ```
 
 - Buduje APK (`build-apk.ps1`), dopisuje notatki na górę [RELEASE-NOTES.md](RELEASE-NOTES.md),
@@ -950,7 +953,7 @@ pwsh -File E:\Projects\OrcaVoice\voice\release.ps1 -Notes 'Pierwsza zmiana.' 'Dr
 Sam build, bez wydania:
 
 ```powershell
-pwsh -File E:\Projects\OrcaVoice\voice\build-apk.ps1
+pwsh -File voice\build-apk.ps1
 ```
 
 Wynik: `voice\dist\orca-voice-<wersja>.apk` (ok. 55 MB, tylko arm64). Pierwsze budowanie trwa
@@ -972,8 +975,8 @@ się szybko i można się tą wersją dzielić. Fork: [tomaszklin/orca](https://
 Od 2026-11-30 oba kroki robi `release.ps1` (sekcja „Budowanie”). Ręcznie, bez notatek:
 
 ```powershell
-pwsh -File E:\Projects\OrcaVoice\voice\build-apk.ps1
-pwsh -File E:\Projects\OrcaVoice\voice\publish-github.ps1
+pwsh -File voice\build-apk.ps1
+pwsh -File voice\publish-github.ps1
 ```
 
 - „Co nowego” w wydaniu to wpisy z `RELEASE-NOTES.md` od poprzedniego wydania. Bez wpisu skrypt
@@ -1013,7 +1016,7 @@ Telefon łączy się z komputerem przez **ZeroTier** (adres komputera w tej siec
 `CLAUDE.local.md`, poza repo). Plik ma ok. 55 MB — za dużo na ntfy.
 
 ```powershell
-& "C:\Program Files\nodejs\node.exe" E:\Projects\OrcaVoice\voice\serve-apk.mjs <adres-ZeroTier-komputera>
+& "C:\Program Files\nodejs\node.exe" voice\serve-apk.mjs <adres-ZeroTier-komputera>
 ```
 
 Wypisuje jednorazowy link (losowy token), który otwiera się w przeglądarce telefonu. Serwer słucha
