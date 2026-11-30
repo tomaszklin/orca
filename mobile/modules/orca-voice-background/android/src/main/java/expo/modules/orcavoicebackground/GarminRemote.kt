@@ -278,9 +278,13 @@ object GarminRemote : Remote {
   private fun followSelected() {
     val context = appContext ?: return
     main.post {
-      if (watch != null && System.currentTimeMillis() - watchSeenAt < WATCH_ACTIVE_MS) {
-        sendSessions(context, select = true)
+      // A watch not heard from since Orca started is found as showSelected finds it.
+      if (watch == null) {
+        val ciq = connectIQ ?: return@post
+        val device = runCatching { ciq.connectedDevices.orEmpty().firstOrNull() }.getOrNull() ?: return@post
+        watch = device to IQApp(installedAppId)
       }
+      sendSessions(context, select = true)
     }
   }
 

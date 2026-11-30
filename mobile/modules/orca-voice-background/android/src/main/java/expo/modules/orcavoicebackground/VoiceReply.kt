@@ -393,7 +393,8 @@ object VoiceReply {
           text != null && to != null -> SessionHub.reply(to.paneKey, text) { ok, message ->
             RemoteHub.log(context, "Reply to ${to.paneKey}: $ok $message")
             // The session just written to becomes the current one (owner, 2026-11-30).
-            if (ok) RemoteHub.follow(context, to.paneKey, "Odpowiedź")
+            // Quiet: what was sent is said back now, and a restart of the watch's player holds it up.
+            if (ok) RemoteHub.follow(context, to.paneKey, "Odpowiedź", quiet = true)
             val said = when {
               to.router -> message
               ok -> "Wysłałem do ${to.title}: $text"

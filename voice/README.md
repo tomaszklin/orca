@@ -1985,3 +1985,22 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
   - Pobiera tylko, gdy Orka może instalować (Shizuku albo zgoda); nie otwiera ekranu zgody sam.
 - **Po restarcie bez instalacji** nie pobiera drugi raz: `UpdateInstaller.kt` zapisuje adres obok APK
   (`update-url.txt`), a `downloadedUpdateUrl()` go zwraca.
+
+## Zegarek przełącza się na sesję, do której właśnie napisałeś (build 145, 2026-11-30)
+
+- Właściciel napisał w nowej sesji „Koszt prądu”, a zegarek się na nią nie przełączył. Były trzy
+  powody:
+  - telefon znał tylko wysłanie do sesji, które już miał na liście, a pierwsza wiadomość nowej sesji
+    idzie inaczej;
+  - wiadomości wpisanej na komputerze telefon w ogóle nie widział;
+  - zegarek dostawał nowy wybór po cichu, bez restartu odtwarzacza, więc tytuł zostawał stary.
+- Teraz `followNewPrompts` (`remote-follow.ts`, wołane w `publishCarData`) patrzy na najnowszą
+  wiadomość właściciela w każdym wierszu agenta (`prompt`).
+  - Gdy się zmieni albo pojawi się nowa sesja, ta sesja jest bieżąca. Liczy się wpisana na telefonie
+    albo na komputerze i wysłana pilotem.
+  - Pierwsza lista po starcie tylko się zapamiętuje.
+  - Wiadomości innych sesji, zadań w tle i systemu są pomijane (`ownerPrompt`).
+- Wysłana wiadomość przełącza zegarek z restartem odtwarzacza, więc widać nowy tytuł
+  (`selectRemoteSession(paneKey, show)`). Wyjątkiem jest moment, gdy telefon akurat mówi: wtedy po
+  cichu. Czytana wiadomość przełącza zawsze po cichu.
+- Zegarek, który od startu Orki niczego nie wysłał, jest odnajdywany jak przy wyborze Puckiem.

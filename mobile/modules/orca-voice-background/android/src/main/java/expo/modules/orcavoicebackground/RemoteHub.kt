@@ -146,15 +146,16 @@ object RemoteHub {
    * The selection follows what the owner just did (owner, 2026-11-30): a message sent to a session,
    * or one read aloud from it, makes that session the current one, so the next reply from the Puck,
    * the watch or the headset goes there. A router stays out: it picks its own target, whose answer
-   * then moves the selection when it is read.
+   * then moves the selection when it is read. [quiet]: the watch takes it without restarting its
+   * player (its title then stays), as a restart would hold up speech; a sent message shows it.
    */
-  fun follow(context: Context, paneKey: String, from: String) {
+  fun follow(context: Context, paneKey: String, from: String, quiet: Boolean) {
     if (paneKey == selectedKey) return
     val session = choices().firstOrNull { it.paneKey == paneKey } ?: return
     if (session.router) return
     selectedKey = paneKey
     log(context, "$from → current session: ${session.title}")
-    publish(RemoteEvent.SelectionMoved(from, quiet = true))
+    publish(RemoteEvent.SelectionMoved(from, quiet = quiet || talking))
   }
 
   private fun choices() = SessionHub.sessions.filter { it.canReply }.take(MAX_SESSIONS)
@@ -267,7 +268,7 @@ object RemoteHub {
       is RemoteCommand.ReadMessage -> SessionHub.read(command.paneKey, command.messageId)
       is RemoteCommand.FollowLive -> SessionHub.setLive(command.paneKey, command.announce)
       is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text) { ok, message ->
-        if (ok) follow(context, command.paneKey, from)
+        if (ok) follow(context, command.paneKey, from, quiet = true)
         command.done(ok, message)
       }
       is RemoteCommand.NewSession ->

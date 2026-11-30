@@ -4,8 +4,15 @@ const selectRemoteSession = vi.fn()
 vi.mock('./voice-native-module', () => ({ voiceNativeModule: () => ({ selectRemoteSession }) }))
 
 const { carMessages, carSessions } = await import('./car-sessions')
-const { followReadSession, followReadText, followSentMessages, paneOfTarget, sentMessageTarget } =
-  await import('./remote-follow')
+const {
+  followNewPrompts,
+  followReadSession,
+  followReadText,
+  followSentMessages,
+  ownerPrompt,
+  paneOfTarget,
+  sentMessageTarget
+} = await import('./remote-follow')
 
 const CHAT_PANE = 'local:structured-agent-session-chat-1:0'
 const TERMINAL_PANE = 'local:tab-1:leaf-1'
@@ -32,7 +39,8 @@ beforeEach(() => {
 describe('followReadSession', () => {
   it("makes the session of the message read the remotes' current one", () => {
     followReadSession(CHAT_PANE)
-    expect(selectRemoteSession).toHaveBeenCalledWith(CHAT_PANE)
+    // Quiet: a restart of the watch player would hold up the reading.
+    expect(selectRemoteSession).toHaveBeenCalledWith(CHAT_PANE, false)
   })
 
   it('leaves the selection alone without a session', () => {
@@ -73,7 +81,7 @@ describe('messages the phone sends', () => {
     await client.sendRequest('agentSession.send', { envelope: { sessionId: 'chat-1' }, body: {} })
     await client.sendRequest('agentSession.history', { sessionId: 'chat-1' })
     expect(selectRemoteSession).toHaveBeenCalledTimes(1)
-    expect(selectRemoteSession).toHaveBeenCalledWith(CHAT_PANE)
+    expect(selectRemoteSession).toHaveBeenCalledWith(CHAT_PANE, true)
     expect(sendRequest).toHaveBeenCalledTimes(2)
   })
 })
@@ -82,11 +90,50 @@ describe('the Read button', () => {
   it('finds the session by the text of a recent message', () => {
     carMessages.note(TERMINAL_PANE, 'Gotowe, build 140.')
     followReadText('Gotowe, build 140.')
-    expect(selectRemoteSession).toHaveBeenCalledWith(TERMINAL_PANE)
+    expect(selectRemoteSession).toHaveBeenCalledWith(TERMINAL_PANE, false)
   })
 
   it('does nothing for a message it never saw', () => {
     followReadText('Something old.')
+    expect(selectRemoteSession).not.toHaveBeenCalled()
+  })
+})
+
+describe('a new message from the owner, from anywhere', () => {
+  it('tells the owner from other sessions, tasks and Orca', () => {
+    expect(ownerPrompt('Ile kosztuje prąd w tym miesiącu?')).toBe(
+      'Ile kosztuje prąd w tym miesiącu?'
+    )
+    expect(
+      ownerPrompt('Another Claude session sent a message: <cross-session-message from=…')
+    ).toBeNull()
+    expect(ownerPrompt('<task-notification> done')).toBeNull()
+    expect(ownerPrompt('  ')).toBeNull()
+  })
+
+  it('primes on the first list, then follows a changed prompt and a new session', () => {
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Pierwsza', updatedAt: 1 },
+      { paneKey: TERMINAL_PANE, prompt: 'Druga', updatedAt: 2 }
+    ])
+    expect(selectRemoteSession).not.toHaveBeenCalled()
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Pierwsza', updatedAt: 1 },
+      { paneKey: TERMINAL_PANE, prompt: 'Nowa wiadomość', updatedAt: 3 }
+    ])
+    expect(selectRemoteSession).toHaveBeenLastCalledWith(TERMINAL_PANE, true)
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Pierwsza', updatedAt: 1 },
+      { paneKey: TERMINAL_PANE, prompt: 'Nowa wiadomość', updatedAt: 3 },
+      { paneKey: 'local:koszt-pradu', prompt: 'Policz koszt prądu', updatedAt: 4 }
+    ])
+    expect(selectRemoteSession).toHaveBeenLastCalledWith('local:koszt-pradu', true)
+  })
+
+  it("does not follow another session's message", () => {
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Another Claude session sent a message: hi', updatedAt: 9 }
+    ])
     expect(selectRemoteSession).not.toHaveBeenCalled()
   })
 })

@@ -25,6 +25,7 @@ import { isRouterPane, routeFromVoice, withRouters } from './voice-router'
 
 // The auto-reader reaches it here, beside the other remotes' hooks it uses.
 export { followingSession } from './remote-follow'
+import { followNewPrompts } from './remote-follow'
 
 // Orca Voice fork: what Orca's Android Auto screens show (OrcaCarApp.kt, CarMediaBrowser.kt), and their requests.
 
@@ -180,6 +181,8 @@ export function publishCarData(
   } catch (error) {
     logSpeechEvent(`car data failed: ${error instanceof Error ? error.message : String(error)}`)
   }
+  // After setSessions, so a new session is on the native list when it becomes the current one.
+  followNewPrompts(mainRows)
 }
 
 // The media list has no toast, so the reader says what Read new did.

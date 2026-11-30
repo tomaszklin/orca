@@ -9,7 +9,14 @@ import { voiceNativeModule } from './voice-native-module'
 
 export function followReadSession(paneKey: string | null | undefined): void {
   if (paneKey) {
-    voiceNativeModule()?.selectRemoteSession(paneKey)
+    voiceNativeModule()?.selectRemoteSession(paneKey, false)
+  }
+}
+
+/** The owner sent a message to `paneKey`: the current session, which the watch shows at once. */
+export function followSentSession(paneKey: string | null | undefined): void {
+  if (paneKey) {
+    voiceNativeModule()?.selectRemoteSession(paneKey, true)
   }
 }
 
@@ -69,7 +76,7 @@ export function followSentMessages(hostId: string, client: RpcClient): void {
   client.sendRequest = (method, params, options) => {
     const target = sentMessageTarget(method, params)
     if (target) {
-      followReadSession(paneOfTarget(hostId, target))
+      followSentSession(paneOfTarget(hostId, target))
     }
     return send.call(client, method, params, options)
   }
@@ -80,4 +87,42 @@ export function followReadText(markdown: string): void {
   const recent = carMessages.recent().find((message) => message.markdown === markdown)
   const newest = [...carSessions.keys()].find((paneKey) => carMessages.get(paneKey) === markdown)
   followReadSession(recent?.paneKey ?? newest)
+}
+
+// What another session, a background task or Orca itself puts in a session's latest prompt.
+const NOT_THE_OWNER =
+  /^(another claude session|<|\[system)|cross-session-message|task-notification/i
+
+/** An agent row's latest prompt when it reads as the owner's own message, else null. */
+export function ownerPrompt(prompt: string | null | undefined): string | null {
+  const text = prompt?.trim() ?? ''
+  return text && !NOT_THE_OWNER.test(text) ? text : null
+}
+
+const lastPrompts = new Map<string, string>()
+let primed = false
+
+/**
+ * A new message from the owner in any session (typed on the phone or the computer, or sent by a
+ * remote) shows as that session's new latest prompt, and a new session's first one too: the newest
+ * such session becomes the current one (owner, 2026-11-30). The first list only primes it.
+ */
+export function followNewPrompts(
+  rows: readonly { paneKey: string; prompt?: string | null; updatedAt?: number }[]
+): void {
+  let newest: { paneKey: string; at: number } | null = null
+  for (const row of rows) {
+    const prompt = ownerPrompt(row.prompt)
+    if (!prompt) {
+      continue
+    }
+    const before = lastPrompts.get(row.paneKey)
+    lastPrompts.set(row.paneKey, prompt)
+    const changed = before === undefined ? primed : before !== prompt
+    if (changed && (!newest || (row.updatedAt ?? 0) > newest.at)) {
+      newest = { paneKey: row.paneKey, at: row.updatedAt ?? 0 }
+    }
+  }
+  primed = true
+  followSentSession(newest?.paneKey)
 }

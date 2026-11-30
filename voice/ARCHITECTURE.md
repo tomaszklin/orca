@@ -157,6 +157,11 @@ do wybranej sesji.
     most `selectRemoteSession`);
   - wiadomość wysłana z czatu na telefonie i przycisk Read też: klient komputera zgłasza wysłanie
     (`followSentMessages`), a Read szuka sesji po treści wiadomości;
+  - nowa wiadomość właściciela w dowolnej sesji, także wpisana na komputerze albo pierwsza w nowej
+    sesji: nowe `prompt` w wierszu agenta (`followNewPrompts` w `publishCarData`, po `setSessions`);
+    wiadomości innych sesji i zadań w tle są pomijane;
+  - wysłana wiadomość pokazuje się na zegarku od razu (restart odtwarzacza), a czytana po cichu,
+    bo restart wstrzymałby czytanie; tak samo po cichu, gdy telefon akurat mówi;
   - router zostaje poza tym, bo sam wybiera cel, a odpowiedź celu przestawi sesję, gdy zostanie przeczytana.
 - **Zdarzenia** (`RemoteEvent`), których piloty słuchają przez `subscribe`: `SessionsChanged`,
   `AgentReplied`, `SelectionMoved(from, quiet)`. Przy `quiet` (po `follow`) zegarek dostaje nowy

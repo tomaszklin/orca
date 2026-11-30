@@ -99,9 +99,13 @@ class OrcaVoiceBackgroundModule : Module() {
 
     Function("isRemoteTest") { RemoteHub.testMode }
 
-    /** The reader started a message from this session: it becomes the remotes' current one. */
-    Function("selectRemoteSession") { paneKey: String ->
-      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, "Czytnik") }
+    /**
+     * The owner sent a message to this session ([show]: the watch shows it at once), or the reader
+     * started one from it: it becomes the remotes' current one.
+     */
+    Function("selectRemoteSession") { paneKey: String, show: Boolean ->
+      val from = if (show) "Wiadomość" else "Czytnik"
+      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, from, quiet = !show) }
       Unit
     }
 
