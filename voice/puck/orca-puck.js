@@ -10,7 +10,7 @@
 
 // LEDs off (owner, 2026-11-29: saves the coin cell). true lights them again.
 var LEDS = false
-var HOLD_MS = 800 // 450 took a slow single press for a hold (owner, 2026-11-29)
+var HOLD_MS = 560 // 800 kept a half-second press a click; owner asked for 30% less (2026-11-30)
 var DOUBLE_MS = 350
 var BURST_MS = 3000
 
