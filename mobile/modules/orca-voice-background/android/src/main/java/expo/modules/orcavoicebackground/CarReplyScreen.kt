@@ -4,6 +4,7 @@ import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.Pane
 import androidx.car.app.model.PaneTemplate
 import androidx.car.app.model.Row
@@ -124,9 +125,11 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     }
     val pane = Pane.Builder()
     replyRows(status, text().ifEmpty { CarWords.sayNow }, rows).forEach { pane.addRow(it) }
+    // Three buttons, always (owner, 2026-11-30): a pane takes two, the strip above takes the third.
     pane.addAction(action(CarWords.send) { send() })
-      .addAction(if (listening) action(CarWords.startOver) { startOver() } else action(CarWords.goOn) { listen() })
-    return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK).build()
+      .addAction(action(CarWords.goOn) { if (!listening) listen() })
+    return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK)
+      .setActionStrip(ActionStrip.Builder().addAction(action(CarWords.startOver) { startOver() }).build()).build()
   }
 
   // The rows a pane shows in this car; 4 where the car cannot say.
