@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 145 (2026-11-30)
+
+- Zegarek przełącza się na sesję, do której właśnie napisałeś: na telefonie, na komputerze albo
+  pilotem, także w nowej sesji.
+- Po aktualizacji instalator zamyka się sam, bez ekranu „Otwórz”.
+
 ## Build 144 (2026-11-30)
 
 - Nowa wersja pobiera się sama w tle. Gdy jest gotowa, wystarczy jedno dotknięcie: w powiadomieniu,
