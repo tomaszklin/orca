@@ -19,10 +19,10 @@ import java.util.Locale
 /**
  * Orca Voice fork: one spoken reply in Android Auto. Android Auto owns the microphone while the
  * phone projects, so on car API 5+ and Android 13+ the car's microphone is piped into the phone's
- * recognizer as one segmented session, as [VoiceReply] does with the headset: a pause ends a
- * segment, not the reply. Build 121 started a new recognition after each pause, and the owner's
- * dictation broke off there (2026-11-29). The reply ends with [stop] (Send) or a minute without
- * words. Elsewhere the recognizer listens itself, until the first pause.
+ * recognizer as a segmented session, as [VoiceReply] does with the headset. It goes on until
+ * [stop] (Send) and nothing else (owner, 2026-11-30): when the recognizer ends its session anyway,
+ * after a stumble or a pause, a new one starts on the same microphone, and the words heard so far
+ * stay. Elsewhere the recognizer listens itself, until the first pause.
  */
 class CarVoiceInput(private val carContext: CarContext) {
   private val main = Handler(Looper.getMainLooper())
@@ -35,8 +35,13 @@ class CarVoiceInput(private val carContext: CarContext) {
     var recognizer: SpeechRecognizer? = null
     var record: CarAudioRecord? = null
     @Volatile var pumping = false
+    // Where the microphone's sound goes now; each recognizer session gets a new pipe.
+    @Volatile var out: ParcelFileDescriptor.AutoCloseOutputStream? = null
+    // Send was pressed: the next end of the recognizer's session is the end of the reply.
+    var stopping = false
     var finished = false
-    var wordsAt = SystemClock.elapsedRealtime()
+    // Recognizer errors in a row without a word between them: one that keeps failing gives up.
+    var failures = 0
     private val segments = mutableListOf<String>()
     private var partial: String? = null
 
@@ -56,13 +61,20 @@ class CarVoiceInput(private val carContext: CarContext) {
       } else if (text != null) {
         partial = text
       }
-      if (text != null) wordsAt = SystemClock.elapsedRealtime()
+      if (text != null) failures = 0
       heard()?.let(onHeard)
+    }
+
+    /** A session's partial words count once it ends, so a restart does not lose them. */
+    fun keepPartial() {
+      partial?.let { segments += it }
+      partial = null
     }
 
     fun finish(error: String?) {
       if (finished) return
       finished = true
+      keepPartial()
       val text = heard()
       release()
       if (current === this) current = null
@@ -71,6 +83,8 @@ class CarVoiceInput(private val carContext: CarContext) {
 
     fun release() {
       pumping = false
+      runCatching { out?.close() }
+      out = null
       runCatching { record?.stopRecording() }
       record = null
       recognizer?.destroy()
@@ -90,32 +104,56 @@ class CarVoiceInput(private val carContext: CarContext) {
       listening.finish(CarWords.noRecognizer)
       return
     }
-    val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-      .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-      .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
-      .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-      .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && carContext.carAppApiLevel >= 5) {
       // Without the car's microphone (no permission, an old host) the recognizer's own one may do.
-      runCatching { pipeCarMicrophone(listening, intent) }.onFailure { listening.release() }
+      runCatching { openCarMicrophone(listening) }.onFailure { listening.release() }
     }
+    recognize(listening)
+  }
+
+  private fun baseIntent(): Intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault().toLanguageTag())
+    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+
+  /** One recognizer session; on the car's microphone a new one follows until Send. */
+  private fun recognize(listening: Listening) {
+    if (listening.finished) return
+    val intent = baseIntent()
+    val piped = listening.record != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+    if (piped && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) newPipe(listening, intent)
+    listening.recognizer?.destroy()
     val speech = SpeechRecognizer.createSpeechRecognizer(carContext)
     listening.recognizer = speech
+    var ended = false
+    fun end(error: String?) {
+      if (ended || listening.finished || listening.recognizer !== speech) return
+      ended = true
+      listening.keepPartial()
+      // Silence and stumbles (no error) restart for as long as it takes; real errors only a few times.
+      if (piped && !listening.stopping && listening.pumping && (error == null || ++listening.failures <= MAX_FAILURES)) {
+        // Not Send: the recognizer stopped on its own, so listening goes on.
+        main.post { recognize(listening) }
+      } else {
+        listening.finish(error)
+      }
+    }
     speech.setRecognitionListener(object : RecognitionListener {
       override fun onSegmentResults(segmentResults: Bundle) = listening.words(textOf(segmentResults), final = true)
 
-      override fun onEndOfSegmentedSession() = listening.finish(null)
+      override fun onEndOfSegmentedSession() = end(null)
 
       override fun onResults(results: Bundle?) {
         listening.words(textOf(results), final = true)
-        listening.finish(null)
+        end(null)
       }
 
       override fun onPartialResults(partialResults: Bundle?) = listening.words(textOf(partialResults), final = false)
 
       override fun onError(error: Int) {
         val nothingHeard = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-        listening.finish(if (nothingHeard) null else "${CarWords.recognizerFailed} ($error)")
+        end(if (nothingHeard) null else "${CarWords.recognizerFailed} ($error)")
       }
 
       override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -126,36 +164,43 @@ class CarVoiceInput(private val carContext: CarContext) {
       override fun onEvent(eventType: Int, params: Bundle?) = Unit
     })
     speech.startListening(intent)
-    main.postDelayed(quietCheck(listening), CHECK_MS)
   }
 
   private fun textOf(bundle: Bundle?): String? =
     bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
+  /** The car's microphone, recording until Send; its sound goes to whichever pipe is current. */
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
-  private fun pipeCarMicrophone(listening: Listening, intent: Intent) {
+  private fun openCarMicrophone(listening: Listening) {
     val record = CarAudioRecord.create(carContext)
-    val (source, sink) = ParcelFileDescriptor.createPipe()
     listening.record = record
     record.startRecording()
     listening.pumping = true
     Thread {
       val buffer = ByteArray(CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE)
       val until = SystemClock.elapsedRealtime() + MAX_MS
-      ParcelFileDescriptor.AutoCloseOutputStream(sink).use { out ->
-        runCatching {
-          while (listening.pumping && SystemClock.elapsedRealtime() < until) {
-            val read = record.read(buffer, 0, buffer.size)
-            if (read < 0) break
-            if (read > 0) out.write(buffer, 0, read)
-          }
+      runCatching {
+        while (listening.pumping && SystemClock.elapsedRealtime() < until) {
+          val read = record.read(buffer, 0, buffer.size)
+          if (read < 0) break
+          // A pipe whose recognizer has ended refuses the sound; the next pipe takes it.
+          if (read > 0) runCatching { listening.out?.write(buffer, 0, read) }
         }
       }
+      runCatching { listening.out?.close() }
       runCatching { record.stopRecording() }
-      // The audio has ended, which closes the recognizer's session; this is in case it does not.
+      // The sound has ended, which closes the recognizer's session; this is in case it does not.
       main.post { closeAfterAudio(listening) }
     }.start()
-    // The session lasts until the audio ends: pauses only close segments.
+  }
+
+  @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+  private fun newPipe(listening: Listening, intent: Intent) {
+    val (source, sink) = ParcelFileDescriptor.createPipe()
+    val old = listening.out
+    listening.out = ParcelFileDescriptor.AutoCloseOutputStream(sink)
+    runCatching { old?.close() }
+    // The session lasts until the sound ends: pauses only close segments.
     intent.putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, source)
       .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
@@ -170,18 +215,10 @@ class CarVoiceInput(private val carContext: CarContext) {
     main.postDelayed({ listening.finish(null) }, STOP_GIVE_UP_MS)
   }
 
-  // A minute without words ends the reply, as with the headset.
-  private fun quietCheck(listening: Listening): Runnable = object : Runnable {
-    override fun run() {
-      if (listening.finished) return
-      if (SystemClock.elapsedRealtime() - listening.wordsAt >= QUIET_END_MS) stop()
-      else main.postDelayed(this, CHECK_MS)
-    }
-  }
-
   /** Send: the microphone stops, and the recognizer hands over the last words before `onDone`. */
   fun stop() {
     val listening = current ?: return
+    listening.stopping = true
     if (listening.record == null) {
       // The recognizer's own microphone: it stops there.
       listening.recognizer?.stopListening()
@@ -199,9 +236,9 @@ class CarVoiceInput(private val carContext: CarContext) {
   }
 
   private companion object {
-    const val MAX_MS = 300_000L
-    const val QUIET_END_MS = 60_000L
-    const val CHECK_MS = 5_000L
+    // Half an hour at most; Send ends it long before.
+    const val MAX_MS = 1_800_000L
+    const val MAX_FAILURES = 5
     const val STOP_ASK_MS = 3_000L
     const val STOP_GIVE_UP_MS = 6_000L
   }

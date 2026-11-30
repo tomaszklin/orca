@@ -286,6 +286,8 @@ internal object CarWords {
   val readNewHint get() = say("Na bieżąco, a innych sesji nie.", "As they come, and no other session's.")
   val startOver get() = say("Od nowa", "Start over")
   val goOn get() = say("Mów dalej", "Continue")
+  val start get() = say("Zacznij", "Start")
+  val pressStart get() = say("Naciśnij Zacznij i mów. Słucham do Wyślij.", "Press Start and speak. I listen until Send.")
   val stopped get() = say("Przerwa. Wyślij albo mów dalej.", "Paused. Send or continue.")
   val sayNow get() = say("Mów. Pauzy nie przerywają.", "Speak. Pauses don't stop it.")
   val computers get() = say("Komputery", "Computers")

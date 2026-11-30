@@ -13,10 +13,9 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Orca Voice fork: a reply said in the car. It listens through the car's microphone across pauses
- * until Send ([CarVoiceInput]), or until a minute without words; Continue then adds to it. All of
- * the text shows, a line in each text line of the rows (owner, 2026-11-29: one row cut it off
- * after the first sentence).
+ * Orca Voice fork: a reply said in the car. Nothing records until Start; then it listens through
+ * the car's microphone, across pauses and stumbles, until Send ([CarVoiceInput]). Three buttons
+ * that never move: Send and Start/Continue below, Start over above (owner, 2026-11-30).
  */
 class ReplyScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
@@ -29,20 +28,12 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   private var finishing = false
   private var sending = false
   private var problem: String? = null
-  private var started = false
   // Paused here for the microphone, so leaving the screen lets it go on.
   private var resumeReader = false
   private val rows = paneRows()
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
-      override fun onStart(owner: LifecycleOwner) {
-        if (!started) {
-          started = true
-          listen()
-        }
-      }
-
       override fun onDestroy(owner: LifecycleOwner) {
         input.cancel()
         if (resumeReader) RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PLAY), CarRemote.name)
@@ -89,7 +80,8 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     finishing = false
     kept = ""
     live = ""
-    listen()
+    problem = null
+    invalidate()
   }
 
   private fun send() {
@@ -121,13 +113,15 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
       sending -> CarWords.sending
       finishing -> CarWords.finishing
       listening -> CarWords.listening
+      text().isEmpty() -> problem ?: CarWords.pressStart
       else -> problem ?: CarWords.stopped
     }
     val pane = Pane.Builder()
-    replyRows(status, text().ifEmpty { CarWords.sayNow }, rows).forEach { pane.addRow(it) }
-    // Three buttons, always (owner, 2026-11-30): a pane takes two, the strip above takes the third.
+    replyRows(status, text(), rows).forEach { pane.addRow(it) }
+    // Three buttons, always in place (owner, 2026-11-30): a pane takes two, the strip the third.
+    val more = if (text().isEmpty() && !listening) CarWords.start else CarWords.goOn
     pane.addAction(action(CarWords.send) { send() })
-      .addAction(action(CarWords.goOn) { if (!listening) listen() })
+      .addAction(action(more) { if (!listening) listen() })
     return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK)
       .setActionStrip(ActionStrip.Builder().addAction(action(CarWords.startOver) { startOver() }).build()).build()
   }
@@ -140,8 +134,9 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     }.getOrDefault(MAX_ROWS).coerceIn(2, MAX_ROWS)
 
   private companion object {
-    // Three, not the car's four: the fourth row fell below the screen, which does not scroll (owner, 2026-11-30).
-    const val MAX_ROWS = 3
+    // Two: the fourth row fell below the screen, which does not scroll, and each row's empty title
+    // leaves a gap between its lines and the next row's (owner, 2026-11-30).
+    const val MAX_ROWS = 2
   }
 }
 
