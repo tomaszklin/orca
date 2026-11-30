@@ -11,11 +11,11 @@ Techniczne nazwy zostają, bo zależą od nich starsze buildy i aktualizacja z u
 znaczniki `voice-b<N>` (starsze buildy szukają pod nimi APK), pliki `orca-voice-*.apk`, moduł
 `orca-voice-background`, oznaczenia `Orca Voice fork:` w kodzie i przedrostek commitów `Orca Voice:`.
 Od buildu 125 odtwarzacz (powiadomienie, ekran auta) podpisuje czytanie „Orca”, nie „Orca Voice”,
-a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder projektu (dotąd `OrcaVoice`) ma się
-nazywać `Orca`. Przeniesienie wymaga zamknięcia Orki, bo Orka zapisuje w swoim stanie ścieżkę projektu.
-Robi je lokalny skrypt spoza repozytorium (2026-11-30). Poprawia on ścieżkę w bazach Orki razem z ich
-sumami kontrolnymi, w ustawieniach Claude'a i w kopiach roboczych gita. Polecenia poniżej są względne,
-więc działają przy każdej nazwie folderu.
+a aplikacja pyta o aktualizacje pod nową nazwą repozytorium. Folder projektu nazywa się `Orca` od
+2026-11-30 (dotąd `OrcaVoice`). Przeniósł go lokalny skrypt spoza repozytorium, przy zamkniętej Orce.
+Poprawił ścieżkę w bazach Orki razem z ich sumami kontrolnymi, w ustawieniach Claude'a i w kopiach
+roboczych gita. Zmianę nazwy blokował serwer adb uruchomiony z folderu projektu, więc
+`install-phone.ps1` uruchamia go teraz z folderu tymczasowego. Polecenia poniżej są względne.
 
 **Architektura (2026-11-29):** jak czytnik, router, zegarek, Puck, słuchawki i auto rozmawiają ze
 sobą, z diagramem, listą miejsc do rozplątania i propozycją jednego rdzenia pilotów:
