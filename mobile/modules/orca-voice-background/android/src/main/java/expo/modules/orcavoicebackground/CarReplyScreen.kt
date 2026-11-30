@@ -137,7 +137,8 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     }.getOrDefault(MAX_ROWS).coerceIn(2, MAX_ROWS)
 
   private companion object {
-    const val MAX_ROWS = 4
+    // Three, not the car's four: the fourth row fell below the screen, which does not scroll (owner, 2026-11-30).
+    const val MAX_ROWS = 3
   }
 }
 
@@ -146,7 +147,7 @@ private fun joined(vararg parts: String) = parts.filter { it.isNotBlank() }.join
 // A pane row has a title and up to two text lines.
 private const val TEXTS_PER_ROW = 2
 // About what a pane row's text line holds; a longer line would be cut.
-private const val LINE_CHARS = 36
+private const val LINE_CHARS = 56
 
 /**
  * The status, then [text] a line at a time in the rows' text lines. The row titles and the

@@ -119,7 +119,7 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
       list.addItem(Row.Builder().setTitle(CarWords.noHosts).addText(CarWords.updated()).build())
     }
     return ListTemplate.Builder().setTitle("Orca").setHeaderAction(Action.APP_ICON).setSingleList(list.build())
-      .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
+      .setActionStrip(ActionStrip.Builder().addAction(playerOpenAction(this)).addAction(readerAction(carContext)).build()).build()
   }
 
   // The session router on top: a command said there goes to the session it names, so a reply
@@ -196,14 +196,19 @@ private fun messageLabel(message: SessionHub.Message): String {
 }
 
 /**
- * Reply first, then the newest messages (owner, 2026-11-26). Rows are named by place, newest first,
- * so a new message is a refresh, not another step; all of them are one row further on.
+ * Reply and Read new first, then the session's messages, newest first: who wrote each and when,
+ * then how it starts (owner, 2026-11-30: no "Najnowsza/Poprzednia/Wcześniejsza" rows). The messages
+ * are the ones there when the screen opened, so the row titles stay and an update is a refresh;
+ * Refresh reopens it with the new ones. Until the phone sends them, it shows as loading.
  */
 class SessionScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
+  private var opened: List<SessionHub.Message>? = SessionHub.history(paneKey)
+
   override fun onGetTemplate(): Template {
+    val messages = opened ?: SessionHub.history(paneKey)?.also { opened = it }
+      ?: return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
     val session = SessionHub.session(paneKey)
-    val history = SessionHub.history(paneKey)
     val list = ItemList.Builder()
     val reply = Row.Builder().setTitle(CarWords.reply).addText(sessionStatus(session))
     if (session?.canReply == true) {
@@ -212,24 +217,6 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       reply.addText(CarWords.cannotReply)
     }
     list.addItem(reply.build())
-    PLACES.forEachIndexed { index, place ->
-      val message = history?.getOrNull(index)
-      val row = Row.Builder().setTitle(place())
-      when {
-        history == null -> row.addText(CarWords.loading)
-        message == null -> row.addText(CarWords.noMessage)
-        else -> {
-          row.addText(messageLabel(message))
-          firstLines(message.snippet, 1, 160).firstOrNull()?.let { row.addText(it) }
-          row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
-        }
-      }
-      list.addItem(row.build())
-    }
-    list.addItem(
-      Row.Builder().setTitle(CarWords.allMessages).setBrowsable(true)
-        .setOnClickListener { screenManager.push(HistoryScreen(carContext, paneKey, title)) }.build()
-    )
     val live = paneKey == SessionHub.live
     list.addItem(
       Row.Builder().setTitle(CarWords.readNew).addText(CarWords.readNewHint)
@@ -237,30 +224,16 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
           RemoteHub.command(carContext, RemoteCommand.FollowLive(if (on) paneKey else null), CarRemote.name)
         }.setChecked(live).build()).build()
     )
-    return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(ActionStrip.Builder().addAction(readerAction(carContext)).build()).build()
-  }
-
-  private companion object {
-    val PLACES = listOf({ CarWords.newest }, { CarWords.previous }, { CarWords.earlier })
-  }
-}
-
-/** All of a session's messages as they were when it opened, newest first; Refresh reopens it. */
-class HistoryScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
-  OrcaScreen(carContext) {
-  private val opened = SessionHub.history(paneKey).orEmpty()
-
-  override fun onGetTemplate(): Template {
-    val list = ItemList.Builder().setNoItemsMessage(CarWords.noMessage)
-    opened.forEach { message ->
-      list.addItem(
-        Row.Builder().setTitle(firstLines(message.snippet, 1, 120).firstOrNull() ?: CarWords.noMessage)
-          .addText(messageLabel(message)).setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }.build()
-      )
+    if (messages.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noMessage).build())
+    messages.forEach { message ->
+      val row = Row.Builder().setTitle(messageLabel(message))
+      val lines = firstLines(message.snippet, 2, 160)
+      if (lines.isEmpty()) row.addText(CarWords.noMessage) else lines.forEach { row.addText(it) }
+      row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
+      list.addItem(row.build())
     }
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(listStrip { HistoryScreen(carContext, paneKey, title) }).build()
+      .setActionStrip(listStrip { SessionScreen(carContext, paneKey, title) }).build()
   }
 }
 
