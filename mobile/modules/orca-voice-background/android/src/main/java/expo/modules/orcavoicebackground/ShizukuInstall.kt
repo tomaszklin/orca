@@ -78,7 +78,10 @@ object ShizukuInstall {
       "--es", "android.intent.extra.INSTALLER_PACKAGE_NAME", VENDING,
       "--ez", "android.intent.extra.NOT_UNKNOWN_SOURCE", "true",
       "--ei", "android.intent.extra.INSTALL_REASON", "1",
-      "--es", "android.intent.extra.REFERRER_NAME", "android-app://$VENDING"
+      "--es", "android.intent.extra.REFERRER_NAME", "android-app://$VENDING",
+      // Why: the installer then closes when it is done, without its "Open" screen; Orca opens
+      // itself again (UpdateReplacedReceiver). Owner, 2026-11-30: too many questions per update.
+      "--ez", "android.intent.extra.RETURN_RESULT", "true"
     )
     val args = Shizuku.UserServiceArgs(ComponentName(context.packageName, OrcaShellService::class.java.name))
       .daemon(false).processNameSuffix("shell").debuggable(false).version(1)
