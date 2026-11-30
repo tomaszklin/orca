@@ -10,6 +10,8 @@ opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](RE
   pilotów.
 - Wiadomość czytana na głos też ustawia swoją sesję jako bieżącą, więc od razu możesz do niej
   odpowiedzieć.
+- Puck: kliknięcie trwa najwyżej 0,4 s, przytrzymanie zaczyna się od 0,7 s, a pomiędzy nic się nie
+  dzieje. To zmiana w programie Pucka, wgrywanym osobno z komputera.
 
 ## Build 139 (2026-11-30)
 
