@@ -4,6 +4,13 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 140 (2026-11-30)
+
+- Wysłana odpowiedź z zegarka, Pucka, słuchawek albo auta ustawia swoją sesję jako bieżącą dla
+  pilotów.
+- Wiadomość czytana na głos też ustawia swoją sesję jako bieżącą, więc od razu możesz do niej
+  odpowiedzieć.
+
 ## Build 139 (2026-11-30)
 
 - Auto: pierwszy ekran bez wierszy „Ostatnia sesja”, „Poprzednia” i „Wcześniejsza”.
