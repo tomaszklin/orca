@@ -28,6 +28,7 @@ class OrcaRemoteApp extends Application.AudioContentProviderApp {
             // The Puck chose this session: the player shows a new title only once restarted.
             if (data["show"] != null && Media has :startPlayback) {
                 OrcaLog.add("tel pokaz");
+                OrcaSessions.showSilently();
                 Media.startPlayback(null);
             }
         } else if (data instanceof Dictionary && data["ack"] != null) {

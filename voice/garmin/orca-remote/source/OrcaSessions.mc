@@ -92,6 +92,23 @@ module OrcaSessions {
         return _skippedAt;
     }
 
+    // The phone showed another session (a Puck choice, a sent message): the
+    // player restarts on the short silent track, so its title changes without
+    // the talk track's tone (owner, 2026-11-30: "nie chcę tego"). It counts
+    // as a skip, so the start is no press of play.
+    var _showSilently = false;
+
+    function showSilently() {
+        _showSilently = true;
+        markSkip();
+    }
+
+    function takeShowSilently() {
+        var pending = _showSilently;
+        _showSilently = false;
+        return pending;
+    }
+
     var _completedAt = -100000;
 
     function markComplete() {

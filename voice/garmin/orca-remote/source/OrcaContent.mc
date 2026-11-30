@@ -146,7 +146,11 @@ class OrcaContentIterator extends Media.ContentIterator {
     }
 
     // Play (from a stopped player) asks for the current track: the talk track.
+    // A restart the phone asked for (show) gets the silent short track.
     function get() {
+        if (OrcaSessions.takeShowSilently()) {
+            return content(OrcaSessions.index(), OrcaSessions.SKIP);
+        }
         return content(OrcaSessions.index(), OrcaSessions.TALK);
     }
 
