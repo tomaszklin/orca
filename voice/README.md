@@ -1949,7 +1949,7 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
   - ekrany auta, Puck, zegarek i słuchawki (R8 mógłby coś wyciąć);
   - aktualizacja przez Orkę.
 
-## Bieżąca sesja idzie za wysłaną i czytaną wiadomością (build 139, 2026-11-30)
+## Bieżąca sesja idzie za wysłaną i czytaną wiadomością (build 140, 2026-11-30)
 
 - Prośba właściciela: po wysłaniu wiadomości i po przeczytaniu wiadomości na głos ta sesja ma być
   bieżąca dla pilotów, żeby od razu do niej odpowiadać. Ekrany auta nie idą za tą sesją (właściciel:

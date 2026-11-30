@@ -151,7 +151,7 @@ do wybranej sesji.
   - dla ekranów auta: `Reader(control)`, `ReadMessage(paneKey, messageId)`, `FollowLive(paneKey)`,
     `SendReply(paneKey, text)`, `NewSession(hostId, project)`.
 - **Stan**, który piloty czytają: `selected()`, `select(paneKey)`, `recording`, `busy`, `talking`.
-- **Wybrana sesja idzie za właścicielem** (`follow`, od buildu 139):
+- **Wybrana sesja idzie za właścicielem** (`follow`, od buildu 140):
   - wysłana odpowiedź (zegarek, Puck, słuchawki, auto) ustawia sesję, do której poszła;
   - wiadomość czytana na głos ustawia swoją sesję, gdy się zaczyna (`speech/remote-follow.ts`,
     most `selectRemoteSession`);
