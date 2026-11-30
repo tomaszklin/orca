@@ -10,7 +10,10 @@
 
 // LEDs off (owner, 2026-11-29: saves the coin cell). true lights them again.
 var LEDS = false
-var HOLD_MS = 560 // 800 kept a half-second press a click; owner asked for 30% less (2026-11-30)
+// Owner, 2026-11-30: a click is at most 0.4 s, a hold starts at 0.7 s, and a press in between
+// counts as nothing, so a slow click never turns into a recording.
+var CLICK_MAX_MS = 400
+var HOLD_MS = 700
 var DOUBLE_MS = 350
 var BURST_MS = 3000
 
@@ -139,6 +142,11 @@ setWatch(
         LED3.reset()
         send(4)
       }
+      return
+    }
+    // Neither a click nor a hold: dropped, with any presses counted before it.
+    if (e.lastTime !== undefined && (e.time - e.lastTime) * 1000 > CLICK_MAX_MS) {
+      clicks = 0
       return
     }
     clicks++

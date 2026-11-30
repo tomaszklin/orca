@@ -13,6 +13,8 @@ która ostatnio odpisała.
   na wybraną sesję. Po 3 sekundach od naciśnięcia grają trzy szybkie rosnące nuty, wtedy można
   puścić. Telefon liczy czas sam, od naciśnięcia (gest 7), a puszczenie przed 3 sekundami (gest 4)
   zostawia wybraną sesję, więc działa to też ze starszym programem Pucka.
+- **Czasy (2026-11-30):** naciśnięcie do 0,4 s to kliknięcie, od 0,7 s trzymanie, a pomiędzy nic
+  się nie dzieje.
 - **Jedno naciśnięcie:** zatrzymuje czytanie albo czyta ostatnią odpowiedź wybranej sesji.
   Podczas czytania każde krótkie naciśnięcie (jedno, dwa, trzy) tylko zatrzymuje czytanie.
 - **Dwa naciśnięcia:** następna sesja. Orka mówi jej nazwę, a zegarek też ją wybiera.
