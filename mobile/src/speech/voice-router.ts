@@ -296,6 +296,9 @@ async function route(
   const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
   if (!text) {
     current = paneKey
+    // The remotes (watch, Puck, headset) take the chosen session too, and the watch shows it
+    // at once: a spoken "przełącz na …" left the watch on the old session (owner, 2026-12-01).
+    voiceNativeModule()?.selectRemoteSession(paneKey, true)
     return { ok: true, said: said.selected(titleOf(paneKey)) }
   }
   return deliver(hosts, paneKey, text, started, name)
