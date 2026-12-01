@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 152 (2026-12-01)
+
+- Android Auto: przy stanie sesji widać model i effort (np. pracuje · Opus 5.5 high).
+- Android Auto: ekran dyktowania od razu słucha, bez naciskania Zacznij.
+- Android Auto: przy twoich wiadomościach sylwetka postaci, przy wiadomościach agenta robot.
+
 ## Build 151 (2026-12-01)
 
 - Android Auto: dyktowanie słucha mikrofonu auta i nie kończy się po krótkiej pauzie (wcześniej
