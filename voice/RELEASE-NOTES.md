@@ -4,6 +4,14 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 149 (2026-12-01)
+
+- Android Auto: listy odświeżają się same co pół minuty, gdy coś się zmieniło (kolejność, nowe
+  sesje, nowe wiadomości).
+- Android Auto: dyktowanie nie kończy się, gdy auto zamknie mikrofon po pauzie; Orka otwiera go
+  ponownie aż do Wyślij.
+- Dziennik pilotów zapisuje każde zamknięcie mikrofonu w aucie, żeby sprawdzić, skąd przerwy.
+
 ## Build 148 (2026-12-01)
 
 - Router zakłada nowe sesje: powiedz na przykład „PrivateChat, nowa sesja” albo „Stwórz nową sesję w
