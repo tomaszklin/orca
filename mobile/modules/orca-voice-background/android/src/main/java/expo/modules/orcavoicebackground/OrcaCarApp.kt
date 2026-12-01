@@ -430,6 +430,7 @@ internal object CarWords {
   val liveOn get() = say("czytam na bieżąco", "reading as it comes")
   val refresh get() = say("Odśwież", "Refresh")
   val pause get() = say("Pauza", "Pause")
+  val cancelled get() = say("Anulowano, nic nie wysłano.", "Cancelled, nothing sent.")
   val play get() = say("Wznów", "Play")
   val stop get() = say("Stop", "Stop")
   val yourReply get() = say("Twoja odpowiedź", "Your reply")

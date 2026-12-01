@@ -30,7 +30,8 @@ class CarVoiceInput(private val carContext: CarContext) {
 
   private inner class Listening(
     private val onHeard: (String) -> Unit,
-    private val onDone: (String?, String?) -> Unit
+    private val onDone: (String?, String?) -> Unit,
+    private val onCommand: (VoiceCommand) -> Unit
   ) {
     var recognizer: SpeechRecognizer? = null
     var record: CarAudioRecord? = null
@@ -63,6 +64,15 @@ class CarVoiceInput(private val carContext: CarContext) {
     fun words(text: String?, final: Boolean) {
       if (finished) return
       if (final) {
+        val command = text?.let { VoiceCommand.at(it) }
+        if (command != null) {
+          // The words before the command stay; the command itself is not part of the reply.
+          command.second.takeIf { it.isNotBlank() }?.let { segments += it }
+          partial = null
+          log("voice command: ${command.first}")
+          main.post { onCommand(command.first) }
+          return
+        }
         text?.let { segments += it }
         partial = null
       } else if (text != null) {
@@ -108,9 +118,9 @@ class CarVoiceInput(private val carContext: CarContext) {
    * `onHeard(text)`: everything heard so far, as it grows. `onDone(text, error)`: the whole reply,
    * or null and an error to show (null: nothing heard). Neither comes after [cancel].
    */
-  fun listen(onHeard: (String) -> Unit, onDone: (String?, String?) -> Unit) {
+  fun listen(onHeard: (String) -> Unit, onDone: (String?, String?) -> Unit, onCommand: (VoiceCommand) -> Unit = {}) {
     cancel()
-    val listening = Listening(onHeard, onDone)
+    val listening = Listening(onHeard, onDone, onCommand)
     current = listening
     if (!SpeechRecognizer.isRecognitionAvailable(carContext)) {
       listening.finish(CarWords.noRecognizer)
@@ -304,5 +314,25 @@ class CarVoiceInput(private val carContext: CarContext) {
     const val MAX_EMPTY_RUNS = 60
     const val STOP_ASK_MS = 3_000L
     const val STOP_GIVE_UP_MS = 6_000L
+  }
+}
+
+/**
+ * Spoken commands at the very end of a segment, after which the recognizer heard a pause:
+ * "Orka wyślij" sends, "Orka anuluj" drops the reply (owner, 2026-12-01: a second way beside
+ * the buttons, unusual enough not to fire while dictating).
+ */
+enum class VoiceCommand {
+  SEND, CANCEL;
+
+  companion object {
+    private val pattern = Regex("""(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj)[\s.!?]*$""")
+
+    /** The command a segment ends with, and the words before it; null when it ends otherwise. */
+    fun at(segment: String): Pair<VoiceCommand, String>? {
+      val match = pattern.find(segment.trim()) ?: return null
+      val command = if (match.groupValues[2].lowercase().startsWith("anul")) CANCEL else SEND
+      return command to match.groupValues[1].trim()
+    }
   }
 }

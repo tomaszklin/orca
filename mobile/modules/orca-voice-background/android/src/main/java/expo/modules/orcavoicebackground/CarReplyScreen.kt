@@ -74,6 +74,19 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
         } else {
           invalidate()
         }
+      },
+      onCommand = { command ->
+        when (command) {
+          VoiceCommand.SEND -> send()
+          VoiceCommand.CANCEL -> {
+            input.cancel()
+            listening = false
+            kept = ""
+            live = ""
+            CarToast.makeText(carContext, CarWords.cancelled, CarToast.LENGTH_SHORT).show()
+            if (screenManager.top === this) screenManager.pop()
+          }
+        }
       }
     )
     invalidate()
