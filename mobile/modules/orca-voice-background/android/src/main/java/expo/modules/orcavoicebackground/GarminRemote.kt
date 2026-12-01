@@ -22,7 +22,10 @@ object GarminRemote : Remote {
   // The watch app's id from its manifest (the SDK strips dashes, so one form is enough).
   // The sideloaded build, and the private beta from the Connect IQ store (manifest-beta.xml),
   // which the watch installs and updates without a cable.
-  private val APP_IDS = listOf("95cae03779794fb2a2083a15b2848da5", "3e4df82c1b0041fbbf44481f2c209d37")
+  // 3e4df8…: the first store upload, public by mistake (2026-12-01); 94b8c60c0b7647f5a13fce9258351b43: the private beta.
+  private val APP_IDS = listOf(
+    "95cae03779794fb2a2083a15b2848da5", "3e4df82c1b0041fbbf44481f2c209d37", "94b8c60c0b7647f5a13fce9258351b43"
+  )
 
   // The one found installed on the watch; the first until Garmin Connect says.
   @Volatile private var installedAppId = APP_IDS[0]
