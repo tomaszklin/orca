@@ -196,7 +196,9 @@ class OrcaContentIterator extends Media.ContentIterator {
             Media.PLAYBACK_CONTROL_PREVIOUS,
             Media.PLAYBACK_CONTROL_PLAYBACK,
             Media.PLAYBACK_CONTROL_NEXT,
-            Media.PLAYBACK_CONTROL_RATING,
+            // Opens Orca Remote's screens on the current project's sessions; the
+            // thumbs did nothing and are gone (owner, 2026-12-01).
+            Media.PLAYBACK_CONTROL_LIBRARY,
             Media.PLAYBACK_CONTROL_VOLUME
         ];
         profile.playbackNotificationThreshold = 0;

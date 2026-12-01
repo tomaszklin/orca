@@ -241,7 +241,7 @@ object GarminRemote : Remote {
     val listed = SessionHub.sessions.filter { it.canReply }
     val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
     val sessions = (listOfNotNull(fresh) + listed).take(RemoteHub.MAX_SESSIONS)
-    val list = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
+    val list = sessions.map { watchEntry(it) }
     if (!select && list == sentList) return
     sentList = list
     // The session already chosen (on the watch or the Puck) wins over the last reply: build 93
@@ -271,7 +271,7 @@ object GarminRemote : Remote {
       val sessions = SessionHub.sessions.filter { it.canReply }.take(RemoteHub.MAX_SESSIONS)
       val index = sessions.indexOfFirst { it.paneKey == RemoteHub.selectedKey }
       if (index < 0) return@post
-      sentList = sessions.map { listOf(it.paneKey, it.title.take(40), it.project.take(30)) }
+      sentList = sessions.map { watchEntry(it) }
       RemoteHub.log(context, "Puck selection to watch: $index")
       send(context, mapOf("sessions" to sentList, "current" to index, "show" to 1))
     }
@@ -289,6 +289,15 @@ object GarminRemote : Remote {
       }
       sendSessions(context, select = true)
     }
+  }
+
+  /**
+   * One session for the watch: key, title, project and computer. The watch's Projekty lists the
+   * computers first when there are several (owner, 2026-12-01).
+   */
+  private fun watchEntry(session: SessionHub.Session): List<String> {
+    val host = SessionHub.hosts.firstOrNull { it.id == session.hostId }?.name ?: "Orca"
+    return listOf(session.paneKey, session.title.take(40), session.project.take(30), host.take(30))
   }
 
   /** The sessions changed: a watch heard from in the last hours gets the new list. */

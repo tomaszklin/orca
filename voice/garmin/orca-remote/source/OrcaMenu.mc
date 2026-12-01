@@ -5,6 +5,7 @@ import Toybox.Communications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Media;
+import Toybox.Timer;
 import Toybox.WatchUi;
 
 module OrcaMenu {
@@ -37,6 +38,9 @@ module OrcaMenu {
 // The main menu: "Graj" shows the selected session, which Projekty or the phone
 // may change while the menu is open, so it is read again each time it shows.
 class OrcaMainMenu extends WatchUi.Menu2 {
+    var _opened = false;
+    var _timer;
+
     function initialize() {
         Menu2.initialize({:title => "Orca Remote"});
     }
@@ -49,6 +53,18 @@ class OrcaMainMenu extends WatchUi.Menu2 {
             updateItem(item, at);
         }
         Menu2.onShow();
+        // Opened (from the player's list button or the music menu): straight to the
+        // current project's sessions, the last choice (owner, 2026-12-01). Back
+        // returns here, to Graj, Projekty and Narzedzia.
+        if (!_opened) {
+            _opened = true;
+            _timer = new Timer.Timer();
+            _timer.start(method(:openCurrent), 50, false);
+        }
+    }
+
+    function openCurrent() as Void {
+        OrcaFolders.showCurrentProject();
     }
 }
 
@@ -101,32 +117,75 @@ module OrcaKind {
 // a session only selects it, as next and previous do; the player and its buttons
 // work as before.
 module OrcaFolders {
-    function projects() {
+    // A session's computer: the phone sends it fourth ([key, title, project,
+    // computer]); a phone that does not is one computer.
+    function hostOf(entry) {
+        return entry.size() > 3 && entry[3] != null ? entry[3] : "Orca";
+    }
+
+    function hosts() {
         var names = [];
         var list = OrcaSessions.list();
         for (var i = 0; i < list.size(); i++) {
-            if (names.indexOf(list[i][2]) < 0) {
+            if (names.indexOf(hostOf(list[i])) < 0) {
+                names.add(hostOf(list[i]));
+            }
+        }
+        return names;
+    }
+
+    function projects(host) {
+        var names = [];
+        var list = OrcaSessions.list();
+        for (var i = 0; i < list.size(); i++) {
+            if (hostOf(list[i]).equals(host) && names.indexOf(list[i][2]) < 0) {
                 names.add(list[i][2]);
             }
         }
         return names;
     }
 
+    // Computers first, then their projects (owner, 2026-12-01); with one
+    // computer, straight to its projects.
     function showProjects() {
-        var menu = new WatchUi.Menu2({:title => "Projekty"});
-        var names = projects();
+        var names = hosts();
+        if (names.size() == 1) {
+            showHostProjects(names[0]);
+            return;
+        }
+        var menu = new WatchUi.Menu2({:title => "Komputery"});
         for (var i = 0; i < names.size(); i++) {
             menu.addItem(new WatchUi.MenuItem(names[i], null, names[i], null));
         }
-        WatchUi.pushView(menu, new OrcaProjectsDelegate(), WatchUi.SLIDE_LEFT);
+        WatchUi.pushView(menu, new OrcaHostsDelegate(), WatchUi.SLIDE_LEFT);
     }
 
-    function showSessions(project) {
+    function showHostProjects(host) {
+        var menu = new WatchUi.Menu2({:title => "Projekty"});
+        var names = projects(host);
+        for (var i = 0; i < names.size(); i++) {
+            menu.addItem(new WatchUi.MenuItem(names[i], null, names[i], null));
+        }
+        WatchUi.pushView(menu, new OrcaProjectsDelegate(host), WatchUi.SLIDE_LEFT);
+    }
+
+    // The sessions of the selected session's project, unless the phone has not
+    // sent a list yet.
+    function showCurrentProject() {
+        var list = OrcaSessions.list();
+        var entry = list[OrcaSessions.index()];
+        if (entry[0].equals("")) {
+            return;
+        }
+        showSessions(hostOf(entry), entry[2]);
+    }
+
+    function showSessions(host, project) {
         var menu = new WatchUi.Menu2({:title => project});
         var list = OrcaSessions.list();
         var hostKey = null;
         for (var i = 0; i < list.size(); i++) {
-            if (list[i][2].equals(project)) {
+            if (list[i][2].equals(project) && hostOf(list[i]).equals(host)) {
                 var mark = i == OrcaSessions.index() ? "wybrana" : null;
                 menu.addItem(new WatchUi.MenuItem(list[i][1], mark, i, null));
                 hostKey = list[i][0];
@@ -138,13 +197,26 @@ module OrcaFolders {
     }
 }
 
-class OrcaProjectsDelegate extends WatchUi.Menu2InputDelegate {
+class OrcaHostsDelegate extends WatchUi.Menu2InputDelegate {
     function initialize() {
         Menu2InputDelegate.initialize();
     }
 
     function onSelect(item) {
-        OrcaFolders.showSessions(item.getId());
+        OrcaFolders.showHostProjects(item.getId());
+    }
+}
+
+class OrcaProjectsDelegate extends WatchUi.Menu2InputDelegate {
+    var _host;
+
+    function initialize(host) {
+        Menu2InputDelegate.initialize();
+        _host = host;
+    }
+
+    function onSelect(item) {
+        OrcaFolders.showSessions(_host, item.getId());
     }
 }
 
