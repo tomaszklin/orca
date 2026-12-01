@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 155 (2026-12-01)
+
+- Android Auto: przy dyktowaniu powiedz na końcu „Orka wyślij”, żeby wysłać (bez tych słów), albo
+  „Orka anuluj”, żeby nic nie wysyłać i zamknąć ekran. Przyciski działają jak dotąd.
+
 ## Build 154 (2026-12-01)
 
 - Android Auto: model i effort tylko w widoku sesji, jako model | effort; listy sesji bez nich.
