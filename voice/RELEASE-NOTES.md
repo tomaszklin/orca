@@ -4,6 +4,16 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 147 (2026-12-01)
+
+- Android Auto: zakładka Sesje pokazuje wszystkie sesje, od ostatnio aktywnej; sesja, do której
+  właśnie odpowiedziałeś, wskakuje na górę.
+- Android Auto: jaśniejsze kolory stanów, czytelne na ciemnym ekranie.
+- Android Auto: projekty komputera jako okrągłe kafelki, sesje projektu z kolorowymi kółkami i
+  przyciskami odtwórz i odpowiedz.
+- Android Auto: w widoku sesji kolorowe kółka i przycisk odtwórz przy każdej wiadomości.
+- Android Auto: przy dyktowaniu zielony przycisk Wyślij i czerwona kropka, gdy słucham.
+
 ## Build 146 (2026-11-30)
 
 - Android Auto: nowy pierwszy ekran z zakładkami Sesje, Komputery i Czytanie.
