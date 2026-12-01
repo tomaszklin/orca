@@ -53,6 +53,8 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private var frozenWithData = false
   private var frozen = false
   private var away = false
+  // A tab to show for one template, so the next one may bring new rows (see refresh).
+  private var bounce: String? = null
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -70,7 +72,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private fun freeze() {
     // Every session, most recently active first (owner, 2026-12-01: the recent messages alone
     // showed two sessions).
-    sessionRows = SessionHub.byActivity().filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
+    sessionRows = currentSessions()
     hostTiles = SessionHub.hosts.map { it.id to it.name }
     frozen = true
     frozenWithData = SessionHub.updatedAt != 0L
@@ -83,7 +85,13 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       return TabTemplate.Builder(object : TabTemplate.TabCallback {}).setLoading(true).build()
     }
     if (!frozen || (!frozenWithData && SessionHub.updatedAt != 0L)) freeze()
-    val content = when (tab) {
+    val shown = bounce ?: tab
+    if (bounce != null) {
+      bounce = null
+      freeze()
+      main.postDelayed({ invalidate() }, BOUNCE_MS)
+    }
+    val content = when (shown) {
       COMPUTERS -> computers()
       READING -> playerGrid(carContext) { invalidate() }.build()
       else -> sessions()
@@ -100,9 +108,27 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .addTab(tab(COMPUTERS, CarWords.computers, R.drawable.orca_car_computer))
       .addTab(tab(READING, PlayerWords.title, R.drawable.orca_car_reading))
       .setTabContents(TabContents.Builder(content).build())
-      .setActiveTabContentId(tab)
+      .setActiveTabContentId(shown)
       .build()
   }
+
+  override fun stale(): Boolean = when (tab) {
+    SESSIONS -> sessionRows != currentSessions()
+    COMPUTERS -> hostTiles != SessionHub.hosts.map { it.id to it.name }
+    else -> false
+  }
+
+  /**
+   * The root screen cannot be popped. A template showing another tab is a refresh (TabTemplate),
+   * and so is the next one, back on this tab with new rows: for a moment the other tab shows.
+   */
+  override fun refresh() {
+    bounce = if (tab == SESSIONS) READING else SESSIONS
+    invalidate()
+  }
+
+  private fun currentSessions() =
+    SessionHub.byActivity().filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
 
   private fun tab(id: String, title: String, drawable: Int): Tab =
     Tab.Builder().setContentId(id).setTitle(title).setIcon(CarArt.icon(carContext, drawable)).build()
@@ -181,6 +207,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private companion object {
     const val WAIT_MS = 6_000L
     const val MAX_SESSIONS = 20
+    const val BOUNCE_MS = 300L
     const val SESSIONS = "sessions"
     const val COMPUTERS = "computers"
     const val READING = "reading"

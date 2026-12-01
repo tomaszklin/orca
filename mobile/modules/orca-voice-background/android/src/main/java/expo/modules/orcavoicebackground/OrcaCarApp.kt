@@ -83,9 +83,38 @@ internal fun firstLines(text: String?, count: Int, max: Int): List<String> =
     .map { if (it.length > max) it.take(max - 1) + "…" else it }.toList()
 
 abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
+  private val ticker = Handler(Looper.getMainLooper())
+  private val check = object : Runnable {
+    override fun run() {
+      if (stale()) refresh()
+      ticker.postDelayed(this, REFRESH_MS)
+    }
+  }
+
   init {
     SessionHub.attach(this)
+    // Every half minute on screen, the rows are checked against the phone's data (owner,
+    // 2026-12-01: "fresh screens, but so Google does not block it").
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onResume(owner: LifecycleOwner) {
+        ticker.postDelayed(check, REFRESH_MS)
+      }
+
+      override fun onPause(owner: LifecycleOwner) {
+        ticker.removeCallbacks(check)
+      }
+    })
   }
+
+  /** Whether the rows fixed when the screen opened no longer match the phone's data. */
+  protected open fun stale(): Boolean = false
+
+  /**
+   * New rows for a stale screen. A row title or order change counts as a step, and a task has
+   * five, so a pushed screen is popped and pushed again, as Refresh does: going back returns the
+   * step the push takes.
+   */
+  protected open fun refresh() {}
 
   /** A list's rows are fixed when it opens; this reopens it with the current ones. */
   protected fun reopen(next: () -> Screen) {
@@ -95,6 +124,10 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
 
   protected fun listStrip(next: () -> Screen): ActionStrip =
     ActionStrip.Builder().addAction(action(CarWords.refresh) { reopen(next) }).addAction(readerAction(carContext)).build()
+
+  private companion object {
+    const val REFRESH_MS = 30_000L
+  }
 }
 
 class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
@@ -148,6 +181,10 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
   OrcaScreen(carContext) {
   private val projects = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }
 
+  override fun stale() = SessionHub.projects.filter { it.hostId == hostId }.map { it.name } != projects
+
+  override fun refresh() = reopen { ProjectsScreen(carContext, hostId, hostName) }
+
   @OptIn(ExperimentalCarApi::class)
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noProjects)
@@ -178,8 +215,14 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
 /** A project's sessions, as on the first screen: New session, then the sessions by activity. */
 class SessionsScreen(carContext: CarContext, private val hostId: String, private val project: String) :
   OrcaScreen(carContext) {
-  private val opened = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
+  private val opened = current()
+
+  private fun current() = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }
+
+  override fun stale() = current() != opened
+
+  override fun refresh() = reopen { SessionsScreen(carContext, hostId, project) }
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder()
@@ -218,6 +261,14 @@ private fun messageLabel(message: SessionHub.Message): String {
 class SessionScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
   private var opened: List<SessionHub.Message>? = SessionHub.history(paneKey)
+
+  override fun stale(): Boolean {
+    val shown = opened ?: return false
+    val now = SessionHub.history(paneKey) ?: return false
+    return now.map { it.id } != shown.map { it.id }
+  }
+
+  override fun refresh() = reopen { SessionScreen(carContext, paneKey, title) }
 
   override fun onGetTemplate(): Template {
     val messages = opened ?: SessionHub.history(paneKey)?.also { opened = it }
@@ -268,6 +319,10 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
  */
 class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val opened = SessionHub.recent.distinctBy { it.paneKey }
+
+  override fun stale() = SessionHub.recent.distinctBy { it.paneKey }.map { it.id } != opened.map { it.id }
+
+  override fun refresh() = reopen { RecentScreen(carContext) }
   private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
 
   override fun onGetTemplate(): Template {

@@ -130,6 +130,7 @@ class CarVoiceInput(private val carContext: CarContext) {
     fun end(error: String?) {
       if (ended || listening.finished || listening.recognizer !== speech) return
       ended = true
+      log("recognizer ended${error?.let { ": $it" } ?: ""}")
       listening.keepPartial()
       // Silence and stumbles (no error) restart for as long as it takes; real errors only a few times.
       if (piped && !listening.stopping && listening.pumping && (error == null || ++listening.failures <= MAX_FAILURES)) {
@@ -166,6 +167,8 @@ class CarVoiceInput(private val carContext: CarContext) {
     speech.startListening(intent)
   }
 
+  private fun log(text: String) = RemoteHub.log(carContext, "Car voice: $text")
+
   private fun textOf(bundle: Bundle?): String? =
     bundle?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -176,19 +179,33 @@ class CarVoiceInput(private val carContext: CarContext) {
     listening.record = record
     record.startRecording()
     listening.pumping = true
+    log("microphone open")
     Thread {
       val buffer = ByteArray(CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE)
       val until = SystemClock.elapsedRealtime() + MAX_MS
+      var microphone = record
+      var reopened = 0
       runCatching {
         while (listening.pumping && SystemClock.elapsedRealtime() < until) {
-          val read = record.read(buffer, 0, buffer.size)
-          if (read < 0) break
+          val read = microphone.read(buffer, 0, buffer.size)
+          if (read < 0) {
+            // Android Auto closed its microphone (after a pause, it seems: owner, 2026-12-01,
+            // "it stops as soon as I start speaking"). Until Send, it is opened again.
+            log("microphone closed by the car")
+            if (!listening.pumping || ++reopened > MAX_REOPENS) break
+            runCatching { microphone.stopRecording() }
+            microphone = CarAudioRecord.create(carContext).also { it.startRecording() }
+            listening.record = microphone
+            log("microphone reopened ($reopened)")
+            continue
+          }
           // A pipe whose recognizer has ended refuses the sound; the next pipe takes it.
           if (read > 0) runCatching { listening.out?.write(buffer, 0, read) }
         }
-      }
+      }.onFailure { log("microphone failed: ${it.message}") }
+      log("microphone done, ${if (listening.stopping) "Send" else "not Send"}")
       runCatching { listening.out?.close() }
-      runCatching { record.stopRecording() }
+      runCatching { microphone.stopRecording() }
       // The sound has ended, which closes the recognizer's session; this is in case it does not.
       main.post { closeAfterAudio(listening) }
     }.start()
@@ -239,6 +256,7 @@ class CarVoiceInput(private val carContext: CarContext) {
     // Half an hour at most; Send ends it long before.
     const val MAX_MS = 1_800_000L
     const val MAX_FAILURES = 5
+    const val MAX_REOPENS = 200
     const val STOP_ASK_MS = 3_000L
     const val STOP_GIVE_UP_MS = 6_000L
   }
