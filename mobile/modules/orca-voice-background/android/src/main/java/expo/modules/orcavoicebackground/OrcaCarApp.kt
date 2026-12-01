@@ -321,7 +321,7 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       ?: return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
     val session = SessionHub.session(paneKey)
     val list = ItemList.Builder()
-    val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, ""))
+    val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, "", withModel = true))
       .setImage(CarArt.round(carContext, R.drawable.orca_car_mic, CarArt.Look.GO), Row.IMAGE_TYPE_SMALL)
     if (session?.canReply == true) {
       reply.setBrowsable(true).setOnClickListener { screenManager.push(ReplyScreen(carContext, paneKey, title)) }

@@ -271,11 +271,12 @@ internal object CarArt {
    * "● state · Opus 5.5 high · rest": the state in its colour, then the model and effort in
    * violet (owner, 2026-12-01: "beside done / working, the model and the effort").
    */
-  fun stateLine(session: SessionHub.Session?, rest: String): CharSequence {
+  fun stateLine(session: SessionHub.Session?, rest: String, withModel: Boolean = false): CharSequence {
     val state = if (session == null) CarWords.ended else CarWords.state(session.state)
     val tone = tone(session?.state)
     val line = SpannableStringBuilder(if (tone == null) "● $state" else colored("● $state", tone))
-    val model = listOfNotNull(session?.model, session?.effort).joinToString(" ")
+    // Only in the session itself, as "model | effort" (owner, 2026-12-01).
+    val model = if (withModel) listOfNotNull(session?.model, session?.effort).joinToString(" | ") else ""
     if (model.isNotEmpty()) line.append(" · ").append(colored(model, Tone.MODEL))
     if (rest.isNotEmpty()) line.append(" · ").append(rest)
     return line

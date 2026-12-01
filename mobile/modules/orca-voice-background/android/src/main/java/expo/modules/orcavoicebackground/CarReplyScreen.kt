@@ -89,6 +89,13 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     invalidate()
   }
 
+  // Stops listening and keeps what was heard; Continue listens on.
+  private fun pauseListening() {
+    if (!listening || finishing || sending) return
+    input.stop()
+    invalidate()
+  }
+
   private fun send() {
     if (sending || finishing) return
     if (listening) {
@@ -126,12 +133,18 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     val pane = Pane.Builder()
     replyRows(status, text(), rows).forEach { pane.addRow(it) }
     // Three buttons, always in place (owner, 2026-11-30): a pane takes two, the strip the third.
-    val more = if (text().isEmpty() && !listening) CarWords.start else CarWords.goOn
+    // The middle button pauses while it listens, and goes on after (owner, 2026-12-01: "how do I
+    // stop it?"); its place stays.
+    val more = when {
+      listening -> CarWords.pause
+      text().isEmpty() -> CarWords.start
+      else -> CarWords.goOn
+    }
     pane.addAction(
       Action.Builder().setTitle(CarWords.send).setFlags(Action.FLAG_PRIMARY).setBackgroundColor(CarArt.sendColor)
         .setOnClickListener { send() }.build()
     )
-      .addAction(action(more) { if (!listening) listen() })
+      .addAction(action(more) { if (listening) pauseListening() else listen() })
     return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK)
       .setActionStrip(ActionStrip.Builder().addAction(action(CarWords.startOver) { startOver() }).build()).build()
   }
