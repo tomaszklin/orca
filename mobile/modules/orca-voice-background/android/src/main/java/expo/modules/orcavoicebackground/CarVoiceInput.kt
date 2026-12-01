@@ -118,7 +118,10 @@ class CarVoiceInput(private val carContext: CarContext) {
     }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && carContext.carAppApiLevel >= 5) {
       // Without the car's microphone (no permission, an old host) the recognizer's own one may do.
-      runCatching { openCarMicrophone(listening) }.onFailure { listening.release() }
+      runCatching { openCarMicrophone(listening) }.onFailure {
+        log("no car microphone: ${it.message}")
+        listening.release()
+      }
     }
     recognize(listening)
   }

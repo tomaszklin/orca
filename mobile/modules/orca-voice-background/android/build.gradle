@@ -23,6 +23,9 @@ dependencies {
   implementation 'androidx.core:core:1.13.1'
   // Orca's own Android Auto screens (OrcaCarApp.kt).
   implementation 'androidx.car.app:app:1.7.0'
+  // The car's microphone (CarAudioRecord) is in here; without it dictation fell back to the
+  // phone's recognizer, which stops at the first pause (owner, 2026-12-01).
+  implementation 'androidx.car.app:app-projected:1.7.0'
   // Orca Remote on a Garmin watch's music controls (GarminRemote.kt).
   implementation 'com.garmin.connectiq:ciq-companion-app-sdk:2.4.0@aar'
   // Orca installs its updates through Shizuku (ShizukuInstall.kt).

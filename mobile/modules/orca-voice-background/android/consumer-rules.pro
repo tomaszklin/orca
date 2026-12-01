@@ -8,3 +8,6 @@
 # Upstream keeps its own local modules whole (app.json extraProguardRules); the same for this one,
 # whose receivers, services and Shizuku shell service are also reached by class name from adb.
 -keep class expo.modules.orcavoicebackground.** { *; }
+
+# CarAudioRecord.create loads the car's microphone by name.
+-keep class androidx.car.app.media.ProjectedCarAudioRecord { <init>(androidx.car.app.CarContext); }
