@@ -28,6 +28,8 @@ import androidx.car.app.model.TabTemplate
 import androidx.car.app.model.Template
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -37,24 +39,38 @@ import java.util.Locale
  * "look at WhatsApp: icons, a sensible layout, a floating button; ours is grey, a wall of text").
  * Three tabs: Sessions (the router, then the sessions with the latest messages), Computers (tiles),
  * and Reading (the reader's buttons). The green floating microphone dictates to the session router,
- * the other one plays or pauses the reader. Each tab's rows are fixed when it is selected, so data
- * from the phone is a refresh; selecting the tab again takes the new rows.
+ * the other one plays or pauses the reader. Each tab's rows are fixed when it is selected or the
+ * screen comes back from another one (the host lets a screen change freely then), so data from the
+ * phone in between is a refresh (owner, 2026-12-01: the session just replied to goes on top).
  */
 class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val openedAt = System.currentTimeMillis()
   private val main = Handler(Looper.getMainLooper())
-  private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
   private val level = carContext.carAppApiLevel
   private var tab = SESSIONS
   private var sessionRows: List<Pair<String, String>> = emptyList()
   private var hostTiles: List<Pair<String, String>> = emptyList()
   private var frozenWithData = false
   private var frozen = false
+  private var away = false
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onStop(owner: LifecycleOwner) {
+        away = true
+      }
+
+      override fun onStart(owner: LifecycleOwner) {
+        if (away) freeze()
+        away = false
+      }
+    })
+  }
 
   private fun freeze() {
-    // Every session, most recently active first, as the phone sends them (owner, 2026-12-01: the
-    // recent messages alone showed two sessions).
-    sessionRows = SessionHub.sessions.filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
+    // Every session, most recently active first (owner, 2026-12-01: the recent messages alone
+    // showed two sessions).
+    sessionRows = SessionHub.byActivity().filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
     hostTiles = SessionHub.hosts.map { it.id to it.name }
     frozen = true
     frozenWithData = SessionHub.updatedAt != 0L
@@ -94,7 +110,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private fun sessions(): Template {
     val list = ItemList.Builder()
     list.addItem(routerRow())
-    sessionRows.forEach { (paneKey, title) -> list.addItem(sessionRow(paneKey, title)) }
+    sessionRows.forEach { (paneKey, title) -> list.addItem(sessionRow(paneKey, title, withProject = true)) }
     if (sessionRows.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noRecent).addText(CarWords.updated()).build())
     return ListTemplate.Builder().setSingleList(list.build())
       .addAction(fab(R.drawable.orca_car_mic, CarColor.GREEN) { dictateToRouter() })
@@ -114,30 +130,6 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
         Action.Builder().setTitle(HomeWords.speak).setIcon(CarArt.icon(carContext, R.drawable.orca_car_mic))
           .setOnClickListener { dictateToRouter() }.build()
       ).build()
-  }
-
-  private fun sessionRow(paneKey: String, title: String): Row {
-    val session = SessionHub.session(paneKey)
-    val recent = SessionHub.recent.firstOrNull { it.paneKey == paneKey }
-    val where = listOfNotNull(recent?.project ?: session?.project, recent?.at?.let { time.format(Date(it)) }).joinToString(" · ")
-    val row = Row.Builder().setTitle(title)
-      .setImage(CarArt.initials(title, CarArt.stateColor(session)), Row.IMAGE_TYPE_SMALL)
-      .addText(CarArt.stateLine(session, where))
-      .addText(firstLines(session?.snippet ?: recent?.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
-      .setOnClickListener { screenManager.push(SessionScreen(carContext, paneKey, session?.title ?: title)) }
-      .addAction(
-        Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener {
-          val newest = SessionHub.recent.firstOrNull { it.paneKey == paneKey }
-          RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, newest?.id), CarRemote.name)
-        }.build()
-      )
-    if (level >= 8 && session?.canReply == true) {
-      row.addAction(
-        Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_car_reply))
-          .setOnClickListener { screenManager.push(ReplyScreen(carContext, paneKey, session.title)) }.build()
-      )
-    }
-    return row.build()
   }
 
   @OptIn(ExperimentalCarApi::class)
@@ -195,10 +187,48 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   }
 }
 
+private val rowTime = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
+
+/**
+ * A session's row: its initials in the colour of its state, the state in colour, where and when,
+ * how its last message starts; it opens the session. From car API 6 a play button reads its newest
+ * message, from 8 a reply button dictates to it.
+ */
+internal fun OrcaScreen.sessionRow(paneKey: String, title: String, withProject: Boolean): Row {
+  val level = carContext.carAppApiLevel
+  val session = SessionHub.session(paneKey)
+  val recent = SessionHub.recent.firstOrNull { it.paneKey == paneKey }
+  val where = listOfNotNull(
+    (recent?.project ?: session?.project)?.takeIf { withProject },
+    recent?.at?.let { rowTime.format(Date(it)) }
+  ).joinToString(" · ")
+  val row = Row.Builder().setTitle(title)
+    .setImage(CarArt.initials(title, CarArt.stateColor(session)), Row.IMAGE_TYPE_SMALL)
+    .addText(CarArt.stateLine(session, where))
+    .addText(firstLines(session?.snippet ?: recent?.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
+    .setOnClickListener { screenManager.push(SessionScreen(carContext, paneKey, session?.title ?: title)) }
+  if (level >= 6) {
+    row.addAction(
+      Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener {
+        val newest = SessionHub.recent.firstOrNull { it.paneKey == paneKey }
+        RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, newest?.id), CarRemote.name)
+      }.build()
+    )
+  }
+  if (level >= 8 && session?.canReply == true) {
+    row.addAction(
+      Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_car_reply))
+        .setOnClickListener { screenManager.push(ReplyScreen(carContext, paneKey, session.title)) }.build()
+    )
+  }
+  return row.build()
+}
+
 /** Colours and pictures for the car screens: round icons, initials, coloured state words. */
 internal object CarArt {
   enum class Look(val background: Long, val foreground: Long) {
     MAIN(0xFF4FD1C5, 0xFF06302C),
+    GO(0xFF3CCF6E, 0xFF06210F),
     PLAIN(0xFF3A3D44, 0xFFFFFFFF),
     STOP(0xFF5A2A2E, 0xFFFFB4B4),
     ROUTER(0xFFB48CFF, 0xFF1B1030),
@@ -214,6 +244,9 @@ internal object CarArt {
     BUSY(CarColor.createCustom(0xFF1A5FB4.toInt(), 0xFF9CC3FF.toInt())),
     BAD(CarColor.createCustom(0xFFB3261E.toInt(), 0xFFFF9C94.toInt())),
   }
+
+  /** Send: green, as the floating microphone. */
+  val sendColor: CarColor = CarColor.createCustom(0xFF1B7F3B.toInt(), 0xFF3CCF6E.toInt())
 
   private const val SIZE = 160
   private val cache = object : LinkedHashMap<String, CarIcon>(64, 0.75f, true) {

@@ -109,18 +109,23 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   }
 
   override fun onGetTemplate(): Template {
-    val status = when {
-      sending -> CarWords.sending
-      finishing -> CarWords.finishing
-      listening -> CarWords.listening
-      text().isEmpty() -> problem ?: CarWords.pressStart
-      else -> problem ?: CarWords.stopped
+    // The state in colour: red while the microphone is on, as a recording light.
+    val status: CharSequence = when {
+      sending -> CarArt.colored(CarWords.sending, CarArt.Tone.BUSY)
+      finishing -> CarArt.colored(CarWords.finishing, CarArt.Tone.BUSY)
+      listening -> CarArt.colored("● ${CarWords.listening}", CarArt.Tone.BAD)
+      problem != null -> CarArt.colored(problem!!, CarArt.Tone.WAIT)
+      text().isEmpty() -> CarWords.pressStart
+      else -> CarWords.stopped
     }
     val pane = Pane.Builder()
     replyRows(status, text(), rows).forEach { pane.addRow(it) }
     // Three buttons, always in place (owner, 2026-11-30): a pane takes two, the strip the third.
     val more = if (text().isEmpty() && !listening) CarWords.start else CarWords.goOn
-    pane.addAction(action(CarWords.send) { send() })
+    pane.addAction(
+      Action.Builder().setTitle(CarWords.send).setFlags(Action.FLAG_PRIMARY).setBackgroundColor(CarArt.sendColor)
+        .setOnClickListener { send() }.build()
+    )
       .addAction(action(more) { if (!listening) listen() })
     return PaneTemplate.Builder(pane.build()).setTitle(title).setHeaderAction(Action.BACK)
       .setActionStrip(ActionStrip.Builder().addAction(action(CarWords.startOver) { startOver() }).build()).build()
@@ -154,10 +159,10 @@ private const val LINE_CHARS = 56
  * "Tego zadania nie można wykonać podczas jazdy" (owner, 2026-11-29). When the text does not fit,
  * the newest lines stay.
  */
-internal fun replyRows(status: String, text: String, count: Int): List<Row> {
+internal fun replyRows(status: CharSequence, text: String, count: Int): List<Row> {
   val room = count * TEXTS_PER_ROW - 1
   val lines = wrapLines(text, LINE_CHARS).let { if (it.size > room) listOf("…") + it.takeLast(room - 1) else it }
-  val cells = listOf(status) + lines
+  val cells = listOf<CharSequence>(status) + lines
   return (0 until count).map { index ->
     val row = Row.Builder().setTitle(if (index == 0) CarWords.yourReply else " ")
     repeat(TEXTS_PER_ROW) { line -> row.addText(cells.getOrNull(index * TEXTS_PER_ROW + line) ?: " ") }

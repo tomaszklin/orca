@@ -65,6 +65,7 @@ object SessionHub {
   @Volatile var listener: ((event: String, payload: Map<String, Any?>) -> Unit)? = null
 
   private const val TICK_MS = 8_000L
+  private const val TOUCH_MS = 10 * 60_000L
   private const val REPLY_TIMEOUT_MS = 30_000L
   // The router's own turn comes before the reply is sent.
   private const val ROUTER_REPLY_TIMEOUT_MS = 150_000L
@@ -133,6 +134,15 @@ object SessionHub {
 
   fun session(paneKey: String): Session? = sessions.firstOrNull { it.paneKey == paneKey }
 
+  // Sessions replied to from the car, and when: the phone's order takes a while to show it.
+  private val touched = mutableMapOf<String, Long>()
+
+  /** The sessions, most recently active first; one just replied to from the car is on top. */
+  fun byActivity(): List<Session> {
+    val now = System.currentTimeMillis()
+    return sessions.sortedByDescending { session -> touched[session.paneKey]?.takeIf { now - it < TOUCH_MS } ?: 0L }
+  }
+
   /** Reads a session's last message, or the message `messageId` (of its history or the recent list). */
   fun read(paneKey: String?, messageId: String? = null) {
     listener?.invoke("onRemoteRead", mapOf("paneKey" to paneKey, "messageId" to messageId))
@@ -165,6 +175,7 @@ object SessionHub {
   /** Main thread. `onResult` runs once: with JS's answer, or a failure when JS is gone or silent. */
   fun reply(paneKey: String, text: String, onResult: (Boolean, String) -> Unit) {
     val send = listener ?: return onResult(false, CarWords.phoneAppGone)
+    touched[paneKey] = System.currentTimeMillis()
     val id = "reply-${nextReply++}"
     replies[id] = onResult
     val timeout = if (session(paneKey)?.router == true) ROUTER_REPLY_TIMEOUT_MS else REPLY_TIMEOUT_MS

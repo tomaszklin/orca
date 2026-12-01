@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
+import android.text.SpannableStringBuilder
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -12,6 +13,9 @@ import androidx.car.app.Session
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
 import androidx.car.app.model.CarIcon
+import androidx.car.app.annotations.ExperimentalCarApi
+import androidx.car.app.model.GridItem
+import androidx.car.app.model.GridTemplate
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
@@ -78,12 +82,6 @@ internal fun firstLines(text: String?, count: Int, max: Int): List<String> =
   text.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.take(count)
     .map { if (it.length > max) it.take(max - 1) + "…" else it }.toList()
 
-internal fun sessionStatus(session: SessionHub.Session?): String = when {
-  session == null -> CarWords.ended
-  session.paneKey == SessionHub.live -> "${CarWords.state(session.state)} · ${CarWords.liveOn}"
-  else -> CarWords.state(session.state)
-}
-
 abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   init {
     SessionHub.attach(this)
@@ -145,45 +143,52 @@ class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
   }
 }
 
+/** A computer's projects as round tiles, with how many sessions each has and how many are busy. */
 class ProjectsScreen(carContext: CarContext, private val hostId: String, private val hostName: String) :
   OrcaScreen(carContext) {
   private val projects = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }
 
+  @OptIn(ExperimentalCarApi::class)
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder().setNoItemsMessage(CarWords.noProjects)
     projects.forEach { project ->
       val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
-      val text = if (sessions.isEmpty()) CarWords.noSessions
-      else CarWords.summary(null, sessions.size, sessions.count { it.state != "done" })
+      val busy = sessions.count { it.state != "done" }
+      val text: CharSequence = when {
+        sessions.isEmpty() -> CarWords.noSessions
+        busy == 0 -> CarWords.summary(null, sessions.size, 0)
+        else -> SpannableStringBuilder(CarWords.summary(null, sessions.size, 0)).append(" · ")
+          .append(CarArt.colored(CarWords.busy(busy), CarArt.Tone.BUSY))
+      }
       list.addItem(
-        Row.Builder().setTitle(project).addText(text)
-          .setBrowsable(true).setOnClickListener { screenManager.push(SessionsScreen(carContext, hostId, project)) }.build()
+        GridItem.Builder().setTitle(project).setText(text)
+          .setImage(
+            CarArt.round(carContext, R.drawable.orca_car_folder, if (busy > 0) CarArt.Look.MAIN else CarArt.Look.PLAIN),
+            GridItem.IMAGE_TYPE_LARGE
+          )
+          .setOnClickListener { screenManager.push(SessionsScreen(carContext, hostId, project)) }.build()
       )
     }
-    return ListTemplate.Builder().setTitle(hostName).setHeaderAction(Action.BACK).setSingleList(list.build())
+    return GridTemplate.Builder().setTitle(hostName).setHeaderAction(Action.BACK).setSingleList(list.build())
+      .setItemSize(GridTemplate.ITEM_SIZE_MEDIUM).setItemImageShape(GridTemplate.ITEM_IMAGE_SHAPE_CIRCLE)
       .setActionStrip(listStrip { ProjectsScreen(carContext, hostId, hostName) }).build()
   }
 }
 
+/** A project's sessions, as on the first screen: New session, then the sessions by activity. */
 class SessionsScreen(carContext: CarContext, private val hostId: String, private val project: String) :
   OrcaScreen(carContext) {
-  private val opened = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
+  private val opened = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder()
     list.addItem(
-      Row.Builder().setTitle(CarWords.newSession).addText(CarWords.newSessionHint).setBrowsable(true)
-        .setOnClickListener { startSession() }.build()
+      Row.Builder().setTitle(CarWords.newSession).addText(CarWords.newSessionHint)
+        .setImage(CarArt.round(carContext, R.drawable.orca_car_add, CarArt.Look.GO), Row.IMAGE_TYPE_SMALL)
+        .setBrowsable(true).setOnClickListener { startSession() }.build()
     )
-    opened.forEach { (paneKey, title) ->
-      val session = SessionHub.session(paneKey)
-      val row = Row.Builder().setTitle(title).addText(sessionStatus(session))
-      firstLines(session?.snippet, 1, 120).firstOrNull()?.let { row.addText(it) }
-      list.addItem(
-        row.setBrowsable(true).setOnClickListener { screenManager.push(SessionScreen(carContext, paneKey, title)) }.build()
-      )
-    }
+    opened.forEach { (paneKey, title) -> list.addItem(sessionRow(paneKey, title, withProject = false)) }
     return ListTemplate.Builder().setTitle(project).setHeaderAction(Action.BACK).setSingleList(list.build())
       .setActionStrip(listStrip { SessionsScreen(carContext, hostId, project) }).build()
   }
@@ -218,17 +223,19 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
     val messages = opened ?: SessionHub.history(paneKey)?.also { opened = it }
       ?: return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
     val session = SessionHub.session(paneKey)
+    val live = paneKey == SessionHub.live
     val list = ItemList.Builder()
-    val reply = Row.Builder().setTitle(CarWords.reply).addText(sessionStatus(session))
+    val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, if (live) CarWords.liveOn else ""))
+      .setImage(CarArt.round(carContext, R.drawable.orca_car_mic, CarArt.Look.GO), Row.IMAGE_TYPE_SMALL)
     if (session?.canReply == true) {
       reply.setBrowsable(true).setOnClickListener { screenManager.push(ReplyScreen(carContext, paneKey, title)) }
     } else {
       reply.addText(CarWords.cannotReply)
     }
     list.addItem(reply.build())
-    val live = paneKey == SessionHub.live
     list.addItem(
       Row.Builder().setTitle(CarWords.readNew).addText(CarWords.readNewHint)
+        .setImage(CarArt.round(carContext, R.drawable.orca_car_reading, if (live) CarArt.Look.MAIN else CarArt.Look.PLAIN), Row.IMAGE_TYPE_SMALL)
         .setToggle(Toggle.Builder { on ->
           RemoteHub.command(carContext, RemoteCommand.FollowLive(if (on) paneKey else null), CarRemote.name)
         }.setChecked(live).build()).build()
@@ -242,7 +249,11 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       )
       val lines = firstLines(message.snippet, 2, 160)
       if (lines.isEmpty()) row.addText(CarWords.noMessage) else lines.forEach { row.addText(it) }
-      row.setOnClickListener { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
+      val read = { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
+      row.setOnClickListener { read() }
+      if (carContext.carAppApiLevel >= 6) {
+        row.addAction(Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener { read() }.build())
+      }
       list.addItem(row.build())
     }
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
@@ -321,6 +332,7 @@ internal object CarWords {
   val ended get() = say("Sesja zakończona", "Session ended")
   val reply get() = say("Odpowiedz", "Reply")
   val cannotReply get() = say("Ta sesja nie przyjmuje odpowiedzi z auta.", "This session can't take replies from the car.")
+  fun busy(n: Int) = say("aktywne: $n", "active: $n")
   val liveOn get() = say("czytam na bieżąco", "reading as it comes")
   val refresh get() = say("Odśwież", "Refresh")
   val pause get() = say("Pauza", "Pause")
