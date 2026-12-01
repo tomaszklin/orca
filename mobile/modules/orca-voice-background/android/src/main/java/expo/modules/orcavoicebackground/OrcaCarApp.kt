@@ -12,6 +12,7 @@ import androidx.car.app.Screen
 import androidx.car.app.Session
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.annotations.ExperimentalCarApi
 import androidx.car.app.model.GridItem
@@ -20,7 +21,6 @@ import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.Template
-import androidx.car.app.model.Toggle
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -125,6 +125,43 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   protected fun listStrip(next: () -> Screen): ActionStrip =
     ActionStrip.Builder().addAction(action(CarWords.refresh) { reopen(next) }).addAction(readerAction(carContext)).build()
 
+  /** Dictates to the session router, the session that passes words on to the one they name. */
+  internal fun dictateToRouter() {
+    val router = SessionHub.sessions.firstOrNull { it.router }
+    if (router == null || !router.canReply) {
+      CarToast.makeText(carContext, CarWords.noRouter, CarToast.LENGTH_LONG).show()
+      return
+    }
+    screenManager.push(ReplyScreen(carContext, router.paneKey, router.title))
+  }
+
+  private fun fab(drawable: Int, color: CarColor, onClick: () -> Unit): Action =
+    Action.Builder().setIcon(CarArt.icon(carContext, drawable)).setBackgroundColor(color).setOnClickListener { onClick() }.build()
+
+  /** The green floating microphone: [reply], or the session router when null. */
+  internal fun micFab(reply: (() -> Unit)?): Action = fab(R.drawable.orca_car_mic, CarColor.GREEN) { (reply ?: ::dictateToRouter)() }
+
+  /** The blue floating button: the reader's play, pause or stop. */
+  internal fun readerFab(): Action {
+    val (drawable, control) = when (SessionHub.readerState) {
+      "reading" -> R.drawable.orca_voice_pause to ReadAloudControls.PAUSE
+      "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
+      else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
+    }
+    return fab(drawable, CarColor.BLUE) { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }
+  }
+
+  /**
+   * The first screen's floating buttons on every list (owner, 2026-12-01: "the menu on every
+   * screen"; tabs cannot be there, as a tab screen has no Back). Refresh is no longer needed, as
+   * lists refresh themselves. Hosts below car API 6 keep Refresh and the reader's icon.
+   */
+  protected fun ListTemplate.Builder.floating(reply: (() -> Unit)?, next: () -> Screen): ListTemplate.Builder =
+    if (carContext.carAppApiLevel >= 6) addAction(micFab(reply)).addAction(readerFab()) else setActionStrip(listStrip(next))
+
+  protected fun GridTemplate.Builder.floating(next: () -> Screen): GridTemplate.Builder =
+    if (carContext.carAppApiLevel >= 7) addAction(micFab(null)).addAction(readerFab()) else setActionStrip(listStrip(next))
+
   private companion object {
     const val REFRESH_MS = 30_000L
   }
@@ -181,7 +218,7 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
   OrcaScreen(carContext) {
   private val projects = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }
 
-  override fun stale() = SessionHub.projects.filter { it.hostId == hostId }.map { it.name } != projects
+  override fun stale() = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }.toSet() != projects.toSet()
 
   override fun refresh() = reopen { ProjectsScreen(carContext, hostId, hostName) }
 
@@ -208,7 +245,7 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
     }
     return GridTemplate.Builder().setTitle(hostName).setHeaderAction(Action.BACK).setSingleList(list.build())
       .setItemSize(GridTemplate.ITEM_SIZE_MEDIUM).setItemImageShape(GridTemplate.ITEM_IMAGE_SHAPE_CIRCLE)
-      .setActionStrip(listStrip { ProjectsScreen(carContext, hostId, hostName) }).build()
+      .floating { ProjectsScreen(carContext, hostId, hostName) }.build()
   }
 }
 
@@ -220,7 +257,9 @@ class SessionsScreen(carContext: CarContext, private val hostId: String, private
   private fun current() = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }
 
-  override fun stale() = current() != opened
+  // A new, gone or renamed session; a change of order alone waits (owner, 2026-12-01: "it
+  // refreshes even when nothing changed").
+  override fun stale() = current().toSet() != opened.toSet()
 
   override fun refresh() = reopen { SessionsScreen(carContext, hostId, project) }
 
@@ -233,7 +272,7 @@ class SessionsScreen(carContext: CarContext, private val hostId: String, private
     )
     opened.forEach { (paneKey, title) -> list.addItem(sessionRow(paneKey, title, withProject = false)) }
     return ListTemplate.Builder().setTitle(project).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(listStrip { SessionsScreen(carContext, hostId, project) }).build()
+      .floating(null) { SessionsScreen(carContext, hostId, project) }.build()
   }
 
   // A Claude chat in this project; its first message is dictated like any reply.
@@ -274,9 +313,8 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
     val messages = opened ?: SessionHub.history(paneKey)?.also { opened = it }
       ?: return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
     val session = SessionHub.session(paneKey)
-    val live = paneKey == SessionHub.live
     val list = ItemList.Builder()
-    val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, if (live) CarWords.liveOn else ""))
+    val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, ""))
       .setImage(CarArt.round(carContext, R.drawable.orca_car_mic, CarArt.Look.GO), Row.IMAGE_TYPE_SMALL)
     if (session?.canReply == true) {
       reply.setBrowsable(true).setOnClickListener { screenManager.push(ReplyScreen(carContext, paneKey, title)) }
@@ -284,13 +322,6 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       reply.addText(CarWords.cannotReply)
     }
     list.addItem(reply.build())
-    list.addItem(
-      Row.Builder().setTitle(CarWords.readNew).addText(CarWords.readNewHint)
-        .setImage(CarArt.round(carContext, R.drawable.orca_car_reading, if (live) CarArt.Look.MAIN else CarArt.Look.PLAIN), Row.IMAGE_TYPE_SMALL)
-        .setToggle(Toggle.Builder { on ->
-          RemoteHub.command(carContext, RemoteCommand.FollowLive(if (on) paneKey else null), CarRemote.name)
-        }.setChecked(live).build()).build()
-    )
     if (messages.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noMessage).build())
     messages.forEach { message ->
       val row = Row.Builder().setTitle(messageLabel(message)).setImage(
@@ -308,7 +339,9 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       list.addItem(row.build())
     }
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(listStrip { SessionScreen(carContext, paneKey, title) }).build()
+      .floating(if (session?.canReply == true) ({ screenManager.push(ReplyScreen(carContext, paneKey, title)) }) else null) {
+        SessionScreen(carContext, paneKey, title)
+      }.build()
   }
 }
 
@@ -340,7 +373,7 @@ class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
       list.addItem(row.build())
     }
     return ListTemplate.Builder().setTitle(CarWords.recent).setHeaderAction(Action.BACK).setSingleList(list.build())
-      .setActionStrip(listStrip { RecentScreen(carContext) }).build()
+      .floating(null) { RecentScreen(carContext) }.build()
   }
 }
 
@@ -361,8 +394,6 @@ internal object CarWords {
   val earlier get() = say("Wcześniejsza", "Earlier")
   val allMessages get() = say("Wszystkie wiadomości", "All messages")
   val loading get() = say("Wczytuję…", "Loading…")
-  val readNew get() = say("Czytaj nowe wiadomości tej sesji", "Read this session's new messages")
-  val readNewHint get() = say("Na bieżąco, a innych sesji nie.", "As they come, and no other session's.")
   val startOver get() = say("Od nowa", "Start over")
   val goOn get() = say("Mów dalej", "Continue")
   val start get() = say("Zacznij", "Start")
@@ -402,6 +433,11 @@ internal object CarWords {
   val noRouter get() = say("Brak czatu SessionRouter na komputerze.", "No SessionRouter chat on the computer.")
   val sayFirst get() = say("Najpierw powiedz odpowiedź.", "Say your reply first.")
   val noRecognizer get() = say("Telefon nie rozpoznaje mowy.", "The phone has no speech recognition.")
+  // The media list (CarMediaBrowser) still offers it.
+  val readNew get() = say("Czytaj nowe wiadomości tej sesji", "Read this session's new messages")
+  val readNewHint get() = say("Na bieżąco, a innych sesji nie.", "As they come, and no other session's.")
+  val microphoneClosed get() = say("Auto zamknęło mikrofon. Mów dalej, żeby wznowić.", "The car closed the microphone. Continue to resume.")
+  val longSilence get() = say("Długa cisza. Mów dalej, żeby wznowić.", "A long silence. Continue to resume.")
   val recognizerFailed get() = say("Rozpoznawanie mowy nie zadziałało.", "Speech recognition failed.")
   val phoneAppGone get() = say("Orka na telefonie nie działa.", "Orca isn't running on the phone.")
   val noAnswer get() = say("Telefon nie odpowiedział. Sprawdź, czy wysłano.", "No answer from the phone. Check whether it was sent.")

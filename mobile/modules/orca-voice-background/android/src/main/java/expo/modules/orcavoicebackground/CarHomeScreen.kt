@@ -53,8 +53,6 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private var frozenWithData = false
   private var frozen = false
   private var away = false
-  // A tab to show for one template, so the next one may bring new rows (see refresh).
-  private var bounce: String? = null
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
@@ -85,13 +83,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       return TabTemplate.Builder(object : TabTemplate.TabCallback {}).setLoading(true).build()
     }
     if (!frozen || (!frozenWithData && SessionHub.updatedAt != 0L)) freeze()
-    val shown = bounce ?: tab
-    if (bounce != null) {
-      bounce = null
-      freeze()
-      main.postDelayed({ invalidate() }, BOUNCE_MS)
-    }
-    val content = when (shown) {
+    val content = when (tab) {
       COMPUTERS -> computers()
       READING -> playerGrid(carContext) { invalidate() }.build()
       else -> sessions()
@@ -108,24 +100,13 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .addTab(tab(COMPUTERS, CarWords.computers, R.drawable.orca_car_computer))
       .addTab(tab(READING, PlayerWords.title, R.drawable.orca_car_reading))
       .setTabContents(TabContents.Builder(content).build())
-      .setActiveTabContentId(shown)
+      .setActiveTabContentId(tab)
       .build()
   }
 
-  override fun stale(): Boolean = when (tab) {
-    SESSIONS -> sessionRows != currentSessions()
-    COMPUTERS -> hostTiles != SessionHub.hosts.map { it.id to it.name }
-    else -> false
-  }
-
-  /**
-   * The root screen cannot be popped. A template showing another tab is a refresh (TabTemplate),
-   * and so is the next one, back on this tab with new rows: for a moment the other tab shows.
-   */
-  override fun refresh() {
-    bounce = if (tab == SESSIONS) READING else SESSIONS
-    invalidate()
-  }
+  // No refresh by itself: the root screen cannot be popped and pushed again, and showing another
+  // tab for a moment (build 149) left the car showing one tab while taps went to the other
+  // (owner, 2026-12-01: a reader button opened a session).
 
   private fun currentSessions() =
     SessionHub.byActivity().filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
@@ -139,7 +120,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     sessionRows.forEach { (paneKey, title) -> list.addItem(sessionRow(paneKey, title, withProject = true)) }
     if (sessionRows.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noRecent).addText(CarWords.updated()).build())
     return ListTemplate.Builder().setSingleList(list.build())
-      .addAction(fab(R.drawable.orca_car_mic, CarColor.GREEN) { dictateToRouter() })
+      .addAction(micFab(null))
       .addAction(readerFab())
       .build()
   }
@@ -179,35 +160,13 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     }
     val grid = GridTemplate.Builder().setSingleList(list.build())
       .setItemSize(GridTemplate.ITEM_SIZE_MEDIUM).setItemImageShape(GridTemplate.ITEM_IMAGE_SHAPE_CIRCLE)
-    if (level >= 7) grid.addAction(fab(R.drawable.orca_car_mic, CarColor.GREEN) { dictateToRouter() })
+    if (level >= 7) grid.addAction(micFab(null)).addAction(readerFab())
     return grid.build()
-  }
-
-  private fun dictateToRouter() {
-    val router = SessionHub.sessions.firstOrNull { it.router }
-    if (router == null || !router.canReply) {
-      CarToast.makeText(carContext, CarWords.noRouter, CarToast.LENGTH_LONG).show()
-      return
-    }
-    screenManager.push(ReplyScreen(carContext, router.paneKey, router.title))
-  }
-
-  private fun fab(drawable: Int, color: CarColor, onClick: () -> Unit): Action =
-    Action.Builder().setIcon(CarArt.icon(carContext, drawable)).setBackgroundColor(color).setOnClickListener { onClick() }.build()
-
-  private fun readerFab(): Action {
-    val (drawable, control) = when (SessionHub.readerState) {
-      "reading" -> R.drawable.orca_voice_pause to ReadAloudControls.PAUSE
-      "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
-      else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
-    }
-    return fab(drawable, CarColor.BLUE) { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }
   }
 
   private companion object {
     const val WAIT_MS = 6_000L
     const val MAX_SESSIONS = 20
-    const val BOUNCE_MS = 300L
     const val SESSIONS = "sessions"
     const val COMPUTERS = "computers"
     const val READING = "reading"
@@ -257,6 +216,7 @@ internal object CarArt {
     MAIN(0xFF4FD1C5, 0xFF06302C),
     GO(0xFF3CCF6E, 0xFF06210F),
     PLAIN(0xFF3A3D44, 0xFFFFFFFF),
+    OFF(0xFF2A2C31, 0xFF6B6F78),
     STOP(0xFF5A2A2E, 0xFFFFB4B4),
     ROUTER(0xFFB48CFF, 0xFF1B1030),
   }

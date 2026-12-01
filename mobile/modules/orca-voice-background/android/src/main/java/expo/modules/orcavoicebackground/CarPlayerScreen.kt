@@ -25,10 +25,13 @@ class PlayerScreen(carContext: CarContext) : OrcaScreen(carContext) {
 internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTemplate.Builder {
   val reading = SessionHub.readerState == "reading"
   val autoReadOn = !ReadAloudService.autoReadPaused
-  fun tile(title: String, text: CharSequence?, drawable: Int, look: CarArt.Look, control: String): GridItem {
+  // Previous and Next grey out when there is nothing before or after, as in the notification;
+  // only the picture changes, so it stays a refresh (owner, 2026-12-01).
+  fun tile(title: String, text: CharSequence?, drawable: Int, look: CarArt.Look, control: String, enabled: Boolean = true): GridItem {
     val item = GridItem.Builder().setTitle(title)
-      .setImage(CarArt.round(carContext, drawable, look), GridItem.IMAGE_TYPE_LARGE)
+      .setImage(CarArt.round(carContext, drawable, if (enabled) look else CarArt.Look.OFF), GridItem.IMAGE_TYPE_LARGE)
       .setOnClickListener {
+        if (!enabled) return@setOnClickListener
         RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name)
         changed()
       }
@@ -36,17 +39,20 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
     return item.build()
   }
   val list = ItemList.Builder()
-    .addItem(tile(PlayerWords.previous, null, R.drawable.orca_voice_previous, CarArt.Look.PLAIN, ReadAloudControls.PREVIOUS))
+    .addItem(
+      tile(PlayerWords.previous, null, R.drawable.orca_voice_previous, CarArt.Look.PLAIN, ReadAloudControls.PREVIOUS, SessionHub.canPrevious)
+    )
     .addItem(
       tile(
         PlayerWords.playPause,
-        if (reading) CarArt.colored(PlayerWords.reading, CarArt.Tone.GOOD) else PlayerWords.notReading,
+        // What the notification says, with how many messages wait (owner, 2026-12-01).
+        SessionHub.readerStatus?.let { if (reading) CarArt.colored(it, CarArt.Tone.GOOD) else it } ?: PlayerWords.notReading,
         if (reading) R.drawable.orca_voice_pause else R.drawable.orca_voice_play,
         CarArt.Look.MAIN,
         if (reading) ReadAloudControls.PAUSE else ReadAloudControls.PLAY
       )
     )
-    .addItem(tile(PlayerWords.next, null, R.drawable.orca_voice_next, CarArt.Look.PLAIN, ReadAloudControls.NEXT))
+    .addItem(tile(PlayerWords.next, null, R.drawable.orca_voice_next, CarArt.Look.PLAIN, ReadAloudControls.NEXT, SessionHub.canNext))
     .addItem(tile(PlayerWords.stop, null, R.drawable.orca_voice_stop, CarArt.Look.STOP, ReadAloudControls.STOP_READING))
     .addItem(
       tile(

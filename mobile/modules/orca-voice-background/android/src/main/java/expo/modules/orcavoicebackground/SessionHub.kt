@@ -125,9 +125,20 @@ object SessionHub {
 
   private fun text(json: JSONObject, key: String): String? = if (json.isNull(key)) null else json.optString(key)
 
-  fun setReader(state: String) {
-    if (state != readerState) {
+  /** What the reader says in the phone's notification ("Reading · title · 2 waiting"), or null. */
+  @Volatile var readerStatus: String? = null
+    private set
+  @Volatile var canPrevious = false
+    private set
+  @Volatile var canNext = false
+    private set
+
+  fun setReader(state: String, status: String?, previous: Boolean, next: Boolean) {
+    if (state != readerState || status != readerStatus || previous != canPrevious || next != canNext) {
       readerState = state
+      readerStatus = status
+      canPrevious = previous
+      canNext = next
       redraw()
     }
   }

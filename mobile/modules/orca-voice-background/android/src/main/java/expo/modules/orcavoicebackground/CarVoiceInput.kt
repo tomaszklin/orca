@@ -42,6 +42,13 @@ class CarVoiceInput(private val carContext: CarContext) {
     var finished = false
     // Recognizer errors in a row without a word between them: one that keeps failing gives up.
     var failures = 0
+    // Recognizer sessions in a row that heard nothing, and microphone reopenings: both give up
+    // after many, so a dead microphone does not listen for ever.
+    var emptyRuns = 0
+    var heardInRun = false
+    var microphoneRestarts = 0
+    // Why listening ended without Send, for the reply screen and the log.
+    var reason: String? = null
     private val segments = mutableListOf<String>()
     private var partial: String? = null
 
@@ -61,7 +68,11 @@ class CarVoiceInput(private val carContext: CarContext) {
       } else if (text != null) {
         partial = text
       }
-      if (text != null) failures = 0
+      if (text != null) {
+        failures = 0
+        emptyRuns = 0
+        heardInRun = true
+      }
       heard()?.let(onHeard)
     }
 
@@ -78,7 +89,8 @@ class CarVoiceInput(private val carContext: CarContext) {
       val text = heard()
       release()
       if (current === this) current = null
-      onDone(text, if (text == null) error else null)
+      if (!stopping) log("listening ended without Send: ${reason ?: error ?: "?"}")
+      onDone(text, if (text == null) error ?: reason else reason)
     }
 
     fun release() {
@@ -130,13 +142,19 @@ class CarVoiceInput(private val carContext: CarContext) {
     fun end(error: String?) {
       if (ended || listening.finished || listening.recognizer !== speech) return
       ended = true
-      log("recognizer ended${error?.let { ": $it" } ?: ""}")
+      log("recognizer ended${error?.let { ": $it" } ?: ""}, microphone ${if (listening.pumping) "on" else "off"}")
       listening.keepPartial()
-      // Silence and stumbles (no error) restart for as long as it takes; real errors only a few times.
-      if (piped && !listening.stopping && listening.pumping && (error == null || ++listening.failures <= MAX_FAILURES)) {
+      if (!listening.heardInRun) listening.emptyRuns++
+      listening.heardInRun = false
+      // Silence and stumbles (no error) restart for as long as it takes; real errors only a few
+      // times. The microphone may be reopening meanwhile, so it need not be on now.
+      val goOn = piped && !listening.stopping &&
+        (if (error == null) listening.emptyRuns <= MAX_EMPTY_RUNS else ++listening.failures <= MAX_FAILURES)
+      if (goOn) {
         // Not Send: the recognizer stopped on its own, so listening goes on.
         main.post { recognize(listening) }
       } else {
+        if (!listening.stopping) listening.reason = error ?: CarWords.longSilence
         listening.finish(error)
       }
     }
@@ -183,32 +201,48 @@ class CarVoiceInput(private val carContext: CarContext) {
     Thread {
       val buffer = ByteArray(CarAudioRecord.AUDIO_CONTENT_BUFFER_SIZE)
       val until = SystemClock.elapsedRealtime() + MAX_MS
-      var microphone = record
-      var reopened = 0
+      var closedByCar = false
       runCatching {
         while (listening.pumping && SystemClock.elapsedRealtime() < until) {
-          val read = microphone.read(buffer, 0, buffer.size)
+          val read = record.read(buffer, 0, buffer.size)
           if (read < 0) {
-            // Android Auto closed its microphone (after a pause, it seems: owner, 2026-12-01,
-            // "it stops as soon as I start speaking"). Until Send, it is opened again.
-            log("microphone closed by the car")
-            if (!listening.pumping || ++reopened > MAX_REOPENS) break
-            runCatching { microphone.stopRecording() }
-            microphone = CarAudioRecord.create(carContext).also { it.startRecording() }
-            listening.record = microphone
-            log("microphone reopened ($reopened)")
-            continue
+            closedByCar = true
+            break
           }
           // A pipe whose recognizer has ended refuses the sound; the next pipe takes it.
           if (read > 0) runCatching { listening.out?.write(buffer, 0, read) }
         }
       }.onFailure { log("microphone failed: ${it.message}") }
-      log("microphone done, ${if (listening.stopping) "Send" else "not Send"}")
-      runCatching { listening.out?.close() }
-      runCatching { microphone.stopRecording() }
-      // The sound has ended, which closes the recognizer's session; this is in case it does not.
-      main.post { closeAfterAudio(listening) }
+      runCatching { record.stopRecording() }
+      log("microphone stopped: ${if (listening.stopping) "Send" else if (closedByCar) "closed by the car" else "ended"}")
+      main.post { microphoneEnded(listening) }
     }.start()
+  }
+
+  /**
+   * Android Auto closes its microphone by itself, after a pause it seems (owner, 2026-12-01: "it
+   * stops as soon as I start speaking"). Until Send it is opened again, from the main thread, and
+   * its sound goes on into the recognizer's current pipe.
+   */
+  private fun microphoneEnded(listening: Listening) {
+    if (listening.finished) return
+    if (listening.stopping) {
+      runCatching { listening.out?.close() }
+      closeAfterAudio(listening)
+      return
+    }
+    if (++listening.microphoneRestarts <= MAX_REOPENS && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      val reopened = runCatching { openCarMicrophone(listening) }
+      if (reopened.isSuccess) {
+        log("microphone reopened (${listening.microphoneRestarts})")
+        return
+      }
+      log("microphone could not reopen: ${reopened.exceptionOrNull()?.message}")
+    }
+    listening.reason = CarWords.microphoneClosed
+    listening.pumping = false
+    runCatching { listening.out?.close() }
+    closeAfterAudio(listening)
   }
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -257,6 +291,8 @@ class CarVoiceInput(private val carContext: CarContext) {
     const val MAX_MS = 1_800_000L
     const val MAX_FAILURES = 5
     const val MAX_REOPENS = 200
+    // About ten minutes of silence, a recognizer session lasting some seconds.
+    const val MAX_EMPTY_RUNS = 60
     const val STOP_ASK_MS = 3_000L
     const val STOP_GIVE_UP_MS = 6_000L
   }
