@@ -24,6 +24,7 @@ import androidx.car.app.model.Template
 import androidx.car.app.validation.HostValidator
 import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import java.text.DateFormat
 import java.util.Date
@@ -86,8 +87,11 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   private val ticker = Handler(Looper.getMainLooper())
   private val check = object : Runnable {
     override fun run() {
-      if (stale()) refresh()
+      // Only the screen on top, still open: a screen reopened by refresh() went on checking in
+      // build 150 and pushed its session over the first screen (owner, 2026-12-01).
+      if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || screenManager.top !== this@OrcaScreen) return
       ticker.postDelayed(this, REFRESH_MS)
+      if (stale()) refresh()
     }
   }
 
@@ -97,6 +101,7 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
     // 2026-12-01: "fresh screens, but so Google does not block it").
     lifecycle.addObserver(object : DefaultLifecycleObserver {
       override fun onResume(owner: LifecycleOwner) {
+        ticker.removeCallbacks(check)
         ticker.postDelayed(check, REFRESH_MS)
       }
 
@@ -118,6 +123,8 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
 
   /** A list's rows are fixed when it opens; this reopens it with the current ones. */
   protected fun reopen(next: () -> Screen) {
+    if (screenManager.top !== this) return
+    ticker.removeCallbacks(check)
     screenManager.pop()
     screenManager.push(next())
   }
