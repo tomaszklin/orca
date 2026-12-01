@@ -4,6 +4,13 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 154 (2026-12-01)
+
+- Android Auto: model i effort tylko w widoku sesji, jako model | effort; listy sesji bez nich.
+- Android Auto: dotknięcie nakładki mikrofonu zatrzymuje dyktowanie (tekst zostaje), potem Wyślij
+  albo Mów dalej; wcześniej mikrofon od razu się otwierał i nic nie dało się nacisnąć.
+- Android Auto: środkowy przycisk dyktowania to Pauza, gdy słucha.
+
 ## Build 153 (2026-12-01)
 
 - Android Auto: jasne kolory statusów, zielony Wyślij i zielony mikrofon (auto brało dotąd ciemny
