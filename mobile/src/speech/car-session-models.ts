@@ -1,9 +1,13 @@
+import type { AgentSessionOptionsResult } from '../../../src/shared/agent-session/options/protocol/agent-session-options-result'
+import { callAgentSession } from '../session/native-chat/agent-session/mobile-structured-agent-session-rpc'
 import { readWorktreeTabs, tabForPane } from './chat-feed-target'
 import type { HostClient } from './car-sessions'
+import { structuredSessionId } from './structured-reply-text'
 
 // Orca Voice fork: each session's model and effort for the car's session rows (owner,
 // 2026-12-01: "beside done / working, the model and the effort set"). `worktree.ps` rows do not
-// carry them; the tabs of a worktree do, in each agent's status.
+// carry them: a chat (structured session) has them in `agentSession.options`, a terminal agent
+// in its tab's status.
 
 export type SessionModel = { model: string | null; effort: string | null }
 
@@ -37,13 +41,19 @@ export function refreshSessionModels<T extends ModelRow>(
     string,
     { client: HostClient['client']; worktreeId: string; rows: T[] }
   >()
+  const now = Date.now()
   for (const row of rows) {
-    if (!row.worktreeId) {
-      continue
-    }
     const hostId = hostOf(row)
     const host = hosts.find((candidate) => candidate.hostId === hostId)
     if (!host || host.client.getState() !== 'connected') {
+      continue
+    }
+    const sessionId = structuredSessionId(row.rawPaneKey)
+    if (sessionId) {
+      readChatModel(host.client, sessionId, row.paneKey, now, changed)
+      continue
+    }
+    if (!row.worktreeId) {
       continue
     }
     const key = `${hostId}\u001f${row.worktreeId}`
@@ -55,7 +65,6 @@ export function refreshSessionModels<T extends ModelRow>(
     entry.rows.push(row)
     byWorktree.set(key, entry)
   }
-  const now = Date.now()
   for (const [key, { client, worktreeId, rows: worktreeRows }] of byWorktree) {
     if (now - (readAt.get(key) ?? 0) < READ_EVERY_MS) {
       continue
@@ -84,6 +93,39 @@ export function refreshSessionModels<T extends ModelRow>(
       })
       .catch(() => undefined)
   }
+}
+
+function store(paneKey: string, next: SessionModel): boolean {
+  const before = models.get(paneKey)
+  if (before?.model === next.model && before?.effort === next.effort) {
+    return false
+  }
+  models.set(paneKey, next)
+  return true
+}
+
+/** A chat's model (its catalog label when known) and effort, at most once a minute. */
+function readChatModel(
+  client: HostClient['client'],
+  sessionId: string,
+  paneKey: string,
+  now: number,
+  changed: () => void
+): void {
+  if (now - (readAt.get(paneKey) ?? 0) < READ_EVERY_MS) {
+    return
+  }
+  readAt.set(paneKey, now)
+  void callAgentSession<AgentSessionOptionsResult>(client, 'agentSession.options', { sessionId })
+    .then((result) => {
+      const id = result.current.reportedModel || result.current.model || null
+      const label = result.models.find((option) => option.id === id)?.label ?? id
+      const effort = result.current.reportedEffort || result.current.effort || null
+      if (store(paneKey, { model: label, effort })) {
+        changed()
+      }
+    })
+    .catch(() => undefined)
 }
 
 /** "claude-opus-5-5" → "Opus 5.5"; other names stay as they are. */

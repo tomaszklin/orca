@@ -1,5 +1,6 @@
 package expo.modules.orcavoicebackground
 
+import android.text.SpannableStringBuilder
 import androidx.car.app.CarContext
 import androidx.car.app.annotations.ExperimentalCarApi
 import androidx.car.app.model.Action
@@ -45,8 +46,8 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
     .addItem(
       tile(
         PlayerWords.playPause,
-        // What the notification says, with how many messages wait (owner, 2026-12-01).
-        SessionHub.readerStatus?.let { if (reading) CarArt.colored(it, CarArt.Tone.GOOD) else it } ?: PlayerWords.notReading,
+        // Reading or not, and how many messages wait, as the notification says (owner, 2026-12-01).
+        readerLine(reading),
         if (reading) R.drawable.orca_voice_pause else R.drawable.orca_voice_play,
         CarArt.Look.MAIN,
         if (reading) ReadAloudControls.PAUSE else ReadAloudControls.PLAY
@@ -67,6 +68,22 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
     .setItemSize(GridTemplate.ITEM_SIZE_LARGE).setItemImageShape(GridTemplate.ITEM_IMAGE_SHAPE_CIRCLE)
 }
 
+/**
+ * "Czyta · w kolejce: 2". The phone's status ("Reading · title · 2 more waiting") is English and
+ * too long for a tile, so only its count is kept.
+ */
+private fun readerLine(reading: Boolean): CharSequence {
+  val waiting = SessionHub.readerStatus?.let { Regex("""(\d+) (?:more )?waiting""").find(it)?.groupValues?.get(1) }
+  val state = when (SessionHub.readerState) {
+    "reading" -> PlayerWords.reading
+    "paused" -> PlayerWords.pausedReading
+    else -> PlayerWords.notReading
+  }
+  val line = SpannableStringBuilder(if (reading) CarArt.colored(state, CarArt.Tone.GOOD) else state)
+  if (waiting != null) line.append(" · ").append(CarArt.colored(PlayerWords.queue(waiting), CarArt.Tone.WAIT))
+  return line
+}
+
 /** Polish on a Polish phone, English elsewhere. */
 internal object PlayerWords {
   private fun say(polish: String, english: String) = if (Locale.getDefault().language == "pl") polish else english
@@ -79,6 +96,8 @@ internal object PlayerWords {
   val autoRead get() = say("Auto-czytanie", "Auto-read")
   val reading get() = say("Czyta", "Reading")
   val notReading get() = say("Nie czyta", "Not reading")
+  val pausedReading get() = say("Pauza", "Paused")
+  fun queue(n: String) = say("w kolejce: $n", "$n waiting")
   val on get() = say("Włączone", "On")
   val paused get() = say("Wstrzymane", "Paused")
 }

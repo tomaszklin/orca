@@ -146,7 +146,7 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
     Action.Builder().setIcon(CarArt.icon(carContext, drawable)).setBackgroundColor(color).setOnClickListener { onClick() }.build()
 
   /** The green floating microphone: [reply], or the session router when null. */
-  internal fun micFab(reply: (() -> Unit)?): Action = fab(R.drawable.orca_car_mic, CarColor.GREEN) { (reply ?: ::dictateToRouter)() }
+  internal fun micFab(reply: (() -> Unit)?): Action = fab(R.drawable.orca_car_mic, CarArt.sendColor) { (reply ?: ::dictateToRouter)() }
 
   /** The blue floating button: the reader's play, pause or stop. */
   internal fun readerFab(): Action {
@@ -155,7 +155,7 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
       "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
       else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
     }
-    return fab(drawable, CarColor.BLUE) { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }
+    return fab(drawable, CarArt.readerColor) { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }
   }
 
   /**

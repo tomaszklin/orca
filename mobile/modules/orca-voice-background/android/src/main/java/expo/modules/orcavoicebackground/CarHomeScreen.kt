@@ -223,19 +223,23 @@ internal object CarArt {
   }
 
   /**
-   * Light colours on the car's dark screen, darker ones on a light screen (owner, 2026-12-01: the
-   * standard green and red were too dark on black).
+   * Light colours, also as the "light screen" variant: Android Auto draws its screens dark but
+   * picked that variant in the day (Desktop Head Unit, 2026-12-01), so the darker ones looked dull
+   * on black (owner, 2026-12-01).
    */
   enum class Tone(val color: CarColor) {
-    GOOD(CarColor.createCustom(0xFF1B7F3B.toInt(), 0xFF8CF5A8.toInt())),
-    WAIT(CarColor.createCustom(0xFF8A5A00.toInt(), 0xFFFFD670.toInt())),
-    BUSY(CarColor.createCustom(0xFF1A5FB4.toInt(), 0xFF9CC3FF.toInt())),
-    BAD(CarColor.createCustom(0xFFB3261E.toInt(), 0xFFFF9C94.toInt())),
-    MODEL(CarColor.createCustom(0xFF6A3FB5.toInt(), 0xFFD0BCFF.toInt())),
+    GOOD(bright(0xFF8CF5A8)),
+    WAIT(bright(0xFFFFD670)),
+    BUSY(bright(0xFF9CC3FF)),
+    BAD(bright(0xFFFF9C94)),
+    MODEL(bright(0xFFD0BCFF)),
   }
 
-  /** Send: green, as the floating microphone. */
-  val sendColor: CarColor = CarColor.createCustom(0xFF1B7F3B.toInt(), 0xFF3CCF6E.toInt())
+  fun bright(color: Long): CarColor = CarColor.createCustom(color.toInt(), color.toInt())
+
+  /** Send and the floating microphone: green; the reader's floating button: blue. */
+  val sendColor: CarColor get() = bright(0xFF3CCF6E)
+  val readerColor: CarColor get() = bright(0xFF6AA8FF)
 
   private const val SIZE = 160
   private val cache = object : LinkedHashMap<String, CarIcon>(64, 0.75f, true) {
