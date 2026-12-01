@@ -165,7 +165,8 @@ export function publishCarData(
     })),
     sessions: withRouters(
       sessionRows,
-      new Map(mainRows.map((row) => [row.paneKey, row.prompt ?? null]))
+      new Map(mainRows.map((row) => [row.paneKey, row.prompt ?? null])),
+      projects
     ),
     recent: messages.recent().map((message) => ({
       id: message.id,

@@ -4,14 +4,24 @@ export type RouterDecision =
   | { action: 'send'; session: string; cut: string }
   | { action: 'select'; session: string }
   | { action: 'ask'; question: string }
+  | { action: 'new'; project: string; cut: string }
 
 const FLAT_OBJECT = /\{[^{}]*\}/g
 
-function decisionOf(value: unknown, sessions: ReadonlySet<string>): RouterDecision | null {
+function decisionOf(
+  value: unknown,
+  sessions: ReadonlySet<string>,
+  projects: ReadonlySet<string>
+): RouterDecision | null {
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { action, session, cut, question } = value as Record<string, unknown>
+  const { action, session, project, cut, question } = value as Record<string, unknown>
+  if (action === 'new') {
+    return typeof project === 'string' && projects.has(project)
+      ? { action, project, cut: typeof cut === 'string' ? cut : '' }
+      : null
+  }
   if (action === 'ask') {
     return typeof question === 'string' && question.trim()
       ? { action, question: question.trim() }
@@ -29,11 +39,12 @@ function decisionOf(value: unknown, sessions: ReadonlySet<string>): RouterDecisi
 /** The router's JSON line, wherever it sits in its reply; null when no valid one is there. */
 export function parseRouterDecision(
   reply: string,
-  sessions: ReadonlySet<string>
+  sessions: ReadonlySet<string>,
+  projects: ReadonlySet<string> = new Set()
 ): RouterDecision | null {
   for (const [candidate] of reply.matchAll(FLAT_OBJECT)) {
     try {
-      const decision = decisionOf(JSON.parse(candidate), sessions)
+      const decision = decisionOf(JSON.parse(candidate), sessions, projects)
       if (decision) {
         return decision
       }

@@ -10,7 +10,12 @@ import {
   withoutTargetWords,
   type RouterDecision
 } from './voice-router-decision'
-import { routerRequest, type RouterCandidate } from './voice-router-request'
+import {
+  listedRouterSession,
+  pendingRouterSession,
+  startRouterSession
+} from './voice-router-new-session'
+import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
 
 // Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
@@ -37,6 +42,7 @@ type ListedSession = {
 
 let routers: ReadonlySet<string> = new Set()
 let candidates: readonly RouterCandidate[] = []
+let projects: readonly RouterProject[] = []
 let current: string | null = null
 let waiting: { words: string; at: number } | null = null
 
@@ -104,8 +110,19 @@ function routerName(routerPane: string): string {
 /** The car's sessions with the router chats first, named for their project and where they send now. */
 export function withRouters<T extends ListedSession>(
   rows: readonly T[],
-  prompts: ReadonlyMap<string, string | null>
+  prompts: ReadonlyMap<string, string | null>,
+  listedProjects: readonly { hostId: string; name: string; worktreeId: string | null }[]
 ): (T & { router: boolean })[] {
+  projects = listedProjects.flatMap(({ hostId, name, worktreeId }) =>
+    worktreeId && !isRouterProject(name) ? [{ hostId, name, worktreeId }] : []
+  )
+  const listed = listedRouterSession(
+    (sessionId) =>
+      rows.find((row) => carSessions.get(row.paneKey)?.chatSessionId === sessionId)?.paneKey
+  )
+  if (listed && current === listed.from) {
+    current = listed.to
+  }
   routers = new Set(rows.filter((row) => isRouterProject(row.project)).map((row) => row.paneKey))
   const others = rows.filter((row) => !routers.has(row.paneKey))
   candidates = others
@@ -145,7 +162,8 @@ async function awaitDecision(
   client: RpcClient,
   sessionId: string,
   marker: string,
-  ids: ReadonlySet<string>
+  ids: ReadonlySet<string>,
+  projectIds: ReadonlySet<string>
 ): Promise<RouterDecision | 'timeout' | 'unclear'> {
   const started = Date.now()
   let unclearSince: number | null = null
@@ -166,7 +184,7 @@ async function awaitDecision(
       .filter((message) => !message.fromUser)
       .toReversed()
     for (const reply of replies) {
-      const decision = parseRouterDecision(reply.markdown, ids)
+      const decision = parseRouterDecision(reply.markdown, ids, projectIds)
       if (decision) {
         return decision
       }
@@ -224,8 +242,16 @@ async function route(
   }
   const earlier = waiting && started - waiting.at < WAITING_MS ? waiting.words : null
   const marker = `[r-${started.toString(36)}]`
-  const request = routerRequest({ marker, candidates, current, words: spoken, waiting: earlier })
-  if (request.sessions.size === 0) {
+  const fresh = pendingRouterSession()
+  const request = routerRequest({
+    marker,
+    candidates: fresh ? [...candidates, fresh] : candidates,
+    current,
+    words: spoken,
+    waiting: earlier,
+    projects
+  })
+  if (request.sessions.size === 0 && request.projects.size === 0) {
     return { ok: false, said: said.nothingSent(said.noSessions, spoken) }
   }
   const asked = await sendCarReply(client, router, request.text)
@@ -233,7 +259,8 @@ async function route(
     return { ok: false, said: said.nothingSent(`${name}: ${carReplyWords(asked)}`, spoken) }
   }
   const ids = new Set(request.sessions.keys())
-  const decision = await awaitDecision(client, router.chatSessionId, marker, ids)
+  const projectIds = new Set(request.projects.keys())
+  const decision = await awaitDecision(client, router.chatSessionId, marker, ids, projectIds)
   if (decision === 'timeout' || decision === 'unclear') {
     const reason = decision === 'timeout' ? said.noAnswer(name) : said.unclear(name)
     return { ok: false, said: said.nothingSent(reason, earlier ?? spoken) }
@@ -243,6 +270,16 @@ async function route(
     return { ok: false, said: decision.question }
   }
   waiting = null
+  if (decision.action === 'new') {
+    const first = withoutTargetWords(earlier ?? spoken, decision.cut)
+    if (Date.now() - started > DELIVERY_DEADLINE_MS) {
+      return { ok: false, said: said.nothingSent(said.noAnswer(name), first) }
+    }
+    const project = request.projects.get(decision.project)!
+    const made = await startRouterSession(hosts, project, first, sleep)
+    current = made.paneKey ?? current
+    return made
+  }
   const paneKey = request.sessions.get(decision.session)!
   const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
   if (!text) {

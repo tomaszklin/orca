@@ -1649,6 +1649,13 @@ przełączania sesji na zegarku czy Pucku.
   względu na wybraną sesję, i ma własny dźwięk: trzy szybkie rosnące nuty po 3 s od naciśnięcia
   (`PuckRemote.kt` odlicza od gestu 7, `PhoneVoiceTest.toRouter`). Puszczenie wcześniej zostawia
   wybraną sesję.
+- **Nowa sesja (build 148, prośba właściciela):** „PrivateChat, nowa sesja, <treść>” albo „Stwórz
+  nową sesję w PrivateChat, <treść>” daje decyzję `new` z listy projektów (`carProjects`, bez
+  projektu routera). Telefon zakłada czat Claude'a (`createCarSession`) i wysyła treść jako pierwszą
+  wiadomość (`voice-router-new-session.ts`, ponowna próba, gdy świeży czat nie ma jeszcze `fence`).
+  Bez treści sesja tylko powstaje i staje się bieżąca, więc następne nagranie bez nazwy trafia do niej.
+  Do pierwszej tury czat nie ma wiersza w `worktree.ps`, więc router sam dopisuje go do listy sesji.
+  Próba z Sonnetem: obie formy rozpoznane, 7–8 s razem ze startem Claude'a.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

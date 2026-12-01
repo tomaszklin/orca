@@ -20,6 +20,26 @@ describe('parseRouterDecision', () => {
     )
   })
 
+  it('starts a new session only in a project the phone listed', () => {
+    const projects = new Set(['p1', 'p2'])
+    expect(
+      parseRouterDecision(
+        '{"action":"new","project":"p2","cut":"PrivateChat, nowa sesja"}',
+        sessions,
+        projects
+      )
+    ).toEqual({ action: 'new', project: 'p2', cut: 'PrivateChat, nowa sesja' })
+    expect(
+      parseRouterDecision('{"action":"new","project":"p7","cut":""}', sessions, projects)
+    ).toBeNull()
+    expect(
+      withoutTargetWords(
+        'Stwórz nową sesję w PrivateChat, sprawdź pogodę na jutro.',
+        'Stwórz nową sesję w PrivateChat'
+      )
+    ).toBe('Sprawdź pogodę na jutro.')
+  })
+
   it('refuses a session the phone did not list and an empty question', () => {
     expect(parseRouterDecision('{"action":"send","session":"s9","cut":""}', sessions)).toBeNull()
     expect(parseRouterDecision('{"action":"ask","question":" "}', sessions)).toBeNull()
