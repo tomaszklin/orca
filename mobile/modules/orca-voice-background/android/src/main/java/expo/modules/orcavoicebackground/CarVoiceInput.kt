@@ -218,17 +218,23 @@ class CarVoiceInput(private val carContext: CarContext) {
       }.onFailure { log("microphone failed: ${it.message}") }
       runCatching { record.stopRecording() }
       log("microphone stopped: ${if (listening.stopping) "Send" else if (closedByCar) "closed by the car" else "ended"}")
-      main.post { microphoneEnded(listening) }
+      main.post { microphoneEnded(listening, closedByCar) }
     }.start()
   }
 
   /**
-   * Android Auto closes its microphone by itself, after a pause it seems (owner, 2026-12-01: "it
-   * stops as soon as I start speaking"). Until Send it is opened again, from the main thread, and
-   * its sound goes on into the recognizer's current pipe.
+   * The car's microphone ended before Send. Android Auto covers the screen while its microphone is
+   * open, and a tap there closes it (read() gives -1): that is the driver's pause, so listening
+   * ends with the words kept, and the buttons are reachable again (owner, 2026-12-01: "nothing
+   * can be tapped, it is underneath"; build 151 reopened it at once). Other ends (an error, the
+   * half-hour cap) open it again, from the main thread, into the recognizer's current pipe.
    */
-  private fun microphoneEnded(listening: Listening) {
+  private fun microphoneEnded(listening: Listening, closedByCar: Boolean) {
     if (listening.finished) return
+    if (closedByCar && !listening.stopping) {
+      log("paused by a tap on the car's microphone")
+      listening.stopping = true
+    }
     if (listening.stopping) {
       runCatching { listening.out?.close() }
       closeAfterAudio(listening)
