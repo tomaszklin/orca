@@ -20,8 +20,14 @@ const tabSchema = z.looseObject({
       agentType: z.string().nullish(),
       state: z.string().nullish(),
       mainAgent: z.looseObject({ state: z.string().nullish() }).nullish(),
+      // The car shows them beside a session's state (car-session-models.ts).
+      model: z.string().nullish().catch(null),
       providerSession: z
-        .looseObject({ id: z.string().nullish(), transcriptPath: z.string().nullish() })
+        .looseObject({
+          id: z.string().nullish(),
+          transcriptPath: z.string().nullish(),
+          effort: z.string().nullish().catch(null)
+        })
         .nullish()
     })
     .nullish()

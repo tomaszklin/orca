@@ -9,6 +9,7 @@ import { loadCarHistory, readForCar, refreshCarHistory } from './car-history-sto
 import { newSessionFromCar } from './car-new-session'
 import { isCarWorktreeHidden, refreshCarHiddenProjects } from './car-hidden-projects'
 import { carProjects } from './car-projects'
+import { modelLabel, refreshSessionModels, sessionModel } from './car-session-models'
 import { replyFromCar } from './car-replies'
 import {
   carMessages as messages,
@@ -135,11 +136,14 @@ export function publishCarData(
         project: row.project ?? 'Orca',
         title: row.title ?? 'Agent',
         state: mainAgentState(row),
+        model: modelLabel(sessionModel(row.paneKey)?.model ?? null),
+        effort: sessionModel(row.paneKey)?.effort ?? null,
         snippet: snippet(messages.sync(row)),
         canReply:
           chatSessionId !== null || (address !== null && parseOrcaSessionAddress(address) === null)
       }
     })
+  refreshSessionModels(mainRows, hosts, hostOf, () => publishCarData(lastRows, lastHosts))
   const activity = mainRows.map((row) => ({
     hostId: hostOf(row),
     project: row.project ?? 'Orca',

@@ -28,7 +28,10 @@ object SessionHub {
     val snippet: String?,
     val canReply: Boolean,
     /** The router chat: JS picks the session a reply goes to and says how it went. */
-    val router: Boolean = false
+    val router: Boolean = false,
+    /** The agent's model ("Opus 5.5") and effort ("high"), when the host reports them. */
+    val model: String? = null,
+    val effort: String? = null
   )
 
   data class Recent(val id: String, val paneKey: String, val project: String, val at: Long, val snippet: String)
@@ -99,7 +102,9 @@ object SessionHub {
           it.optString("state"),
           text(it, "snippet"),
           it.optBoolean("canReply"),
-          it.optBoolean("router")
+          it.optBoolean("router"),
+          text(it, "model")?.takeIf { it.isNotEmpty() },
+          text(it, "effort")?.takeIf { it.isNotEmpty() }
         )
       },
       objects(root.optJSONArray("recent")).map {

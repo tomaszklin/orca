@@ -219,6 +219,7 @@ internal object CarArt {
     OFF(0xFF2A2C31, 0xFF6B6F78),
     STOP(0xFF5A2A2E, 0xFFFFB4B4),
     ROUTER(0xFFB48CFF, 0xFF1B1030),
+    YOU(0xFFC9CDD4, 0xFF1B1C1F),
   }
 
   /**
@@ -230,6 +231,7 @@ internal object CarArt {
     WAIT(CarColor.createCustom(0xFF8A5A00.toInt(), 0xFFFFD670.toInt())),
     BUSY(CarColor.createCustom(0xFF1A5FB4.toInt(), 0xFF9CC3FF.toInt())),
     BAD(CarColor.createCustom(0xFFB3261E.toInt(), 0xFFFF9C94.toInt())),
+    MODEL(CarColor.createCustom(0xFF6A3FB5.toInt(), 0xFFD0BCFF.toInt())),
   }
 
   /** Send: green, as the floating microphone. */
@@ -261,11 +263,16 @@ internal object CarArt {
     else -> 0xFF9AA0A6
   }
 
-  /** "● state · rest", the state in its colour. */
+  /**
+   * "● state · Opus 5.5 high · rest": the state in its colour, then the model and effort in
+   * violet (owner, 2026-12-01: "beside done / working, the model and the effort").
+   */
   fun stateLine(session: SessionHub.Session?, rest: String): CharSequence {
     val state = if (session == null) CarWords.ended else CarWords.state(session.state)
     val tone = tone(session?.state)
     val line = SpannableStringBuilder(if (tone == null) "● $state" else colored("● $state", tone))
+    val model = listOfNotNull(session?.model, session?.effort).joinToString(" ")
+    if (model.isNotEmpty()) line.append(" · ").append(colored(model, Tone.MODEL))
     if (rest.isNotEmpty()) line.append(" · ").append(rest)
     return line
   }

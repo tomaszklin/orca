@@ -332,8 +332,9 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
     if (messages.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noMessage).build())
     messages.forEach { message ->
       val row = Row.Builder().setTitle(messageLabel(message)).setImage(
-        if (message.fromUser) CarArt.initials(CarWords.you, 0xFFC9CDD4)
-        else CarArt.round(carContext, R.drawable.orca_car_chat, CarArt.Look.MAIN),
+        // A person for the owner, a robot for the agent (owner, 2026-12-01).
+        if (message.fromUser) CarArt.round(carContext, R.drawable.orca_car_person, CarArt.Look.YOU)
+        else CarArt.round(carContext, R.drawable.orca_car_robot, CarArt.Look.MAIN),
         Row.IMAGE_TYPE_SMALL
       )
       val lines = firstLines(message.snippet, 2, 160)

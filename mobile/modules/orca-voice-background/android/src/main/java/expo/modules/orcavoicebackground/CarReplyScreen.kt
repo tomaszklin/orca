@@ -13,9 +13,10 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 
 /**
- * Orca Voice fork: a reply said in the car. Nothing records until Start; then it listens through
- * the car's microphone, across pauses and stumbles, until Send ([CarVoiceInput]). Three buttons
- * that never move: Send and Start/Continue below, Start over above (owner, 2026-11-30).
+ * Orca Voice fork: a reply said in the car. It listens as soon as the screen opens (owner,
+ * 2026-12-01; on 2026-11-30 it waited for Start), through the car's microphone, across pauses and
+ * stumbles, until Send ([CarVoiceInput]). Three buttons that never move: Send and Start/Continue
+ * below, Start over above (owner, 2026-11-30).
  */
 class ReplyScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
@@ -34,6 +35,10 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
   init {
     lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onCreate(owner: LifecycleOwner) {
+        android.os.Handler(android.os.Looper.getMainLooper()).post { listen() }
+      }
+
       override fun onDestroy(owner: LifecycleOwner) {
         input.cancel()
         if (resumeReader) RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PLAY), CarRemote.name)
