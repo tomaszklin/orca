@@ -1,10 +1,15 @@
 // Orca Voice fork: what the router chat answered, and the owner's words it delivers (owner, 2026-11-29).
 
+export const EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+export type EffortLevel = (typeof EFFORT_LEVELS)[number]
+
 export type RouterDecision =
   | { action: 'send'; session: string; cut: string }
   | { action: 'select'; session: string }
   | { action: 'ask'; question: string }
   | { action: 'new'; project: string; cut: string }
+  | { action: 'close'; session: string }
+  | { action: 'effort'; session: string; level: EffortLevel }
 
 const FLAT_OBJECT = /\{[^{}]*\}/g
 
@@ -16,7 +21,7 @@ function decisionOf(
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { action, session, project, cut, question } = value as Record<string, unknown>
+  const { action, session, project, cut, question, level } = value as Record<string, unknown>
   if (action === 'new') {
     return typeof project === 'string' && projects.has(project)
       ? { action, project, cut: typeof cut === 'string' ? cut : '' }
@@ -30,8 +35,12 @@ function decisionOf(
   if (typeof session !== 'string' || !sessions.has(session)) {
     return null
   }
-  if (action === 'select') {
+  if (action === 'select' || action === 'close') {
     return { action, session }
+  }
+  if (action === 'effort') {
+    const known = EFFORT_LEVELS.find((name) => name === level)
+    return known ? { action, session, level: known } : null
   }
   return action === 'send' ? { action, session, cut: typeof cut === 'string' ? cut : '' } : null
 }

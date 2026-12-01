@@ -77,8 +77,10 @@ export function routerRequest(args: {
     '{"action":"send","session":"s1","cut":"..."} delivers the words to that session. "cut" is the exact text at the start or end of the words that only names the session, or "".',
     '{"action":"select","session":"s1"} only makes that session current, when the owner asks for that and has nothing to deliver.',
     `{"action":"new","project":"p1","cut":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"); the words become its first message. "cut" is the exact text at the start or end of the words that only names the project and asks for the new session, or "".`,
+    '{"action":"close","session":"s1"} closes that session when the owner asks to close it (for example "zamknij sesję"); the phone asks the owner to confirm.',
+    `{"action":"effort","session":"s1","level":"high"} sets that session's reasoning effort when the owner asks (for example "ustaw rozumowanie na wysokie"): level is low, medium, high, xhigh or max (niskie, średnie, wysokie, bardzo wysokie, maksymalne).`,
     `{"action":"ask","question":"..."} when two or more sessions or projects fit about equally: a short question in the owner's language that names them by title, never by id.`,
-    'Words that name no session go to the current session. With no current session and no clear fit, ask.'
+    'Words that name no session go to the current session, and so do close and effort. With no current session and no clear fit, ask.'
   ].join('\n')
   return { text, sessions, projects }
 }

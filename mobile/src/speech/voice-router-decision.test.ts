@@ -40,6 +40,19 @@ describe('parseRouterDecision', () => {
     ).toBe('Sprawdź pogodę na jutro.')
   })
 
+  it('closes a listed session and sets only a known effort level', () => {
+    expect(parseRouterDecision('{"action":"close","session":"s1"}', sessions)).toEqual({
+      action: 'close',
+      session: 's1'
+    })
+    expect(
+      parseRouterDecision('{"action":"effort","session":"s2","level":"xhigh"}', sessions)
+    ).toEqual({ action: 'effort', session: 's2', level: 'xhigh' })
+    expect(
+      parseRouterDecision('{"action":"effort","session":"s2","level":"turbo"}', sessions)
+    ).toBeNull()
+  })
+
   it('refuses a session the phone did not list and an empty question', () => {
     expect(parseRouterDecision('{"action":"send","session":"s9","cut":""}', sessions)).toBeNull()
     expect(parseRouterDecision('{"action":"ask","question":" "}', sessions)).toBeNull()

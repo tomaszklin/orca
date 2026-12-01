@@ -1656,6 +1656,14 @@ przełączania sesji na zegarku czy Pucku.
   Bez treści sesja tylko powstaje i staje się bieżąca, więc następne nagranie bez nazwy trafia do niej.
   Do pierwszej tury czat nie ma wiersza w `worktree.ps`, więc router sam dopisuje go do listy sesji.
   Próba z Sonnetem: obie formy rozpoznane, 7–8 s razem ze startem Claude'a.
+- **Zamykanie i rozumowanie (prośby właściciela, 2026-12-01):** decyzja `close` (np. „zamknij sesję
+  …”) nic jeszcze nie zamyka. Telefon pyta „Zamknąć sesję …? Powiedz tak.” i sam, bez routera,
+  sprawdza następne nagranie (`voice-router-session-actions.ts`, 90 s). „Tak” zamyka czat przez
+  `agentSession.close`, „nie” zostawia sesję, a każde inne słowa idą do routera jak zwykle. Decyzja
+  `effort` (np. „ustaw rozumowanie na wysokie”: niskie, średnie, wysokie, bardzo wysokie,
+  maksymalne) ustawia opcję `effort` czatu przez `agentSession.setOption`, tak jak wybór w czacie.
+  Terminali to nie dotyczy. Próba z Sonnetem: „W sesji Android Auto ustaw rozumowanie na bardzo
+  wysokie” daje `effort` `xhigh`, a sesji, której nie ma na liście, router nie zamyka, tylko pyta.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

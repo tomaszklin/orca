@@ -16,6 +16,7 @@ import {
   startRouterSession
 } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
+import { answerToClose, askToClose, setEffort } from './voice-router-session-actions'
 
 // Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
@@ -240,6 +241,11 @@ async function route(
   if (!client) {
     return { ok: false, said: said.nothingSent(said.offline, spoken) }
   }
+  const answered = await answerToClose(hosts, spoken)
+  if (answered) {
+    current = answered.closed === current ? null : current
+    return answered
+  }
   const earlier = waiting && started - waiting.at < WAITING_MS ? waiting.words : null
   const marker = `[r-${started.toString(36)}]`
   const fresh = pendingRouterSession()
@@ -281,6 +287,12 @@ async function route(
     return made
   }
   const paneKey = request.sessions.get(decision.session)!
+  if (decision.action === 'close') {
+    return askToClose(paneKey)
+  }
+  if (decision.action === 'effort') {
+    return setEffort(hosts, paneKey, decision.level)
+  }
   const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
   if (!text) {
     current = paneKey
