@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 159 (2026-12-01)
+
+- Zegarek dostaje nazwę komputera przy każdej sesji, więc w „Projektach” najpierw wybierasz komputer
+  (przy jednym od razu projekty).
+
 ## Build 158 (2026-12-01)
 
 - Gdy powiesz Rozdzielaczowi „przełącz na …”, zegarek, Puck i słuchawki od razu przechodzą na tę
