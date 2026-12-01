@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 151 (2026-12-01)
+
+- Android Auto: dyktowanie słucha mikrofonu auta i nie kończy się po krótkiej pauzie (wcześniej
+  brakowało biblioteki do mikrofonu auta, więc słuchał telefon i przerywał po pierwszej pauzie).
+- Android Auto: ekran główny nie przeskakuje już sam do ostatniej sesji.
+
 ## Build 150 (2026-12-01)
 
 - Android Auto: pierwszy ekran nie przeskakuje już między zakładkami; przyciski czytania nie
