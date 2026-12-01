@@ -52,8 +52,9 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private var frozen = false
 
   private fun freeze() {
-    sessionRows = SessionHub.recent.filter { SessionHub.session(it.paneKey)?.router != true }.distinctBy { it.paneKey }
-      .map { it.paneKey to (SessionHub.session(it.paneKey)?.title ?: it.project) }
+    // Every session, most recently active first, as the phone sends them (owner, 2026-12-01: the
+    // recent messages alone showed two sessions).
+    sessionRows = SessionHub.sessions.filter { !it.router }.take(MAX_SESSIONS).map { it.paneKey to it.title }
     hostTiles = SessionHub.hosts.map { it.id to it.name }
     frozen = true
     frozenWithData = SessionHub.updatedAt != 0L
@@ -122,7 +123,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     val row = Row.Builder().setTitle(title)
       .setImage(CarArt.initials(title, CarArt.stateColor(session)), Row.IMAGE_TYPE_SMALL)
       .addText(CarArt.stateLine(session, where))
-      .addText(firstLines(recent?.snippet ?: session?.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
+      .addText(firstLines(session?.snippet ?: recent?.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
       .setOnClickListener { screenManager.push(SessionScreen(carContext, paneKey, session?.title ?: title)) }
       .addAction(
         Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener {
@@ -187,6 +188,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
 
   private companion object {
     const val WAIT_MS = 6_000L
+    const val MAX_SESSIONS = 20
     const val SESSIONS = "sessions"
     const val COMPUTERS = "computers"
     const val READING = "reading"
@@ -202,8 +204,16 @@ internal object CarArt {
     ROUTER(0xFFB48CFF, 0xFF1B1030),
   }
 
-  /** Standard car colours: the host keeps them readable on any screen. */
-  enum class Tone(val color: CarColor) { GOOD(CarColor.GREEN), WAIT(CarColor.YELLOW), BUSY(CarColor.BLUE), BAD(CarColor.RED) }
+  /**
+   * Light colours on the car's dark screen, darker ones on a light screen (owner, 2026-12-01: the
+   * standard green and red were too dark on black).
+   */
+  enum class Tone(val color: CarColor) {
+    GOOD(CarColor.createCustom(0xFF1B7F3B.toInt(), 0xFF8CF5A8.toInt())),
+    WAIT(CarColor.createCustom(0xFF8A5A00.toInt(), 0xFFFFD670.toInt())),
+    BUSY(CarColor.createCustom(0xFF1A5FB4.toInt(), 0xFF9CC3FF.toInt())),
+    BAD(CarColor.createCustom(0xFFB3261E.toInt(), 0xFFFF9C94.toInt())),
+  }
 
   private const val SIZE = 160
   private val cache = object : LinkedHashMap<String, CarIcon>(64, 0.75f, true) {
