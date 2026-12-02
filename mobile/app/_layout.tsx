@@ -5,7 +5,7 @@ import {
   notificationViewingOfRoute,
   setNotificationViewingWorkspace
 } from '../src/notifications/delivery-policy/notification-viewing-policy'
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { View } from 'react-native'
 import { Stack, useGlobalSearchParams, usePathname } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
@@ -17,7 +17,7 @@ import { useMobileColorScheme, useMobileColors } from '../src/theme/use-mobile-c
 import { OrcaLogo } from '../src/components/icons/OrcaLogo'
 import { RpcClientProvider } from '../src/transport/connection/client-context'
 import { OrcaQueryProvider } from '../src/query/orca-query-provider'
-import { ReplyReaderOverlay } from '../src/speech/ReplyReaderOverlay'
+import { ReplyReaderBar } from '../src/speech/ReplyReaderBar'
 import { getNotificationNavigationTarget } from '../src/notifications/navigation/notification-routing'
 import { useOpenNotificationRoute } from '../src/notifications/navigation/use-open-notification-route'
 import {
@@ -72,6 +72,8 @@ export default function RootLayout() {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const colorScheme = useMobileColorScheme()
+  // Orca Voice: the reading bar takes the top of the screen, so the screens below start under it.
+  const [readerBarHeight, setReaderBarHeight] = useState(0)
   useFollowDeviceUiLocale()
   const pathname = usePathname()
   const {
@@ -204,8 +206,9 @@ export default function RootLayout() {
       <OrcaQueryProvider>
         <View style={styles.root} onLayout={onNavigatorLayout}>
           <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+          <ReplyReaderBar onHeightChange={setReaderBarHeight} />
           <SideRailProvider>
-            <SideSafeArea>
+            <SideSafeArea topOffset={readerBarHeight}>
               <Stack
                 screenOptions={{
                   headerStyle: { backgroundColor: colors.bgPanel },
@@ -262,7 +265,6 @@ export default function RootLayout() {
             {/* Last, so its waiting drawer sits above whatever screen the link landed on. */}
             <BotLinkRouter />
           </SideRailProvider>
-          <ReplyReaderOverlay />
           <VoiceUpdateOverlay />
           {isRetiredGithubAndroidApp ? <AppMoveScreen /> : null}
         </View>

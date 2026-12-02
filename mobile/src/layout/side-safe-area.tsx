@@ -12,17 +12,29 @@ import {
 const WindowSafeAreaInsetsContext = createContext<EdgeInsets | null>(null)
 
 // Pad side cutouts/navigation bars once, then expose the padded frame and insets so descendants neither pad twice nor size past it.
-export function SideSafeArea({ children }: { children: ReactNode }) {
+// topOffset: height of a bar drawn above this area (Orca Voice reading bar), which already covers the status bar.
+export function SideSafeArea({
+  children,
+  topOffset = 0
+}: {
+  children: ReactNode
+  topOffset?: number
+}) {
   const insets = useSafeAreaInsets()
   const frame = useSafeAreaFrame()
-  const areaInsets = useMemo(() => ({ ...insets, left: 0, right: 0 }), [insets])
+  const areaInsets = useMemo(
+    () => ({ ...insets, top: Math.max(0, insets.top - topOffset), left: 0, right: 0 }),
+    [insets, topOffset]
+  )
   const areaFrame = useMemo(
     () => ({
       ...frame,
       x: frame.x + insets.left,
-      width: Math.max(0, frame.width - insets.left - insets.right)
+      y: frame.y + topOffset,
+      width: Math.max(0, frame.width - insets.left - insets.right),
+      height: Math.max(0, frame.height - topOffset)
     }),
-    [frame, insets.left, insets.right]
+    [frame, insets.left, insets.right, topOffset]
   )
   const area = (
     <WindowSafeAreaInsetsContext.Provider value={insets}>

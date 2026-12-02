@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Pause, Play, Square } from 'lucide-react-native'
@@ -12,23 +13,45 @@ const MAIN_PILL = { reading: 'Pause', paused: 'Resume', stopped: 'Play' }
 
 /**
  * Mounted once above the navigator: drives auto-read and the reading buttons, and while a reply is
- * being read shows Pause and Stop pills over whatever screen is open — including the pages the
- * desktop serves, which the shell cannot add controls to. With messages only waiting, Play reads
- * them and Stop marks them as read, as the notification exists only with screen-off reading.
+ * being read shows Pause and Stop in a bar of its own at the top of the screen. The bar takes the
+ * status bar area and pushes every screen down by its height (reported through onHeightChange), so
+ * it never covers a screen's header — including the pages the desktop serves, which the shell cannot
+ * add controls to. With messages only waiting, Play reads them and Stop marks them as read, as the
+ * notification exists only with screen-off reading.
  */
-export function ReplyReaderOverlay(): React.JSX.Element | null {
+export function ReplyReaderBar({
+  onHeightChange
+}: {
+  onHeightChange: (height: number) => void
+}): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   useAutoReadReplies()
   useReaderControls()
   const state = useReaderState()
   const insets = useSafeAreaInsets()
-  if (state === 'idle') {
+  const idle = state === 'idle'
+  useEffect(() => {
+    if (idle) {
+      onHeightChange(0)
+    }
+  }, [idle, onHeightChange])
+  if (idle) {
     return null
   }
   const reading = state === 'reading'
   return (
-    <View pointerEvents="box-none" style={[styles.layer, { top: insets.top + spacing.xs }]}>
+    <View
+      style={[
+        styles.bar,
+        {
+          paddingTop: insets.top,
+          paddingLeft: insets.left,
+          paddingRight: insets.right
+        }
+      ]}
+      onLayout={(event) => onHeightChange(event.nativeEvent.layout.height)}
+    >
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${MAIN_PILL[state]} reading`}
@@ -59,18 +82,20 @@ export function ReplyReaderOverlay(): React.JSX.Element | null {
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
-  layer: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
+  bar: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.sm
+    gap: spacing.sm,
+    paddingBottom: spacing.xs,
+    backgroundColor: colors.bgPanel,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.borderSubtle
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    marginTop: spacing.xs,
     paddingVertical: spacing.xs,
     paddingHorizontal: spacing.md,
     borderRadius: 999,

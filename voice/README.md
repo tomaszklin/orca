@@ -2039,3 +2039,13 @@ uznał, że nowsze szablony wystarczą).
 - Hosty poniżej API 6 dostają dawny `HostsScreen`. Poziom API zapisany przy otwarciu ekranu, widoczny
   w Settings → Android Auto („Car API level”).
 - Makieta i porównanie dróg: odpowiedź w czacie z 2026-11-30 (poza repo).
+
+## Pasek czytania na samej górze ekranu (2026-12-03)
+
+Właściciel: pigułki Pause i Stop wisiały nad ekranem i zasłaniały nagłówek czatu; woli stałe
+miejsce na samej górze. Teraz `mobile/src/speech/ReplyReaderBar.tsx` (dawniej
+`ReplyReaderOverlay.tsx`) to zwykły pasek nad nawigatorem w `mobile/app/_layout.tsx`: zajmuje
+miejsce paska stanu i podaje swoją wysokość do `SideSafeArea` (nowy parametr `topOffset` w
+`mobile/src/layout/side-safe-area.tsx`), które wtedy zeruje górny margines ekranów. Ekrany
+przesuwają się w dół, więc nic nie jest zasłonięte. Okna modalne dalej biorą prawdziwe marginesy
+okna (`useWindowSafeAreaInsets`). Gdy nic nie czeka i nic się nie czyta, paska nie ma.
