@@ -127,19 +127,33 @@ module OrcaFolders {
         var names = [];
         var list = OrcaSessions.list();
         for (var i = 0; i < list.size(); i++) {
-            if (names.indexOf(hostOf(list[i])) < 0) {
+            if (names.indexOf(hostOf(list[i])) < 0 && !list[i][0].equals("")) {
                 names.add(hostOf(list[i]));
+            }
+        }
+        var all = OrcaSessions.projects();
+        for (var i = 0; i < all.size(); i++) {
+            if (names.indexOf(all[i][1]) < 0) {
+                names.add(all[i][1]);
             }
         }
         return names;
     }
 
+    // Projects with sessions first, as the sessions come (most recent work
+    // first), then those without sessions.
     function projects(host) {
         var names = [];
         var list = OrcaSessions.list();
         for (var i = 0; i < list.size(); i++) {
-            if (hostOf(list[i]).equals(host) && names.indexOf(list[i][2]) < 0) {
+            if (hostOf(list[i]).equals(host) && names.indexOf(list[i][2]) < 0 && !list[i][0].equals("")) {
                 names.add(list[i][2]);
+            }
+        }
+        var all = OrcaSessions.projects();
+        for (var i = 0; i < all.size(); i++) {
+            if (all[i][1].equals(host) && names.indexOf(all[i][0]) < 0) {
+                names.add(all[i][0]);
             }
         }
         return names;
@@ -193,7 +207,7 @@ module OrcaFolders {
         }
         // A new Claude chat in this project, last in the list (owner, 2026-11-29).
         menu.addItem(new WatchUi.MenuItem("+ Nowa sesja", "w tym projekcie", :new, null));
-        WatchUi.pushView(menu, new OrcaSessionsDelegate(project, hostKey), WatchUi.SLIDE_LEFT);
+        WatchUi.pushView(menu, new OrcaSessionsDelegate(project, hostKey, host), WatchUi.SLIDE_LEFT);
     }
 }
 
@@ -223,11 +237,13 @@ class OrcaProjectsDelegate extends WatchUi.Menu2InputDelegate {
 class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
     var _project;
     var _hostKey;
+    var _host;
 
-    function initialize(project, hostKey) {
+    function initialize(project, hostKey, host) {
         Menu2InputDelegate.initialize();
         _project = project;
         _hostKey = hostKey;
+        _host = host;
     }
 
     function onSelect(item) {
@@ -235,7 +251,7 @@ class OrcaSessionsDelegate extends WatchUi.Menu2InputDelegate {
             // The phone makes the chat (on the host of this project's sessions)
             // and records its first message at once (owner, 2026-11-29). The
             // player starts with the reply already running, so pause sends it.
-            OrcaSignal.sendNew(_project, _hostKey);
+            OrcaSignal.sendNew(_project, _hostKey, _host);
             OrcaSessions.setReplyPending(true);
             Media.startPlayback(null);
             return;

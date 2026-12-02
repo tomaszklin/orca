@@ -45,6 +45,18 @@ module OrcaSessions {
         setIndex(0);
     }
 
+    // Every project the phone shows, [[name, computer], ...], sessions or not
+    // (owner, 2026-12-02: projects without sessions were missing). Empty
+    // until a phone that sends it answers.
+    function projects() {
+        var p = Storage.getValue("projects");
+        return p instanceof Array ? p : [];
+    }
+
+    function setProjects(projects) {
+        Storage.setValue("projects", projects);
+    }
+
     function count() {
         return list().size();
     }

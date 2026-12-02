@@ -146,6 +146,7 @@ object GarminRemote : Remote {
   private var watch: Pair<IQDevice, IQApp>? = null
   private var watchSeenAt = 0L
   private var sentList: List<List<String>>? = null
+  private var sentProjects: List<List<String>>? = null
 
   private fun handle(context: Context, ciq: ConnectIQ, device: IQDevice, app: IQApp, message: Any?) {
     val map = message as? Map<*, *> ?: return
@@ -191,18 +192,28 @@ object GarminRemote : Remote {
       // "+ Nowa sesja" in a project's folder: a new Claude chat there, as the car's "Nowa sesja"
       // makes, selected on the watch for its first message (owner, 2026-11-29).
       "nowa" -> main.post {
-        val hostId = paneKey?.let { SessionHub.session(it)?.hostId }
+        // A project without sessions has no session to name its computer: the watch sends the
+        // computer's name ("host"), and with one computer that one is meant.
+        // The watch has names cut to 30 characters (watchProjects).
+        val hostName = map["host"] as? String
+        val known = paneKey?.let { SessionHub.session(it) }
+        val listed = SessionHub.projects.firstOrNull { project ->
+          project.name.take(30) == session &&
+            (hostName == null || SessionHub.hosts.any { it.id == project.hostId && it.name.take(30) == hostName })
+        }
+        val hostId = known?.hostId ?: listed?.hostId
+        val project = known?.project ?: listed?.name ?: session
         if (hostId == null) {
           RemoteHub.say(context, "Nie wiem, na którym komputerze. Otwórz Orkę na telefonie.")
           return@post
         }
-        RemoteHub.command(context, RemoteCommand.NewSession(hostId, session, false) { ok, value ->
-          RemoteHub.log(context, "New session in $session: $ok $value")
+        RemoteHub.command(context, RemoteCommand.NewSession(hostId, project, false) { ok, value ->
+          RemoteHub.log(context, "New session in $project: $ok $value")
           if (!ok) {
             RemoteHub.say(context, "Nie udało się utworzyć sesji. $value")
             return@NewSession
           }
-          val made = SessionHub.Session(value, hostId, session, "Nowa sesja", "", null, true)
+          val made = SessionHub.Session(value, hostId, project, "Nowa sesja", "", null, true)
           newSession = made
           RemoteHub.select(value)
           sendSessions(context, select = true)
@@ -242,14 +253,16 @@ object GarminRemote : Remote {
     val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
     val sessions = (listOfNotNull(fresh) + listed).take(RemoteHub.MAX_SESSIONS)
     val list = sessions.map { watchEntry(it) }
-    if (!select && list == sentList) return
+    val projects = watchProjects()
+    if (!select && list == sentList && projects == sentProjects) return
     sentList = list
+    sentProjects = projects
     // The session already chosen (on the watch or the Puck) wins over the last reply: build 93
     // sent the last reply's session on every hello, and each restart of the watch's player by a
     // Puck choice jumped back to it (watch log 2026-11-28 19:30).
     val chosen = RemoteHub.selectedKey?.takeIf { key -> sessions.any { it.paneKey == key } }
       ?: RemoteHub.selected()?.paneKey
-    val payload = mutableMapOf<String, Any?>("sessions" to list)
+    val payload = mutableMapOf<String, Any?>("sessions" to list, "projects" to projects)
     if (select) payload["current"] = sessions.indexOfFirst { it.paneKey == chosen }.coerceAtLeast(0)
     RemoteHub.log(context, "Sessions to watch: ${list.size}${if (select) ", current ${payload["current"]}" else ""}")
     send(context, payload)
@@ -299,6 +312,18 @@ object GarminRemote : Remote {
     val host = SessionHub.hosts.firstOrNull { it.id == session.hostId }?.name ?: "Orca"
     return listOf(session.paneKey, session.title.take(40), session.project.take(30), host.take(30))
   }
+
+  /**
+   * Every shown project as [name, computer], sessions or not, so the watch's Projekty lists the
+   * empty ones too and "+ Nowa sesja" works there (owner, 2026-12-02).
+   */
+  private fun watchProjects(): List<List<String>> =
+    SessionHub.projects.take(MAX_PROJECTS).map { project ->
+      val host = SessionHub.hosts.firstOrNull { it.id == project.hostId }?.name ?: "Orca"
+      listOf(project.name.take(30), host.take(30))
+    }
+
+  private const val MAX_PROJECTS = 40
 
   /** The sessions changed: a watch heard from in the last hours gets the new list. */
   private fun sessionsChanged() {

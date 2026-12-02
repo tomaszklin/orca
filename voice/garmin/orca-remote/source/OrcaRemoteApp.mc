@@ -23,6 +23,9 @@ class OrcaRemoteApp extends Application.AudioContentProviderApp {
     function onPhone(msg) {
         var data = msg.data;
         if (data instanceof Dictionary && data["sessions"] instanceof Array) {
+            if (data["projects"] instanceof Array) {
+                OrcaSessions.setProjects(data["projects"]);
+            }
             OrcaSessions.setList(data["sessions"], data["current"]);
             OrcaLog.add("tel lista " + data["sessions"].size() + ", " + OrcaSessions.current());
             // The Puck chose this session: the player shows a new title only once restarted.

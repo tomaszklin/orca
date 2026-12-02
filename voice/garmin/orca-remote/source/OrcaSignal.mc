@@ -5,12 +5,16 @@ import Toybox.Communications;
 import Toybox.Lang;
 
 module OrcaSignal {
-    // Asks for a new chat in `project`; `hostKey` is one of its sessions, which
-    // tells the phone the computer.
-    function sendNew(project, hostKey) {
+    // Asks for a new chat in `project` on computer `host`; `hostKey` is one of
+    // its sessions (null in a project without sessions).
+    function sendNew(project, hostKey, host) {
         OrcaLog.add("nowa sesja " + project);
         try {
-            Communications.transmit({"orca" => 1, "event" => "nowa", "session" => project, "key" => hostKey}, null, new OrcaTransmitListener("nowa"));
+            var data = {"orca" => 1, "event" => "nowa", "session" => project, "host" => host};
+            if (hostKey != null) {
+                data["key"] = hostKey;
+            }
+            Communications.transmit(data, null, new OrcaTransmitListener("nowa"));
         } catch (e) {
             OrcaLog.add("tx wyjatek " + e.getErrorMessage());
         }
