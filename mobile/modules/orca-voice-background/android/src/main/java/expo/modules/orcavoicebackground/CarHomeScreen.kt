@@ -16,6 +16,7 @@ import androidx.car.app.annotations.ExperimentalCarApi
 import androidx.car.app.model.Action
 import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarIconSpan
 import androidx.car.app.model.ForegroundCarColorSpan
 import androidx.car.app.model.GridItem
 import androidx.car.app.model.GridSection
@@ -341,6 +342,11 @@ internal object CarArt {
       it.draw(canvas)
     }
     CarIcon.Builder(IconCompat.createWithBitmap(bitmap)).build()
+  }
+
+  /** A row title that is only [drawable] on a circle: one character under an icon span. */
+  fun iconTitle(context: Context, drawable: Int, look: Look): CharSequence = SpannableString("•").apply {
+    setSpan(CarIconSpan.create(round(context, drawable, look), CarIconSpan.ALIGN_CENTER), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
   }
 
   /** One or two letters on a coloured circle, as a contact's picture. */

@@ -84,47 +84,17 @@ internal fun firstLines(text: String?, count: Int, max: Int): List<String> =
     .map { if (it.length > max) it.take(max - 1) + "…" else it }.toList()
 
 abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
-  private val ticker = Handler(Looper.getMainLooper())
-  private val check = object : Runnable {
-    override fun run() {
-      // Only the screen on top, still open: a screen reopened by refresh() went on checking in
-      // build 150 and pushed its session over the first screen (owner, 2026-12-01).
-      if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) || screenManager.top !== this@OrcaScreen) return
-      ticker.postDelayed(this, REFRESH_MS)
-      if (stale()) refresh()
-    }
-  }
-
   init {
     SessionHub.attach(this)
-    // Every half minute on screen, the rows are checked against the phone's data (owner,
-    // 2026-12-01: "fresh screens, but so Google does not block it").
-    lifecycle.addObserver(object : DefaultLifecycleObserver {
-      override fun onResume(owner: LifecycleOwner) {
-        ticker.removeCallbacks(check)
-        ticker.postDelayed(check, REFRESH_MS)
-      }
-
-      override fun onPause(owner: LifecycleOwner) {
-        ticker.removeCallbacks(check)
-      }
-    })
   }
 
-  /** Whether the rows fixed when the screen opened no longer match the phone's data. */
-  protected open fun stale(): Boolean = false
-
-  /**
-   * New rows for a stale screen. A row title or order change counts as a step, and a task has
-   * five, so a pushed screen is popped and pushed again, as Refresh does: going back returns the
-   * step the push takes.
-   */
-  protected open fun refresh() {}
+  // No screen changes by itself: in build 150-162 a timer popped and pushed a stale list, and
+  // while driving Android Auto blocked the screen right after ("after you updated the list";
+  // owner, 2026-12-02). Rows now change only in place (same titles), or after a tap.
 
   /** A list's rows are fixed when it opens; this reopens it with the current ones. */
   protected fun reopen(next: () -> Screen) {
     if (screenManager.top !== this) return
-    ticker.removeCallbacks(check)
     screenManager.pop()
     screenManager.push(next())
   }
@@ -150,9 +120,10 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
 
   /** The blue floating button: the reader's play, pause or stop. */
   internal fun readerFab(): Action {
-    val (drawable, control) = when (SessionHub.readerState) {
-      "reading" -> R.drawable.orca_voice_pause to ReadAloudControls.PAUSE
-      "paused", "stopped" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
+    // While it reads: Next when more wait, Stop on the last one; no Pause here (owner, 2026-12-02).
+    val (drawable, control) = when {
+      SessionHub.readerState != "reading" -> R.drawable.orca_voice_play to ReadAloudControls.PLAY
+      SessionHub.canNext || SessionHub.readerWaiting > 0 -> R.drawable.orca_voice_next to ReadAloudControls.NEXT
       else -> R.drawable.orca_voice_stop to ReadAloudControls.STOP_READING
     }
     return fab(drawable, CarArt.readerColor) { RemoteHub.command(carContext, RemoteCommand.Reader(control), CarRemote.name) }
@@ -169,9 +140,6 @@ abstract class OrcaScreen(carContext: CarContext) : Screen(carContext) {
   protected fun GridTemplate.Builder.floating(next: () -> Screen): GridTemplate.Builder =
     if (carContext.carAppApiLevel >= 7) addAction(micFab(null)).addAction(readerFab()) else setActionStrip(listStrip(next))
 
-  private companion object {
-    const val REFRESH_MS = 30_000L
-  }
 }
 
 class HostsScreen(carContext: CarContext) : OrcaScreen(carContext) {
@@ -225,9 +193,6 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
   OrcaScreen(carContext) {
   private val projects = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }
 
-  override fun stale() = SessionHub.projects.filter { it.hostId == hostId }.map { it.name }.toSet() != projects.toSet()
-
-  override fun refresh() = reopen { ProjectsScreen(carContext, hostId, hostName) }
 
   @OptIn(ExperimentalCarApi::class)
   override fun onGetTemplate(): Template {
@@ -264,11 +229,6 @@ class SessionsScreen(carContext: CarContext, private val hostId: String, private
   private fun current() = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }
 
-  // A new, gone or renamed session; a change of order alone waits (owner, 2026-12-01: "it
-  // refreshes even when nothing changed").
-  override fun stale() = current().toSet() != opened.toSet()
-
-  override fun refresh() = reopen { SessionsScreen(carContext, hostId, project) }
 
   override fun onGetTemplate(): Template {
     val list = ItemList.Builder()
@@ -306,19 +266,15 @@ private fun messageLabel(message: SessionHub.Message): String {
  */
 class SessionScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
-  private var opened: List<SessionHub.Message>? = SessionHub.history(paneKey)
-
-  override fun stale(): Boolean {
-    val shown = opened ?: return false
-    val now = SessionHub.history(paneKey) ?: return false
-    return now.map { it.id } != shown.map { it.id }
-  }
-
-  override fun refresh() = reopen { SessionScreen(carContext, paneKey, title) }
+  // As many message rows as there were messages when it opened. A new message moves the others
+  // down in place, the oldest drops off the end: titles and the row count stay, so the host takes
+  // it as a refresh, not a new screen (owner, 2026-12-02).
+  private var slots: Int? = SessionHub.history(paneKey)?.size?.coerceAtLeast(1)
 
   override fun onGetTemplate(): Template {
-    val messages = opened ?: SessionHub.history(paneKey)?.also { opened = it }
+    val messages = SessionHub.history(paneKey)
       ?: return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setLoading(true).build()
+    val count = slots ?: messages.size.coerceAtLeast(1).also { slots = it }
     val session = SessionHub.session(paneKey)
     val list = ItemList.Builder()
     val reply = Row.Builder().setTitle(CarWords.reply).addText(CarArt.stateLine(session, "", withModel = true))
@@ -329,27 +285,37 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
       reply.addText(CarWords.cannotReply)
     }
     list.addItem(reply.build())
-    if (messages.isEmpty()) list.addItem(Row.Builder().setTitle(CarWords.noMessage).build())
-    messages.forEach { message ->
-      val row = Row.Builder().setTitle(messageLabel(message)).setImage(
-        // A person for the owner, a robot for the agent (owner, 2026-12-01).
-        if (message.fromUser) CarArt.round(carContext, R.drawable.orca_car_person, CarArt.Look.YOU)
-        else CarArt.round(carContext, R.drawable.orca_car_robot, CarArt.Look.MAIN),
-        Row.IMAGE_TYPE_SMALL
-      )
-      val lines = firstLines(message.snippet, 2, 160)
-      if (lines.isEmpty()) row.addText(CarWords.noMessage) else lines.forEach { row.addText(it) }
-      val read = { RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, message.id), CarRemote.name) }
-      row.setOnClickListener { read() }
-      if (carContext.carAppApiLevel >= 6) {
-        row.addAction(Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener { read() }.build())
-      }
-      list.addItem(row.build())
-    }
+    for (slot in 0 until count) list.addItem(messageRow(slot, messages.getOrNull(slot)))
     return ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK).setSingleList(list.build())
       .floating(if (session?.canReply == true) ({ screenManager.push(ReplyScreen(carContext, paneKey, title)) }) else null) {
         SessionScreen(carContext, paneKey, title)
       }.build()
+  }
+
+  /**
+   * One message's row. Its title is only an icon, a person for the owner or a robot for the
+   * agent, on the same character, so the title stays the same whoever wrote; who and when, then
+   * how it starts, are its text lines.
+   */
+  private fun messageRow(slot: Int, message: SessionHub.Message?): Row {
+    val icon = if (message?.fromUser == true) R.drawable.orca_car_person else R.drawable.orca_car_robot
+    val look = if (message?.fromUser == true) CarArt.Look.YOU else CarArt.Look.MAIN
+    val row = Row.Builder().setTitle(CarArt.iconTitle(carContext, icon, look))
+    if (message == null) return row.addText(CarWords.noMessage).build()
+    row.addText(messageLabel(message))
+    row.addText(firstLines(message.snippet, 1, 160).firstOrNull() ?: CarWords.noMessage)
+    // The message now in this slot, when tapped.
+    val read = {
+      SessionHub.history(paneKey)?.getOrNull(slot)?.let {
+        RemoteHub.command(carContext, RemoteCommand.ReadMessage(paneKey, it.id), CarRemote.name)
+      }
+      Unit
+    }
+    row.setOnClickListener { read() }
+    if (carContext.carAppApiLevel >= 6) {
+      row.addAction(Action.Builder().setIcon(CarArt.icon(carContext, R.drawable.orca_voice_play)).setOnClickListener { read() }.build())
+    }
+    return row.build()
   }
 }
 
@@ -361,9 +327,6 @@ class SessionScreen(carContext: CarContext, private val paneKey: String, private
 class RecentScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private val opened = SessionHub.recent.distinctBy { it.paneKey }
 
-  override fun stale() = SessionHub.recent.distinctBy { it.paneKey }.map { it.id } != opened.map { it.id }
-
-  override fun refresh() = reopen { RecentScreen(carContext) }
   private val time = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDefault())
 
   override fun onGetTemplate(): Template {
