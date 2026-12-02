@@ -18,7 +18,9 @@ import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
 import androidx.car.app.model.ForegroundCarColorSpan
 import androidx.car.app.model.GridItem
+import androidx.car.app.model.GridSection
 import androidx.car.app.model.GridTemplate
+import androidx.car.app.model.SectionedItemTemplate
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.Row
@@ -50,6 +52,8 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
   private var tab = SESSIONS
   private var sessionRows: List<Pair<String, String>> = emptyList()
   private var hostTiles: List<Pair<String, String>> = emptyList()
+  // The Projects tab: each computer and its project names, fixed with the other tabs' rows.
+  private var projectSections: List<Triple<String, String, List<String>>> = emptyList()
   private var frozenWithData = false
   private var frozen = false
   private var away = false
@@ -72,6 +76,9 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     // showed two sessions).
     sessionRows = currentSessions()
     hostTiles = SessionHub.hosts.map { it.id to it.name }
+    projectSections = SessionHub.hosts.map { host ->
+      Triple(host.id, host.name, SessionHub.projects.filter { it.hostId == host.id }.map { it.name })
+    }
     frozen = true
     frozenWithData = SessionHub.updatedAt != 0L
   }
@@ -85,10 +92,11 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     if (!frozen || (!frozenWithData && SessionHub.updatedAt != 0L)) freeze()
     val content = when (tab) {
       COMPUTERS -> computers()
+      PROJECTS -> if (level >= 8) projects() else sessions()
       READING -> playerGrid(carContext) { invalidate() }.build()
       else -> sessions()
     }
-    return TabTemplate.Builder(object : TabTemplate.TabCallback {
+    val tabs = TabTemplate.Builder(object : TabTemplate.TabCallback {
       override fun onTabSelected(tabContentId: String) {
         tab = tabContentId
         freeze()
@@ -99,9 +107,46 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       .addTab(tab(SESSIONS, HomeWords.sessions, R.drawable.orca_car_chat))
       .addTab(tab(COMPUTERS, CarWords.computers, R.drawable.orca_car_computer))
       .addTab(tab(READING, PlayerWords.title, R.drawable.orca_car_reading))
-      .setTabContents(TabContents.Builder(content).build())
-      .setActiveTabContentId(tab)
-      .build()
+    // Experimental (owner, 2026-12-02): computers as headers, their projects as tiles, so a
+    // project is one tap from the first screen. Needs car API 8; the template is still marked
+    // experimental by Google.
+    if (level >= 8) tabs.addTab(tab(PROJECTS, HomeWords.projects, R.drawable.orca_car_folder))
+    return tabs.setTabContents(tabContents(content)).setActiveTabContentId(tab).build()
+  }
+
+  @OptIn(ExperimentalCarApi::class)
+  private fun tabContents(content: Template): TabContents =
+    if (level >= 8) TabContents.Builder(content, true).build() else TabContents.Builder(content).build()
+
+  @OptIn(ExperimentalCarApi::class)
+  private fun projects(): Template {
+    val template = SectionedItemTemplate.Builder()
+    projectSections.forEach { (hostId, hostName, names) ->
+      val connected = SessionHub.hosts.firstOrNull { it.id == hostId }?.connected == true
+      val section = GridSection.Builder().setTitle(if (connected) hostName else "$hostName · ${CarWords.disconnected}")
+        .setNoItemsMessage(CarWords.noProjects)
+        .setItemSize(GridSection.ITEM_SIZE_MEDIUM).setItemImageShape(GridSection.ITEM_IMAGE_SHAPE_CIRCLE)
+      names.forEach { project ->
+        val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
+        val busy = sessions.count { it.state != "done" }
+        val text: CharSequence = when {
+          sessions.isEmpty() -> CarWords.noSessions
+          busy == 0 -> CarWords.summary(null, sessions.size, 0)
+          else -> SpannableStringBuilder(CarWords.summary(null, sessions.size, 0)).append(" · ")
+            .append(CarArt.colored(CarWords.busy(busy), CarArt.Tone.BUSY))
+        }
+        section.addItem(
+          GridItem.Builder().setTitle(project).setText(text)
+            .setImage(
+              CarArt.round(carContext, R.drawable.orca_car_folder, if (busy > 0) CarArt.Look.MAIN else CarArt.Look.PLAIN),
+              GridItem.IMAGE_TYPE_LARGE
+            )
+            .setOnClickListener { screenManager.push(SessionsScreen(carContext, hostId, project)) }.build()
+        )
+      }
+      template.addSection(section.build())
+    }
+    return template.addAction(micFab(null)).addAction(readerFab()).build()
   }
 
   // No refresh by itself: the root screen cannot be popped and pushed again, and showing another
@@ -170,6 +215,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     const val SESSIONS = "sessions"
     const val COMPUTERS = "computers"
     const val READING = "reading"
+    const val PROJECTS = "projects"
   }
 }
 
@@ -322,4 +368,5 @@ private object HomeWords {
   val routerHint get() = say("Powiedz, do której sesji mówisz.", "Say which session you are talking to.")
   val speak get() = say("Mów", "Speak")
   val online get() = say("online", "online")
+  val projects get() = say("Projekty", "Projects")
 }

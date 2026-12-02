@@ -31,7 +31,7 @@ class CarVoiceInput(private val carContext: CarContext) {
   private inner class Listening(
     private val onHeard: (String) -> Unit,
     private val onDone: (String?, String?) -> Unit,
-    private val onCommand: (VoiceCommand) -> Unit
+    private val onCommand: (VoiceCommand, Int) -> Unit
   ) {
     var recognizer: SpeechRecognizer? = null
     var record: CarAudioRecord? = null
@@ -67,10 +67,17 @@ class CarVoiceInput(private val carContext: CarContext) {
         val command = text?.let { VoiceCommand.at(it) }
         if (command != null) {
           // The words before the command stay; the command itself is not part of the reply.
-          command.second.takeIf { it.isNotBlank() }?.let { segments += it }
+          command.before.takeIf { it.isNotBlank() }?.let { segments += it }
           partial = null
-          log("voice command: ${command.first}")
-          main.post { onCommand(command.first) }
+          log("voice command: ${command.command} x${command.count}")
+          if (command.command == VoiceCommand.UNDO) {
+            // Words heard in this round go first; what is left is for the earlier rounds.
+            val left = dropLastWords(command.count)
+            onHeard(heard() ?: "")
+            if (left > 0) main.post { onCommand(VoiceCommand.UNDO, left) }
+          } else {
+            main.post { onCommand(command.command, 1) }
+          }
           return
         }
         text?.let { segments += it }
@@ -84,6 +91,19 @@ class CarVoiceInput(private val carContext: CarContext) {
         heardInRun = true
       }
       heard()?.let(onHeard)
+    }
+
+    /** Drops up to [count] words from the end of this round; returns how many it could not. */
+    fun dropLastWords(count: Int): Int {
+      var left = count
+      while (left > 0 && segments.isNotEmpty()) {
+        val words = segments.last().trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        val keep = (words.size - left).coerceAtLeast(0)
+        left -= words.size - keep
+        if (keep == 0) segments.removeAt(segments.lastIndex)
+        else segments[segments.lastIndex] = words.take(keep).joinToString(" ")
+      }
+      return left
     }
 
     /** A session's partial words count once it ends, so a restart does not lose them. */
@@ -118,7 +138,11 @@ class CarVoiceInput(private val carContext: CarContext) {
    * `onHeard(text)`: everything heard so far, as it grows. `onDone(text, error)`: the whole reply,
    * or null and an error to show (null: nothing heard). Neither comes after [cancel].
    */
-  fun listen(onHeard: (String) -> Unit, onDone: (String?, String?) -> Unit, onCommand: (VoiceCommand) -> Unit = {}) {
+  fun listen(
+    onHeard: (String) -> Unit,
+    onDone: (String?, String?) -> Unit,
+    onCommand: (VoiceCommand, Int) -> Unit = { _, _ -> }
+  ) {
     cancel()
     val listening = Listening(onHeard, onDone, onCommand)
     current = listening
@@ -320,19 +344,30 @@ class CarVoiceInput(private val carContext: CarContext) {
 /**
  * Spoken commands at the very end of a segment, after which the recognizer heard a pause:
  * "Orka wyślij" sends, "Orka anuluj" drops the reply (owner, 2026-12-01: a second way beside
- * the buttons, unusual enough not to fire while dictating).
+ * the buttons, unusual enough not to fire while dictating), "Orka cofnij" drops the last word,
+ * once for each "cofnij" (owner, 2026-12-02: to fix a reply word by word).
  */
 enum class VoiceCommand {
-  SEND, CANCEL;
+  SEND, CANCEL, UNDO;
+
+  /** A command found at a segment's end: the words before it, and for UNDO how many words. */
+  data class Found(val command: VoiceCommand, val before: String, val count: Int)
 
   companion object {
-    private val pattern = Regex("""(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj)[\s.!?]*$""")
+    private val pattern = Regex(
+      """(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj|(?:cofnij[\s,.;:!?-]*)+)[\s.!?]*$"""
+    )
 
-    /** The command a segment ends with, and the words before it; null when it ends otherwise. */
-    fun at(segment: String): Pair<VoiceCommand, String>? {
+    /** The command a segment ends with; null when it ends otherwise. */
+    fun at(segment: String): Found? {
       val match = pattern.find(segment.trim()) ?: return null
-      val command = if (match.groupValues[2].lowercase().startsWith("anul")) CANCEL else SEND
-      return command to match.groupValues[1].trim()
+      val word = match.groupValues[2].lowercase()
+      val before = match.groupValues[1].trim()
+      return when {
+        word.startsWith("anul") -> Found(CANCEL, before, 1)
+        word.startsWith("cofnij") -> Found(UNDO, before, Regex("cofnij").findAll(word).count())
+        else -> Found(SEND, before, 1)
+      }
     }
   }
 }

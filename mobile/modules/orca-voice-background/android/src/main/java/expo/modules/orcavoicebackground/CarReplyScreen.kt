@@ -75,9 +75,15 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
           invalidate()
         }
       },
-      onCommand = { command ->
+      onCommand = { command, count ->
         when (command) {
           VoiceCommand.SEND -> send()
+          VoiceCommand.UNDO -> {
+            // Words of earlier rounds (before Continue), when this round had too few.
+            val words = kept.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            kept = words.dropLast(count).joinToString(" ")
+            invalidate()
+          }
           VoiceCommand.CANCEL -> {
             input.cancel()
             listening = false
