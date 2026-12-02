@@ -132,7 +132,8 @@ export function readerReport(
     history.length > 0,
     !outsideQueue && canGoPrevious(history, current),
     !outsideQueue && queued > 0,
-    outsideQueue
+    outsideQueue,
+    queued + (hasParked ? 1 : 0)
   ] as const
 }
 

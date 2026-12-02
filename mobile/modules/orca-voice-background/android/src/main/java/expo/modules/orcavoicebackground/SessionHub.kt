@@ -137,13 +137,17 @@ object SessionHub {
     private set
   @Volatile var canNext = false
     private set
+  /** Messages waiting to be read, also when the reader is idle. */
+  @Volatile var readerWaiting = 0
+    private set
 
-  fun setReader(state: String, status: String?, previous: Boolean, next: Boolean) {
-    if (state != readerState || status != readerStatus || previous != canPrevious || next != canNext) {
+  fun setReader(state: String, status: String?, previous: Boolean, next: Boolean, waiting: Int) {
+    if (state != readerState || status != readerStatus || previous != canPrevious || next != canNext || waiting != readerWaiting) {
       readerState = state
       readerStatus = status
       canPrevious = previous
       canNext = next
+      readerWaiting = waiting
       redraw()
     }
   }

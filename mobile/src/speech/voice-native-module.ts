@@ -77,7 +77,9 @@ export type VoiceNativeModule = {
     canRepeat: boolean,
     canPrevious: boolean,
     canNext: boolean,
-    outsideQueue: boolean
+    outsideQueue: boolean,
+    /** Messages waiting to be read, also when the reader is idle (the car's Reading tab). */
+    waiting: number
   ): void
   /** Whether sound goes to headphones, a car or the like rather than the phone's own speaker. */
   isPrivateOutput(): boolean

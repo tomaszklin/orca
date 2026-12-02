@@ -105,12 +105,12 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
     })
       .setHeaderAction(Action.APP_ICON)
       .addTab(tab(SESSIONS, HomeWords.sessions, R.drawable.orca_car_chat))
-      .addTab(tab(COMPUTERS, CarWords.computers, R.drawable.orca_car_computer))
-      .addTab(tab(READING, PlayerWords.title, R.drawable.orca_car_reading))
-    // Experimental (owner, 2026-12-02): computers as headers, their projects as tiles, so a
-    // project is one tap from the first screen. Needs car API 8; the template is still marked
-    // experimental by Google.
+    // Car API 8: Projects, computers as headers and their projects as tiles, so a project is one
+    // tap from the first screen; it replaced Computers (owner, 2026-12-02). The template is still
+    // marked experimental by Google. Older hosts keep Computers.
     if (level >= 8) tabs.addTab(tab(PROJECTS, HomeWords.projects, R.drawable.orca_car_folder))
+    else tabs.addTab(tab(COMPUTERS, CarWords.computers, R.drawable.orca_car_computer))
+    tabs.addTab(tab(READING, PlayerWords.title, R.drawable.orca_car_reading))
     return tabs.setTabContents(tabContents(content)).setActiveTabContentId(tab).build()
   }
 

@@ -170,7 +170,8 @@ describe('speakReply', () => {
       true,
       expect.any(Boolean),
       true,
-      false
+      false,
+      1
     )
     finishPiece()
     expect(native.setReaderState).toHaveBeenLastCalledWith(
@@ -180,7 +181,8 @@ describe('speakReply', () => {
       true,
       true,
       false,
-      false
+      false,
+      0
     )
     finishPiece()
     expect(native.setReaderState).toHaveBeenLastCalledWith(
@@ -190,7 +192,8 @@ describe('speakReply', () => {
       true,
       expect.any(Boolean),
       false,
-      false
+      false,
+      0
     )
   })
 })
@@ -384,7 +387,8 @@ describe('the Read button stays outside the queue', () => {
       true,
       false,
       false,
-      true
+      true,
+      1
     )
     previousMessage('test')
     expect(last().text).toBe('Button.')

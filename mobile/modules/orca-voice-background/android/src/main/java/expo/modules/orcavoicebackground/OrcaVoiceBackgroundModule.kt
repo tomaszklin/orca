@@ -249,9 +249,9 @@ class OrcaVoiceBackgroundModule : Module() {
 
     /** The reader's state ("idle", "reading", "paused", "stopped") for the notification and the headset. */
     Function("setReaderState") { state: String, title: String?, status: String?, canRepeat: Boolean,
-      canPrevious: Boolean, canNext: Boolean, outsideQueue: Boolean ->
+      canPrevious: Boolean, canNext: Boolean, outsideQueue: Boolean, waiting: Int ->
       ReadAloudService.showReader(state, status, canRepeat, canPrevious, canNext, outsideQueue)
-      SessionHub.setReader(state, status, canPrevious, canNext)
+      SessionHub.setReader(state, status, canPrevious, canNext, waiting)
       appContext.reactContext?.let {
         // Also here, in case there was no context yet when the module was created.
         ReadAloudOutput.watch(it)

@@ -73,14 +73,15 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
  * too long for a tile, so only its count is kept.
  */
 private fun readerLine(reading: Boolean): CharSequence {
-  val waiting = SessionHub.readerStatus?.let { Regex("""(\d+) (?:more )?waiting""").find(it)?.groupValues?.get(1) }
+  // Told by the phone also when nothing reads (owner, 2026-12-02: "how many messages wait").
+  val waiting = SessionHub.readerWaiting
   val state = when (SessionHub.readerState) {
     "reading" -> PlayerWords.reading
     "paused" -> PlayerWords.pausedReading
     else -> PlayerWords.notReading
   }
   val line = SpannableStringBuilder(if (reading) CarArt.colored(state, CarArt.Tone.GOOD) else state)
-  if (waiting != null) line.append(" · ").append(CarArt.colored(PlayerWords.queue(waiting), CarArt.Tone.WAIT))
+  line.append(" · ").append(if (waiting > 0) CarArt.colored(PlayerWords.queue(waiting), CarArt.Tone.WAIT) else PlayerWords.noneWaiting)
   return line
 }
 
@@ -97,7 +98,8 @@ internal object PlayerWords {
   val reading get() = say("Czyta", "Reading")
   val notReading get() = say("Nie czyta", "Not reading")
   val pausedReading get() = say("Pauza", "Paused")
-  fun queue(n: String) = say("w kolejce: $n", "$n waiting")
+  fun queue(n: Int) = say("czeka: $n", "$n waiting")
+  val noneWaiting get() = say("nic nie czeka", "none waiting")
   val on get() = say("Włączone", "On")
   val paused get() = say("Wstrzymane", "Paused")
 }

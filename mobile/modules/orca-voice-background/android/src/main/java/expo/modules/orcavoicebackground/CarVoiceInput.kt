@@ -345,7 +345,8 @@ class CarVoiceInput(private val carContext: CarContext) {
  * Spoken commands at the very end of a segment, after which the recognizer heard a pause:
  * "Orka wyślij" sends, "Orka anuluj" drops the reply (owner, 2026-12-01: a second way beside
  * the buttons, unusual enough not to fire while dictating), "Orka cofnij" drops the last word,
- * once for each "cofnij" (owner, 2026-12-02: to fix a reply word by word).
+ * once for each "cofnij", or as many as the number after it (owner, 2026-12-02: to fix a reply
+ * word by word).
  */
 enum class VoiceCommand {
   SEND, CANCEL, UNDO;
@@ -355,8 +356,21 @@ enum class VoiceCommand {
 
   companion object {
     private val pattern = Regex(
-      """(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj|(?:cofnij[\s,.;:!?-]*)+)[\s.!?]*$"""
+      """(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj|(?:cofnij[\s,.;:!?-]*)+(?:\d+|jeden|jedno|dwa|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć)?(?:[\s,.;:!?-]*(?:słowa|słów|słowo|wyrazy|wyrazów|wyraz))?)[\s.!?]*$"""
     )
+
+    private val numbers = listOf("jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć")
+
+    /**
+     * How many words "cofnij" drops: a number after it ("cofnij trzy", "cofnij 5 słów"; owner,
+     * 2026-12-02), or one for each "cofnij".
+     */
+    private fun undoCount(word: String): Int {
+      Regex("""\d+""").find(word)?.let { return it.value.toInt().coerceIn(1, 200) }
+      numbers.forEachIndexed { index, name -> if (Regex("""\b$name\b""").containsMatchIn(word)) return index + 1 }
+      if (Regex("""\bjedno\b""").containsMatchIn(word)) return 1
+      return Regex("cofnij").findAll(word).count()
+    }
 
     /** The command a segment ends with; null when it ends otherwise. */
     fun at(segment: String): Found? {
@@ -365,7 +379,7 @@ enum class VoiceCommand {
       val before = match.groupValues[1].trim()
       return when {
         word.startsWith("anul") -> Found(CANCEL, before, 1)
-        word.startsWith("cofnij") -> Found(UNDO, before, Regex("cofnij").findAll(word).count())
+        word.startsWith("cofnij") -> Found(UNDO, before, undoCount(word))
         else -> Found(SEND, before, 1)
       }
     }
