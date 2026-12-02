@@ -22,18 +22,35 @@ type HostHidden = {
 const hosts = new Map<string, HostHidden>()
 const reading = new Set<string>()
 
-function hiddenRepoIds(repos: readonly unknown[], collapsed: ReadonlySet<string>): Set<string> {
+// Also the projects Orca's project filter leaves out (owner, 2026-12-02: "only the projects I see
+// in Orca"). As in Orca, a filter naming only hidden or removed projects filters nothing.
+function hiddenRepoIds(
+  repos: readonly unknown[],
+  collapsed: ReadonlySet<string>,
+  filterRepoIds: readonly string[]
+): Set<string> {
   const ids = new Set<string>()
+  const listed: string[] = []
   for (const repo of repos) {
     if (!isRecord(repo) || typeof repo.id !== 'string') {
       continue
     }
     const group = typeof repo.projectGroupId === 'string' ? repo.projectGroupId : null
-    if (
-      typeof repo.hiddenAt === 'number' ||
-      (group !== null && collapsed.has(`project-group:${group}`))
-    ) {
+    if (typeof repo.hiddenAt === 'number') {
       ids.add(repo.id)
+      continue
+    }
+    listed.push(repo.id)
+    if (group !== null && collapsed.has(`project-group:${group}`)) {
+      ids.add(repo.id)
+    }
+  }
+  const filter = new Set(filterRepoIds.filter((id) => listed.includes(id)))
+  if (filter.size > 0) {
+    for (const id of listed) {
+      if (!filter.has(id)) {
+        ids.add(id)
+      }
     }
   }
   return ids
@@ -68,10 +85,11 @@ async function readHidden(hostId: string, client: HostClient['client']): Promise
       return
     }
     const collapsed = new Set(ui?.accepted ? (ui.value.collapsedGroups ?? []) : [])
+    const filterRepoIds = ui?.accepted ? (ui.value.filterRepoIds ?? []) : []
     hosts.set(hostId, {
       snapshotId: catalog.snapshotId,
       repos: catalog.repos,
-      repoIds: hiddenRepoIds(catalog.repos, collapsed),
+      repoIds: hiddenRepoIds(catalog.repos, collapsed, filterRepoIds),
       readAt: Date.now()
     })
   } catch {
