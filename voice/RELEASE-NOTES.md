@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 165 (2026-12-02)
+
+- Auto, zegarek i Puck pokazują tylko projekty widoczne w Orce: pomijają też te, które odfiltrowałeś
+  filtrem projektów.
+
 ## Build 164 (2026-12-02)
 
 - Zegarek dostaje też projekty bez sesji, więc w „Projektach” możesz w nich założyć nową sesję.
