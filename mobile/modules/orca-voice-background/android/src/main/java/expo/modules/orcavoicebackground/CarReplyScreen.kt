@@ -31,6 +31,9 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   private var problem: String? = null
   // Paused here for the microphone, so leaving the screen lets it go on.
   private var resumeReader = false
+  // Auto-read paused here while the microphone is on, so a new message is not read into it
+  // (owner, 2026-12-02: "you read to me while I was recording"); listening's end turns it back on.
+  private var resumeAutoRead = false
   private val rows = paneRows()
 
   init {
@@ -41,6 +44,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
       override fun onDestroy(owner: LifecycleOwner) {
         input.cancel()
+        restoreAutoRead()
         if (resumeReader) RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PLAY), CarRemote.name)
       }
     })
@@ -48,13 +52,30 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
   private fun text() = joined(kept, live)
 
-  private fun listen() {
-    if (sending || finishing) return
-    // The reader would talk over the user and into the microphone.
+  /** No reading while the microphone is on: what reads now pauses, and auto-read waits. */
+  private fun holdReader() {
     if (SessionHub.readerState == "reading") {
       resumeReader = true
       RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PAUSE), CarRemote.name)
     }
+    if (!ReadAloudService.autoReadPaused && !resumeAutoRead) {
+      resumeAutoRead = true
+      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.TOGGLE_AUTO_READ), CarRemote.name)
+    }
+  }
+
+  private fun restoreAutoRead() {
+    if (!resumeAutoRead) return
+    resumeAutoRead = false
+    if (ReadAloudService.autoReadPaused) {
+      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.TOGGLE_AUTO_READ), CarRemote.name)
+    }
+  }
+
+  private fun listen() {
+    if (sending || finishing) return
+    // The reader would talk over the user and into the microphone.
+    holdReader()
     listening = true
     problem = null
     live = ""
@@ -64,6 +85,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
         invalidate()
       },
       onDone = { heard, error ->
+        restoreAutoRead()
         live = ""
         if (heard != null) kept = joined(kept, heard)
         listening = false
@@ -140,6 +162,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   }
 
   override fun onGetTemplate(): Template {
+    if (listening && SessionHub.readerState == "reading") holdReader()
     // The state in colour: red while the microphone is on, as a recording light.
     val status: CharSequence = when {
       sending -> CarArt.colored(CarWords.sending, CarArt.Tone.BUSY)
