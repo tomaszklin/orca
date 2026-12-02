@@ -5,6 +5,8 @@ export type RouterCandidate = {
   paneKey: string
   project: string
   title: string
+  /** working, blocked (waits for a permission), waiting (for the owner) or done. */
+  state: string | null
   /** The owner's latest message there and the session's latest message: its topic. */
   asked: string | null
   topic: string | null
@@ -44,7 +46,8 @@ export function routerRequest(args: {
     sessions.set(id, candidate.paneKey)
     const asked = candidate.asked ? oneLine(candidate.asked, ASKED_LENGTH) : '-'
     const topic = candidate.topic ? oneLine(candidate.topic, TOPIC_LENGTH) : '-'
-    return `${id} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${asked} | ${topic}`
+    const state = candidate.state ?? '-'
+    return `${id} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${state} | ${asked} | ${topic}`
   })
   const current = [...sessions].find(([, paneKey]) => paneKey === args.current)?.[0] ?? 'none'
   const projects = new Map<string, RouterProject>()
@@ -64,7 +67,7 @@ export function routerRequest(args: {
     `${args.marker} Orca Voice router. The phone app reads your reply and nobody hears it, so voice-mode reply rules do not apply. Reply with one line of JSON and nothing else. Use no tools.`,
     '',
     'The owner spoke to one of these sessions, naming it by its project, title or topic, often loosely. Speech recognition can garble names.',
-    "id | project | title | the owner's latest message there | the session's latest message",
+    "id | project | title | state | the owner's latest message there | the session's latest message",
     ...lines,
     `Current session: ${current}`,
     '',
@@ -79,8 +82,14 @@ export function routerRequest(args: {
     `{"action":"new","project":"p1","cut":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"); the words become its first message. "cut" is the exact text at the start or end of the words that only names the project and asks for the new session, or "".`,
     '{"action":"close","session":"s1"} closes that session when the owner asks to close it (for example "zamknij sesję"); the phone asks the owner to confirm.',
     `{"action":"effort","session":"s1","level":"high"} sets that session's reasoning effort when the owner asks (for example "ustaw rozumowanie na wysokie"): level is low, medium, high, xhigh or max (niskie, średnie, wysokie, bardzo wysokie, maksymalne).`,
+    '{"action":"status"} when the owner asks what the sessions are doing (for example "co się dzieje?", "podsumuj sesje").',
+    '{"action":"read","session":"s1"} reads that session’s latest message aloud (for example "co odpisał Garmin?", "przeczytaj ostatnią odpowiedź").',
+    '{"action":"approval","session":"s1","answer":"allow"} answers a session that waits for the owner’s permission (state blocked): "allow" for "zatwierdź", "deny" for "odrzuć", and no answer when the owner only asks what it wants. The phone reads the request and asks before it allows anything.',
+    '{"action":"stop","session":"s1"} stops that session’s current work (for example "zatrzymaj Garmina").',
+    '{"action":"model","session":"s1","model":"opus"} switches that session’s model; model is the family the owner names: opus, sonnet, haiku or fable.',
+    '{"action":"command","session":"s1","command":"wait-what"} runs a skill or slash command in that session. wait-what is for "zaraz, co?", "nie rozumiem", "wytłumacz prościej" and garbled "łejt łot"; for another skill the owner names, give its name in lowercase with dashes.',
     `{"action":"ask","question":"..."} when two or more sessions or projects fit about equally: a short question in the owner's language that names them by title, never by id.`,
-    'Words that name no session go to the current session, and so do close and effort. With no current session and no clear fit, ask.'
+    'Words that name no session go to the current session, and so do read, approval, stop, model, command, close and effort. With no current session and no clear fit, ask.'
   ].join('\n')
   return { text, sessions, projects }
 }

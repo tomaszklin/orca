@@ -6,12 +6,48 @@ export type EffortLevel = (typeof EFFORT_LEVELS)[number]
 export type RouterDecision =
   | { action: 'send'; session: string; cut: string }
   | { action: 'select'; session: string }
+  | { action: 'close' | 'read' | 'stop'; session: string }
   | { action: 'ask'; question: string }
   | { action: 'new'; project: string; cut: string }
-  | { action: 'close'; session: string }
   | { action: 'effort'; session: string; level: EffortLevel }
+  | { action: 'model'; session: string; model: string }
+  | { action: 'approval'; session: string; answer: 'allow' | 'deny' | null }
+  | { action: 'command'; session: string; command: string }
+  | { action: 'status' }
 
 const FLAT_OBJECT = /\{[^{}]*\}/g
+const SESSION_ONLY = ['close', 'read', 'stop'] as const
+const MODEL_NAME = /^[a-z0-9.[\]-]{2,40}$/i
+const COMMAND_NAME = /^[a-z0-9][a-z0-9:_-]{0,60}$/i
+
+function sessionDecision(record: Record<string, unknown>, session: string): RouterDecision | null {
+  const { action, cut, level, model, answer, command } = record
+  if (action === 'select') {
+    return { action, session }
+  }
+  const only = SESSION_ONLY.find((name) => name === action)
+  if (only) {
+    return { action: only, session }
+  }
+  switch (action) {
+    case 'send':
+      return { action, session, cut: typeof cut === 'string' ? cut : '' }
+    case 'effort': {
+      const known = EFFORT_LEVELS.find((name) => name === level)
+      return known ? { action, session, level: known } : null
+    }
+    case 'model':
+      return typeof model === 'string' && MODEL_NAME.test(model) ? { action, session, model } : null
+    case 'approval':
+      return { action, session, answer: answer === 'allow' || answer === 'deny' ? answer : null }
+    case 'command': {
+      const name = typeof command === 'string' ? command.replace(/^\//, '') : ''
+      return COMMAND_NAME.test(name) ? { action, session, command: name } : null
+    }
+    default:
+      return null
+  }
+}
 
 function decisionOf(
   value: unknown,
@@ -21,7 +57,11 @@ function decisionOf(
   if (typeof value !== 'object' || value === null) {
     return null
   }
-  const { action, session, project, cut, question, level } = value as Record<string, unknown>
+  const record = value as Record<string, unknown>
+  const { action, session, project, cut, question } = record
+  if (action === 'status') {
+    return { action }
+  }
   if (action === 'new') {
     return typeof project === 'string' && projects.has(project)
       ? { action, project, cut: typeof cut === 'string' ? cut : '' }
@@ -32,17 +72,9 @@ function decisionOf(
       ? { action, question: question.trim() }
       : null
   }
-  if (typeof session !== 'string' || !sessions.has(session)) {
-    return null
-  }
-  if (action === 'select' || action === 'close') {
-    return { action, session }
-  }
-  if (action === 'effort') {
-    const known = EFFORT_LEVELS.find((name) => name === level)
-    return known ? { action, session, level: known } : null
-  }
-  return action === 'send' ? { action, session, cut: typeof cut === 'string' ? cut : '' } : null
+  return typeof session === 'string' && sessions.has(session)
+    ? sessionDecision(record, session)
+    : null
 }
 
 /** The router's JSON line, wherever it sits in its reply; null when no valid one is there. */

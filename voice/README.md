@@ -1664,6 +1664,16 @@ przełączania sesji na zegarku czy Pucku.
   maksymalne) ustawia opcję `effort` czatu przez `agentSession.setOption`, tak jak wybór w czacie.
   Terminali to nie dotyczy. Próba z Sonnetem: „W sesji Android Auto ustaw rozumowanie na bardzo
   wysokie” daje `effort` `xhigh`, a sesji, której nie ma na liście, router nie zamyka, tylko pyta.
+- **Więcej komend (prośby właściciela, 2026-12-03):** `status` („co się dzieje?”: kto czeka na zgodę,
+  kto na ciebie, kto pracuje, ile skończonych; z listy sesji, `voice-router-status.ts`), `read` („co
+  odpisał Garmin?”: ostatnia wiadomość sesji głosem pilota), `approval` (telefon czyta prośbę agenta
+  i pyta „Zatwierdzić?”; „tak” wybiera opcję `allow_once`, „nie” `reject_once`, a „odrzuć” od razu
+  odrzuca; `voice-router-approvals.ts`), `stop` (`agentSession.cancel` bez wskazania tury), `model`
+  (rodzina modelu, np. opus, dopasowana do listy z `agentSession.options`) i `command`, czyli
+  dowolny skill w sesji jako `/nazwa`. Na wait-what nie trzeba angielskiej nazwy: „zaraz, co?”, „nie
+  rozumiem”, „wytłumacz prościej” i przekręcone „łejt łot” router tłumaczy na `/wait-what`. Router
+  widzi stan każdej sesji (working, blocked, waiting, done). Próba z Sonnetem: wszystkie sześć form
+  rozpoznane, 6–7 s.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

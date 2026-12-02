@@ -53,6 +53,43 @@ describe('parseRouterDecision', () => {
     ).toBeNull()
   })
 
+  it('reads the commands for one chat and the status of all', () => {
+    expect(parseRouterDecision('{"action":"status"}', sessions)).toEqual({ action: 'status' })
+    expect(parseRouterDecision('{"action":"read","session":"s1"}', sessions)).toEqual({
+      action: 'read',
+      session: 's1'
+    })
+    expect(
+      parseRouterDecision('{"action":"approval","session":"s1","answer":"deny"}', sessions)
+    ).toEqual({
+      action: 'approval',
+      session: 's1',
+      answer: 'deny'
+    })
+    expect(parseRouterDecision('{"action":"approval","session":"s1"}', sessions)).toEqual({
+      action: 'approval',
+      session: 's1',
+      answer: null
+    })
+    expect(
+      parseRouterDecision('{"action":"command","session":"s2","command":"/wait-what"}', sessions)
+    ).toEqual({
+      action: 'command',
+      session: 's2',
+      command: 'wait-what'
+    })
+    expect(
+      parseRouterDecision('{"action":"command","session":"s2","command":"rm -rf"}', sessions)
+    ).toBeNull()
+    expect(
+      parseRouterDecision('{"action":"model","session":"s2","model":"opus"}', sessions)
+    ).toEqual({
+      action: 'model',
+      session: 's2',
+      model: 'opus'
+    })
+  })
+
   it('refuses a session the phone did not list and an empty question', () => {
     expect(parseRouterDecision('{"action":"send","session":"s9","cut":""}', sessions)).toBeNull()
     expect(parseRouterDecision('{"action":"ask","question":" "}', sessions)).toBeNull()

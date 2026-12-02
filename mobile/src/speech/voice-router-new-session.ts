@@ -97,7 +97,14 @@ export async function startRouterSession(
   }
   carSessions.set(paneKey, target)
   pending = {
-    candidate: { paneKey, project: project.name, title: said.title, asked: null, topic: null },
+    candidate: {
+      paneKey,
+      project: project.name,
+      title: said.title,
+      state: null,
+      asked: null,
+      topic: null
+    },
     sessionId: created.sessionId
   }
   if (!text) {

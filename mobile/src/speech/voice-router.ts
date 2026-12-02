@@ -16,7 +16,8 @@ import {
   startRouterSession
 } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
-import { answerToClose, askToClose, setEffort } from './voice-router-session-actions'
+import { answerAwaiting, runSessionAction } from './voice-router-session-actions'
+import { routerStatus } from './voice-router-status'
 
 // Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
@@ -39,6 +40,7 @@ type ListedSession = {
   title: string
   snippet: string | null
   canReply: boolean
+  state: string
 }
 
 let routers: ReadonlySet<string> = new Set()
@@ -128,10 +130,11 @@ export function withRouters<T extends ListedSession>(
   const others = rows.filter((row) => !routers.has(row.paneKey))
   candidates = others
     .filter((row) => row.canReply)
-    .map(({ paneKey, project, title, snippet }) => ({
+    .map(({ paneKey, project, title, snippet, state }) => ({
       paneKey,
       project,
       title,
+      state,
       asked: prompts.get(paneKey) ?? null,
       topic: snippet
     }))
@@ -241,7 +244,7 @@ async function route(
   if (!client) {
     return { ok: false, said: said.nothingSent(said.offline, spoken) }
   }
-  const answered = await answerToClose(hosts, spoken)
+  const answered = await answerAwaiting(hosts, spoken)
   if (answered) {
     current = answered.closed === current ? null : current
     return answered
@@ -276,6 +279,9 @@ async function route(
     return { ok: false, said: decision.question }
   }
   waiting = null
+  if (decision.action === 'status') {
+    return { ok: true, said: routerStatus(candidates) }
+  }
   if (decision.action === 'new') {
     const first = withoutTargetWords(earlier ?? spoken, decision.cut)
     if (Date.now() - started > DELIVERY_DEADLINE_MS) {
@@ -287,11 +293,9 @@ async function route(
     return made
   }
   const paneKey = request.sessions.get(decision.session)!
-  if (decision.action === 'close') {
-    return askToClose(paneKey)
-  }
-  if (decision.action === 'effort') {
-    return setEffort(hosts, paneKey, decision.level)
+  if (decision.action !== 'send' && decision.action !== 'select') {
+    current = decision.action === 'close' ? current : paneKey
+    return runSessionAction(hosts, paneKey, decision)
   }
   const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
   if (!text) {
