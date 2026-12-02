@@ -4,6 +4,13 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 162 (2026-12-02)
+
+- Android Auto: zakładki Sesje, Projekty i Czytanie; Komputery zniknęły (Projekty pokazują komputery
+  jako nagłówki).
+- Android Auto: zakładka Czytanie zawsze pokazuje, ile wiadomości czeka.
+- Android Auto: „Orka cofnij trzy” albo „Orka cofnij 5 słów” kasuje tyle słów.
+
 ## Build 161 (2026-12-02)
 
 - Android Auto: podczas dyktowania Orka nic nie czyta; auto-czytanie wraca po zakończeniu słuchania.
