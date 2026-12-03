@@ -65,6 +65,7 @@ export function routerRequest(args: {
     : [`The owner's words: ${JSON.stringify(args.words)}`]
   const text = [
     `${args.marker} Orca Voice router. The phone app reads your reply and nobody hears it, so voice-mode reply rules do not apply. Reply with one line of JSON and nothing else. Use no tools.`,
+    'You only route: never answer, comment on or work on what the owner says. A question or a task in the words belongs to the session they go to.',
     '',
     'The owner spoke to one of these sessions, naming it by its project, title or topic, often loosely. Speech recognition can garble names.',
     "id | project | title | state | the owner's latest message there | the session's latest message",
