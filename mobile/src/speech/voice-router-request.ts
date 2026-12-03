@@ -80,7 +80,7 @@ export function routerRequest(args: {
     'Reply with one of:',
     '{"action":"send","session":"s1","cut":"..."} delivers the words to that session. "cut" is the exact text at the start or end of the words that only names the session, or "".',
     '{"action":"select","session":"s1"} only makes that session current, when the owner asks for that and has nothing to deliver.',
-    `{"action":"new","project":"p1","cut":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"); the words become its first message. "cut" is the exact text at the start or end of the words that only names the project and asks for the new session, or "".`,
+    `{"action":"new","project":"p1","cut":"...","title":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"); the words become its first message. "title" is the name the owner gives the new session (for example "o tytule Pogoda", "nazwij ją Pogoda"); leave it out when none is given. "cut" is the exact text at the start or end of the words that only names the project, asks for the new session and gives its title, or "".`,
     '{"action":"close","session":"s1"} closes that session when the owner asks to close it (for example "zamknij sesję"); the phone asks the owner to confirm.',
     `{"action":"effort","session":"s1","level":"high"} sets that session's reasoning effort when the owner asks (for example "ustaw rozumowanie na wysokie"): level is low, medium, high, xhigh or max (niskie, średnie, wysokie, bardzo wysokie, maksymalne).`,
     '{"action":"status"} when the owner asks what the sessions are doing (for example "co się dzieje?", "podsumuj sesje").',

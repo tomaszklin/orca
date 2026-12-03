@@ -17,23 +17,31 @@ let pending: { candidate: RouterCandidate; sessionId: string } | null = null
 const WORDS = {
   pl: {
     title: 'Nowa sesja',
-    created: (project: string) => `Utworzyłem nową sesję w ${project}. Powiedz pierwszą wiadomość.`,
-    sent: (project: string, text: string) =>
-      `Utworzyłem nową sesję w ${project} i wysłałem: ${text}`,
-    notSent: (project: string, reason: string, text: string) =>
-      `Utworzyłem nową sesję w ${project}, ale nie wysłałem. ${reason} Treść: ${text}`,
+    called: (project: string, title: string | null) =>
+      title ? `nową sesję „${title}” w ${project}` : `nową sesję w ${project}`,
+    created: (session: string) => `Utworzyłem ${session}. Powiedz pierwszą wiadomość.`,
+    sent: (session: string, text: string) => `Utworzyłem ${session} i wysłałem: ${text}`,
+    notSent: (session: string, reason: string, text: string) =>
+      `Utworzyłem ${session}, ale nie wysłałem. ${reason} Treść: ${text}`,
     notCreated: (project: string, reason: string) => `Nie utworzyłem sesji w ${project}. ${reason}`,
-    text: (text: string) => ` Treść: ${text}`
+    text: (text: string) => ` Treść: ${text}`,
+    // The phone may not rename a chat itself; the chat does it with Orca's command.
+    rename: (title: string) =>
+      `Nadaj temu czatowi nazwę „${title}” poleceniem orca chat rename i nie wspominaj o tym w odpowiedzi.`
   },
   en: {
     title: 'New session',
-    created: (project: string) => `New session in ${project}. Say the first message.`,
-    sent: (project: string, text: string) => `New session in ${project}, sent: ${text}`,
-    notSent: (project: string, reason: string, text: string) =>
-      `New session in ${project}, but not sent. ${reason} Text: ${text}`,
+    called: (project: string, title: string | null) =>
+      title ? `the new session "${title}" in ${project}` : `a new session in ${project}`,
+    created: (session: string) => `Created ${session}. Say the first message.`,
+    sent: (session: string, text: string) => `Created ${session}, sent: ${text}`,
+    notSent: (session: string, reason: string, text: string) =>
+      `Created ${session}, but not sent. ${reason} Text: ${text}`,
     notCreated: (project: string, reason: string) =>
       `No session was created in ${project}. ${reason}`,
-    text: (text: string) => ` Text: ${text}`
+    text: (text: string) => ` Text: ${text}`,
+    rename: (title: string) =>
+      `Name this chat "${title}" with orca chat rename, and don't mention it in your reply.`
   }
 }
 
@@ -77,9 +85,11 @@ export async function startRouterSession(
   hosts: readonly HostClient[],
   project: RouterProject,
   text: string,
-  sleep: (ms: number) => Promise<void>
+  sleep: (ms: number) => Promise<void>,
+  title: string | null = null
 ): Promise<Started> {
   const said = words()
+  const session = said.called(project.name, title)
   const client = clientOf(hosts, project.hostId)
   const created = await createCarSession(client, project.worktreeId)
   if ('error' in created || !client) {
@@ -93,25 +103,26 @@ export async function startRouterSession(
     address: null,
     chatSessionId: created.sessionId,
     project: project.name,
-    title: said.title
+    title: title ?? said.title
   }
   carSessions.set(paneKey, target)
   pending = {
     candidate: {
       paneKey,
       project: project.name,
-      title: said.title,
+      title: title ?? said.title,
       state: null,
       asked: null,
       topic: null
     },
     sessionId: created.sessionId
   }
+  const first = [title ? said.rename(title) : '', text].filter(Boolean).join('\n\n')
+  const result = first ? await sendFirst(client, target, first, sleep) : null
   if (!text) {
-    return { ok: true, paneKey, said: said.created(project.name) }
+    return { ok: true, paneKey, said: said.created(session) }
   }
-  const result = await sendFirst(client, target, text, sleep)
-  return result.outcome === 'sent'
-    ? { ok: true, paneKey, said: said.sent(project.name, text) }
-    : { ok: false, paneKey, said: said.notSent(project.name, carReplyWords(result), text) }
+  return result?.outcome === 'sent'
+    ? { ok: true, paneKey, said: said.sent(session, text) }
+    : { ok: false, paneKey, said: said.notSent(session, result ? carReplyWords(result) : '', text) }
 }

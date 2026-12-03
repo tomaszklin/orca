@@ -8,7 +8,7 @@ export type RouterDecision =
   | { action: 'select'; session: string }
   | { action: 'close' | 'read' | 'stop'; session: string }
   | { action: 'ask'; question: string }
-  | { action: 'new'; project: string; cut: string }
+  | { action: 'new'; project: string; cut: string; title: string | null }
   | { action: 'effort'; session: string; level: EffortLevel }
   | { action: 'model'; session: string; model: string }
   | { action: 'approval'; session: string; answer: 'allow' | 'deny' | null }
@@ -17,6 +17,7 @@ export type RouterDecision =
 
 const FLAT_OBJECT = /\{[^{}]*\}/g
 const SESSION_ONLY = ['close', 'read', 'stop'] as const
+const TITLE_LENGTH = 80
 const MODEL_NAME = /^[a-z0-9.[\]-]{2,40}$/i
 const COMMAND_NAME = /^[a-z0-9][a-z0-9:_-]{0,60}$/i
 
@@ -58,13 +59,19 @@ function decisionOf(
     return null
   }
   const record = value as Record<string, unknown>
-  const { action, session, project, cut, question } = record
+  const { action, session, project, cut, question, title } = record
   if (action === 'status') {
     return { action }
   }
   if (action === 'new') {
     return typeof project === 'string' && projects.has(project)
-      ? { action, project, cut: typeof cut === 'string' ? cut : '' }
+      ? {
+          action,
+          project,
+          cut: typeof cut === 'string' ? cut : '',
+          title:
+            typeof title === 'string' && title.trim() ? title.trim().slice(0, TITLE_LENGTH) : null
+        }
       : null
   }
   if (action === 'ask') {

@@ -1680,6 +1680,11 @@ przełączania sesji na zegarku czy Pucku.
   komputerze”. Projekt SessionRouter jest teraz w Orce ukryty, żeby czatu nie zamknąć przez
   pomyłkę. Gdy jest projekt SessionRouter, czaty starszych nazw (Rozdzielacz) są pomijane
   (`preferredRouters`).
+- **Tytuł nowej sesji (prośba właściciela, 2026-12-03):** decyzja `new` ma pole `title` („Random, nowa
+  sesja o tytule Pogoda, …”). Telefon nie może sam zmienić nazwy czatu (`agentSession.rename` nie
+  jest na liście metod telefonu), więc pierwsza wiadomość zaczyna się prośbą do czatu, żeby nadał
+  sobie tę nazwę poleceniem `orca chat rename` i nie wspominał o tym. Próba z Sonnetem: `title`
+  „Pogoda” i `cut` z tytułem, 7 s.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

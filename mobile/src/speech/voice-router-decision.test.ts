@@ -28,7 +28,7 @@ describe('parseRouterDecision', () => {
         sessions,
         projects
       )
-    ).toEqual({ action: 'new', project: 'p2', cut: 'PrivateChat, nowa sesja' })
+    ).toEqual({ action: 'new', project: 'p2', cut: 'PrivateChat, nowa sesja', title: null })
     expect(
       parseRouterDecision('{"action":"new","project":"p7","cut":""}', sessions, projects)
     ).toBeNull()
@@ -88,6 +88,16 @@ describe('parseRouterDecision', () => {
       session: 's2',
       model: 'opus'
     })
+  })
+
+  it('gives a new session the title the owner said', () => {
+    expect(
+      parseRouterDecision(
+        '{"action":"new","project":"p1","cut":"","title":" Pogoda "}',
+        sessions,
+        new Set(['p1'])
+      )
+    ).toEqual({ action: 'new', project: 'p1', cut: '', title: 'Pogoda' })
   })
 
   it('refuses a session the phone did not list and an empty question', () => {

@@ -243,7 +243,7 @@ async function route(
       return { ok: false, said: said.nothingSent(said.noAnswer(name), first) }
     }
     const project = request.projects.get(decision.project)!
-    const made = await startRouterSession(hosts, project, first, sleep)
+    const made = await startRouterSession(hosts, project, first, sleep, decision.title)
     current = made.paneKey ?? current
     return made
   }
