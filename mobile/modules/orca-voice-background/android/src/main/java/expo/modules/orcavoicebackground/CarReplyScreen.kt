@@ -54,22 +54,22 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
   /** No reading while the microphone is on: what reads now pauses, and auto-read waits. */
   private fun holdReader() {
+    SessionHub.dictating = true
     if (SessionHub.readerState == "reading") {
       resumeReader = true
       RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.PAUSE), CarRemote.name)
     }
     if (!ReadAloudService.autoReadPaused && !resumeAutoRead) {
       resumeAutoRead = true
-      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.TOGGLE_AUTO_READ), CarRemote.name)
+      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.AUTO_READ_OFF), CarRemote.name)
     }
   }
 
   private fun restoreAutoRead() {
+    SessionHub.dictating = false
     if (!resumeAutoRead) return
     resumeAutoRead = false
-    if (ReadAloudService.autoReadPaused) {
-      RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.TOGGLE_AUTO_READ), CarRemote.name)
-    }
+    RemoteHub.command(carContext, RemoteCommand.Reader(ReadAloudControls.AUTO_READ_ON), CarRemote.name)
   }
 
   private fun listen() {

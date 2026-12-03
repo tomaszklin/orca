@@ -53,7 +53,7 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
         if (reading) ReadAloudControls.PAUSE else ReadAloudControls.PLAY
       )
     )
-    .addItem(tile(PlayerWords.next, null, R.drawable.orca_voice_next, CarArt.Look.PLAIN, ReadAloudControls.NEXT, SessionHub.canNext))
+    .addItem(tile(PlayerWords.next, null, R.drawable.orca_voice_next, CarArt.Look.PLAIN, ReadAloudControls.NEXT, SessionHub.canNext || SessionHub.readerWaiting > 0))
     .addItem(tile(PlayerWords.stop, null, R.drawable.orca_voice_stop, CarArt.Look.STOP, ReadAloudControls.STOP_READING))
     .addItem(
       tile(
@@ -61,7 +61,7 @@ internal fun playerGrid(carContext: CarContext, changed: () -> Unit): GridTempla
         if (autoReadOn) CarArt.colored(PlayerWords.on, CarArt.Tone.GOOD) else CarArt.colored(PlayerWords.paused, CarArt.Tone.WAIT),
         if (autoReadOn) R.drawable.orca_voice_auto_read_play else R.drawable.orca_voice_auto_read_pause,
         CarArt.Look.PLAIN,
-        ReadAloudControls.TOGGLE_AUTO_READ
+        if (autoReadOn) ReadAloudControls.AUTO_READ_OFF else ReadAloudControls.AUTO_READ_ON
       )
     )
   return GridTemplate.Builder().setSingleList(list.build())

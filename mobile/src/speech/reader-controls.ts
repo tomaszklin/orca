@@ -14,6 +14,7 @@ import {
   stopReading
 } from './reply-speaker'
 import { setAutoReadNeedsHeadphones } from './reader-options'
+import { setAutoReadPaused } from './auto-read-pause'
 import { setLanguageVoices } from './language-segments'
 import { setFileReading, setLinkReading, setTableReading } from './speech-text'
 import { voiceNativeModule, type ReaderControl } from './voice-native-module'
@@ -36,6 +37,13 @@ function handleControl(action: ReaderControl, from: string | null): void {
       return
     case 'stop':
       stopReading(by('stop button'))
+      return
+    // The car: auto-read off while it dictates, on after; and its Reading tab's tile.
+    case 'autoReadOff':
+      setAutoReadPaused(true)
+      return
+    case 'autoReadOn':
+      setAutoReadPaused(false)
   }
 }
 

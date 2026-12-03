@@ -141,7 +141,18 @@ object SessionHub {
   @Volatile var readerWaiting = 0
     private set
 
+  /**
+   * The car's dictation is listening: anything that starts reading now is paused at once, as the
+   * template code only noticed it when the car asked for a new screen (owner, 2026-12-03: "you read
+   * while I was recording").
+   */
+  @Volatile var dictating = false
+
+  /** The auto-read pause changed: the Reading tab's tile shows it. */
+  fun autoReadChanged() = redraw()
+
   fun setReader(state: String, status: String?, previous: Boolean, next: Boolean, waiting: Int) {
+    if (dictating && state == "reading") ReadAloudControls.send(ReadAloudControls.PAUSE, CarRemote.name)
     if (state != readerState || status != readerStatus || previous != canPrevious || next != canNext || waiting != readerWaiting) {
       readerState = state
       readerStatus = status

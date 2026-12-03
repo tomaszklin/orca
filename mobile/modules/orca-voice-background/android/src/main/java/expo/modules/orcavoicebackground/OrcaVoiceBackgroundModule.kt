@@ -245,6 +245,7 @@ class OrcaVoiceBackgroundModule : Module() {
     /** What the notification's auto-read button shows; the pause itself lives in JS. */
     Function("setAutoReadPaused") { paused: Boolean ->
       ReadAloudService.showAutoReadPaused(paused)
+      SessionHub.autoReadChanged()
     }
 
     /** The reader's state ("idle", "reading", "paused", "stopped") for the notification and the headset. */

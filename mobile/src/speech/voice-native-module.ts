@@ -24,7 +24,14 @@ export type SpeechOptions = { rate: number | null; voice: string | null }
 export type ReaderState = 'idle' | 'reading' | 'paused' | 'stopped'
 
 /** `ReadAloudControls` in the module. */
-export type ReaderControl = 'stop' | 'previous' | 'pause' | 'play' | 'next'
+export type ReaderControl =
+  | 'stop'
+  | 'previous'
+  | 'pause'
+  | 'play'
+  | 'next'
+  | 'autoReadOff'
+  | 'autoReadOn'
 
 /** `progress` carries `percent`; `failed` and `installFailed` (after the download) a `message`. */
 export type UpdateDownloadEvent = {

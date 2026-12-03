@@ -339,6 +339,10 @@ object ReadAloudControls {
   const val PAUSE = "pause"
   const val PLAY = "play"
   const val NEXT = "next"
+  // Explicit, unlike TOGGLE_AUTO_READ: its handler lives only while the reading service runs and
+  // reads a flag the phone sets later (review, 2026-12-03). These go to `reader-controls.ts`.
+  const val AUTO_READ_OFF = "autoReadOff"
+  const val AUTO_READ_ON = "autoReadOn"
 
   @Volatile var listener: ((control: String, from: String?) -> Unit)? = null
 
