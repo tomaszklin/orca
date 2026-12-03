@@ -4,6 +4,16 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 167 (2026-12-03)
+
+- Router mówi, co się dzieje: zapytaj „co się dzieje?”, a usłyszysz, które sesje czekają na zgodę,
+  które na ciebie, a które pracują.
+- Router czyta ostatnią odpowiedź wybranej sesji, na przykład „co odpisał Garmin?”.
+- Router odpowiada na prośby agentów o zgodę: przeczyta, o co chodzi, i zapyta „Zatwierdzić?”;
+  powiedz „tak” albo „nie”.
+- Router zatrzymuje sesję („zatrzymaj Garmina”), przełącza model („przełącz Android Auto na Opusa”)
+  i uruchamia skille; „zaraz, co?” albo „nie rozumiem” wywołuje wait-what.
+
 ## Build 166 (2026-12-03)
 
 - Przyciski Pauza i Stop mają teraz stały pasek na samej górze ekranu i nie zasłaniają już nagłówka
