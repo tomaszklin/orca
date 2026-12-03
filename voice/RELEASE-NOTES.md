@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 173 (2026-12-03)
+
+- Nowej sesji z routera możesz nadać tytuł, na przykład „Random, nowa sesja o tytule Pogoda, sprawdź
+  prognozę”; sesja sama nada sobie tę nazwę.
+
 ## Build 172 (2026-12-03)
 
 - W aucie odpowiedzi routera, czyli dokąd wysłał, jego pytania i przeczytane wiadomości, są czytane
