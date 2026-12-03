@@ -1,6 +1,10 @@
 package expo.modules.orcavoicebackground
 
+import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.media.AudioFormat
 import android.os.Build
 import android.os.Bundle
@@ -124,6 +128,7 @@ class CarVoiceInput(private val carContext: CarContext) {
     }
 
     fun release() {
+      releaseFocus()
       pumping = false
       runCatching { out?.close() }
       out = null
@@ -146,6 +151,7 @@ class CarVoiceInput(private val carContext: CarContext) {
     cancel()
     val listening = Listening(onHeard, onDone, onCommand)
     current = listening
+    holdFocus()
     if (!SpeechRecognizer.isRecognitionAvailable(carContext)) {
       listening.finish(CarWords.noRecognizer)
       return
@@ -220,6 +226,34 @@ class CarVoiceInput(private val carContext: CarContext) {
       override fun onEvent(eventType: Int, params: Bundle?) = Unit
     })
     speech.startListening(intent)
+  }
+
+  // Media (YouTube, music) pause while the car listens, as they do for a recording on the phone
+  // (owner, 2026-12-03); CarAudioRecord's own guide asks for this focus.
+  private var focus: AudioFocusRequest? = null
+
+  private fun holdFocus() {
+    if (focus != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val audio = carContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+      .setAudioAttributes(
+        AudioAttributes.Builder()
+          .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+          .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+          .build()
+      )
+      .setOnAudioFocusChangeListener { }
+      .build()
+    focus = request
+    log("audio focus ${audio.requestAudioFocus(request)}")
+  }
+
+  private fun releaseFocus() {
+    val request = focus ?: return
+    focus = null
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      (carContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager).abandonAudioFocusRequest(request)
+    }
   }
 
   private fun log(text: String) = RemoteHub.log(carContext, "Car voice: $text")
