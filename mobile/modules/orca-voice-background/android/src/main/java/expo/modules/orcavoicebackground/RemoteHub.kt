@@ -269,6 +269,9 @@ object RemoteHub {
       is RemoteCommand.FollowLive -> SessionHub.setLive(command.paneKey, command.announce)
       is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text) { ok, message ->
         if (ok) follow(context, command.paneKey, from, quiet = true)
+        // The router's answer is what it did, its question or a reply it read: said aloud, as on the
+        // watch, since a toast in the car is easy to miss (owner, 2026-12-03).
+        if (SessionHub.session(command.paneKey)?.router == true) say(context, message)
         command.done(ok, message)
       }
       is RemoteCommand.NewSession ->

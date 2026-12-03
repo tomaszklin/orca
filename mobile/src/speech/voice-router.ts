@@ -1,21 +1,16 @@
-import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { readCarHistory } from './car-history'
 import { carReplyWords, sendCarReply } from './car-replies'
-import { carSessions, clientOf, type HostClient } from './car-sessions'
+import { carMessages, carSessions, clientOf, type HostClient } from './car-sessions'
 import { readerLanguage } from './reader-words'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
-import {
-  parseRouterDecision,
-  withoutTargetWords,
-  type RouterDecision
-} from './voice-router-decision'
+import { withoutTargetWords } from './voice-router-decision'
 import {
   listedRouterSession,
   pendingRouterSession,
   startRouterSession
 } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
+import { awaitDecision, sleep } from './voice-router-wait'
 import { answerAwaiting, runSessionAction } from './voice-router-session-actions'
 import { routerStatus } from './voice-router-status'
 
@@ -24,13 +19,8 @@ import { routerStatus } from './voice-router-status'
 
 // SessionRouter since 2026-11-29 (owner's choice); Rozdzielacz was its first name.
 const ROUTER_PROJECTS = new Set(['sessionrouter', 'rozdzielacz', 'router'])
-const POLL_MS = 1_500
-const READ_TIMEOUT_MS = 10_000
-const DECISION_TIMEOUT_MS = 75_000
 // Past this the watch has already said nothing was sent (SessionHub's router timeout is 150 s).
 const DELIVERY_DEADLINE_MS = 120_000
-// A reply without a decision may still be streaming.
-const UNCLEAR_GRACE_MS = 6_000
 const WAITING_MS = 5 * 60_000
 
 type Outcome = { ok: boolean; said: string }
@@ -102,9 +92,19 @@ export function isRouterPane(paneKey: string): boolean {
   return routers.has(paneKey)
 }
 
-/** The session a router chat sends to now, in its place; any other pane unchanged. */
-export function routedPane(paneKey: string): string {
-  return routers.has(paneKey) && current ? current : paneKey
+/**
+ * The session a router chat stands for when its last message is asked for: the one it sends to now,
+ * else the newest that spoke. Its own answers are for the phone, so never the router itself (null).
+ */
+export function routedPane(paneKey: string): string | null {
+  if (!routers.has(paneKey)) {
+    return paneKey
+  }
+  return (
+    current ??
+    carMessages.recent().find((message) => !routers.has(message.paneKey))?.paneKey ??
+    null
+  )
 }
 
 function titleOf(paneKey: string): string {
@@ -156,57 +156,6 @@ export function withRouters<T extends ListedSession>(
       })),
     ...others.map((row) => ({ ...row, router: false }))
   ]
-}
-
-// JS timers stop off screen, where the watch and the Puck are used; the native module's do not.
-function sleep(ms: number): Promise<void> {
-  const native = voiceNativeModule()
-  return native ? native.sleep(ms) : new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-function withTimeout<T>(work: Promise<T>, ms: number): Promise<T | null> {
-  return Promise.race([work, sleep(ms).then(() => null)])
-}
-
-async function awaitDecision(
-  client: RpcClient,
-  sessionId: string,
-  marker: string,
-  ids: ReadonlySet<string>,
-  projectIds: ReadonlySet<string>
-): Promise<RouterDecision | 'timeout' | 'unclear'> {
-  const started = Date.now()
-  let unclearSince: number | null = null
-  while (Date.now() - started < DECISION_TIMEOUT_MS) {
-    await sleep(POLL_MS)
-    const messages = await withTimeout(
-      readCarHistory(client, sessionId).catch(() => null),
-      READ_TIMEOUT_MS
-    )
-    const asked = messages?.findIndex(
-      (message) => message.fromUser && message.markdown.includes(marker)
-    )
-    if (!messages || asked === undefined || asked < 0) {
-      continue
-    }
-    const replies = messages
-      .slice(0, asked)
-      .filter((message) => !message.fromUser)
-      .toReversed()
-    for (const reply of replies) {
-      const decision = parseRouterDecision(reply.markdown, ids, projectIds)
-      if (decision) {
-        return decision
-      }
-    }
-    if (replies.length > 0) {
-      unclearSince ??= Date.now()
-      if (Date.now() - unclearSince > UNCLEAR_GRACE_MS) {
-        return 'unclear'
-      }
-    }
-  }
-  return 'timeout'
 }
 
 async function deliver(
