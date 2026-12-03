@@ -4,6 +4,14 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 172 (2026-12-03)
+
+- W aucie odpowiedzi routera, czyli dokąd wysłał, jego pytania i przeczytane wiadomości, są czytane
+  na głos, a nie tylko pokazywane na ekranie.
+- Jedno naciśnięcie Pucka przy wybranym routerze czyta ostatnią odpowiedź sesji, a nie techniczną
+  odpowiedź routera.
+- Router tylko kieruje wiadomości i nigdy sam nie odpowiada na ich treść.
+
 ## Build 171 (2026-12-03)
 
 - Router sesji działa znowu w aucie, na zegarku i z Pucka; projekt SessionRouter jest ukryty w Orce,
