@@ -126,8 +126,9 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       val connected = SessionHub.hosts.firstOrNull { it.id == hostId }?.connected == true
       val section = GridSection.Builder().setTitle(if (connected) hostName else "$hostName · ${CarWords.disconnected}")
         .setNoItemsMessage(CarWords.noProjects)
-        // Large: four in a row, as on the Computers tab (owner, 2026-12-02); medium gave five.
-        .setItemSize(GridSection.ITEM_SIZE_LARGE).setItemImageShape(GridSection.ITEM_IMAGE_SHAPE_CIRCLE)
+        // Medium: five in a row on the owner's screen; large gave three, and four is no size the
+        // host offers. Five it is (owner, 2026-12-03).
+        .setItemSize(GridSection.ITEM_SIZE_MEDIUM).setItemImageShape(GridSection.ITEM_IMAGE_SHAPE_CIRCLE)
       names.forEach { project ->
         val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
         val busy = sessions.count { it.state != "done" }
