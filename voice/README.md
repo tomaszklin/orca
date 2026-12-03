@@ -1674,6 +1674,12 @@ przełączania sesji na zegarku czy Pucku.
   rozumiem”, „wytłumacz prościej” i przekręcone „łejt łot” router tłumaczy na `/wait-what`. Router
   widzi stan każdej sesji (working, blocked, waiting, done). Próba z Sonnetem: wszystkie sześć form
   rozpoznane, 6–7 s.
+- **Router w ukrytym projekcie (prośba właściciela, 2026-12-03):** czat routera jest brany ze
+  wszystkich wierszy `worktree.ps`, także z projektów ukrytych w Orce i pominiętych przez filtr
+  projektów. Od buildu 165 filtr chował SessionRouter i auto mówiło „Brak czatu SessionRouter na
+  komputerze”. Projekt SessionRouter jest teraz w Orce ukryty, żeby czatu nie zamknąć przez
+  pomyłkę. Gdy jest projekt SessionRouter, czaty starszych nazw (Rozdzielacz) są pomijane
+  (`preferredRouters`).
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

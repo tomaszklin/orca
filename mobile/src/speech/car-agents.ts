@@ -22,7 +22,13 @@ import { speakReply } from './reply-speaker'
 import { structuredSessionId } from './structured-reply-text'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
-import { isRouterPane, routeFromVoice, withRouters } from './voice-router'
+import {
+  isRouterPane,
+  isRouterProject,
+  preferredRouters,
+  routeFromVoice,
+  withRouters
+} from './voice-router'
 
 // The auto-reader reaches it here, beside the other remotes' hooks it uses.
 export { followingSession } from './remote-follow'
@@ -112,10 +118,16 @@ export function publishCarData(
       !(row.worktreeId && hiddenWorktrees.has(projectKey(hostOf(row), row.worktreeId))) &&
       !archived(row)
   )
+  // The router stays reachable when Orca hides or filters out its project (owner, 2026-12-03: hidden,
+  // so it is never closed by mistake); lists show it only as the router.
+  const routerRows = preferredRouters(
+    rows.filter((row) => !row.parentPaneKey && isRouterProject(row.project) && !archived(row))
+  )
+  const listedRows = [...mainRows.filter((row) => !isRouterProject(row.project)), ...routerRows]
   // Most recent work first; the car lists projects in the order their sessions come.
   const lastActive = (row: AutoReadAgentRow) =>
     Math.max(row.updatedAt ?? 0, row.mainAgent?.stateStartedAt ?? row.stateStartedAt)
-  const sessionRows = [...mainRows]
+  const sessionRows = [...listedRows]
     .sort((a, b) => lastActive(b) - lastActive(a))
     .map((row) => {
       const hostId = hostOf(row)

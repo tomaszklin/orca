@@ -92,6 +92,12 @@ export function isRouterProject(project: string | null | undefined): boolean {
   return typeof project === 'string' && ROUTER_PROJECTS.has(plainName(project))
 }
 
+/** The router chats to use: a SessionRouter project's when there is one, else the older names'. */
+export function preferredRouters<T extends { project: string | null }>(rows: readonly T[]): T[] {
+  const named = rows.filter((row) => plainName(row.project ?? '') === 'sessionrouter')
+  return named.length > 0 ? named : [...rows]
+}
+
 export function isRouterPane(paneKey: string): boolean {
   return routers.has(paneKey)
 }
