@@ -4,6 +4,13 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 174 (2026-12-04)
+
+- Orka w wersji 1.4.290.
+- Własną wysłaną wiadomość w czacie można skopiować.
+- Przesunięcie tytułu sesji przełącza karty.
+- Przycisk Read stoi za kopiowaniem i trzema kropkami.
+
 ## Build 173 (2026-12-03)
 
 - Nowej sesji z routera możesz nadać tytuł, na przykład „Random, nowa sesja o tytule Pogoda, sprawdź
