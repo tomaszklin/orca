@@ -63,7 +63,7 @@ Settings → Chat UI pokaże, czy problem jest w odpytywaniu `worktree.ps`, czy 
 Właściciel chce: auto-czytanie jako opcja + **niezależnie** przycisk „Read” pod każdą odpowiedzią.
 Czat to strona z desktopu, więc APK niesie **własną kopię strony** i serwuje ją zamiast desktopowej.
 
-- **Baza forka = wydanie Orki** (od 2026-11-30 `v1.4.282`; wcześniej `v1.4.265`, `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
+- **Baza forka = wydanie Orki** (od 2026-12-04 `v1.4.290`; wcześniej `v1.4.282`, `v1.4.265`, `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
   z upstream”.
 - **Mostek:** jeden czasownik `native.speech.control` (`{action:'speak', id, markdown}` |
   `{action:'stop'}`) — `bridge/bridge-reply-speech-verbs.ts`, wpis w `bridge-native-verbs.ts`, obsługa
@@ -1067,6 +1067,7 @@ jest w `speech/read-aloud-screen-styles.ts`. Do zrobienia kiedyś: przenieść t
 2026-11-20 z `v1.4.258` na `v1.4.265` (kopia: `voice-before-1.4.265`, lokalna), skillem `update-orca-base`.
 Orka zmieniła pakiet Androida na `dev.orca.app`; fork zostaje przy `com.stably.orca.mobile` (`app.config.js`).
 2026-11-30 z `v1.4.265` na `v1.4.282` (kopia: `voice-before-1.4.282`, lokalna), skillem `update-orca-base`.
+2026-12-04 z `v1.4.282` na `v1.4.290` (kopia: `voice-before-1.4.290`, lokalna), skillem `update-orca-base`.
 Orka zmieniła motyw: nie ma już `colors` w `mobile-theme`, a style i kolory dają hooki `useThemedStyles` i
 `useMobileColors` (React Compiler). Ekrany forka przeszły na nie. Orka skróciła testy aplikacji (z 286 do 66
 plików) i usunęła ich pomocniki. Dwa zostały jako pliki forka (`settings-chrome-test-double.ts`,
@@ -2070,3 +2071,32 @@ miejsce paska stanu i podaje swoją wysokość do `SideSafeArea` (nowy parametr 
 `mobile/src/layout/side-safe-area.tsx`), które wtedy zeruje górny margines ekranów. Ekrany
 przesuwają się w dół, więc nic nie jest zasłonięte. Okna modalne dalej biorą prawdziwe marginesy
 okna (`useWindowSafeAreaInsets`). Gdy nic nie czeka i nic się nie czyta, paska nie ma.
+
+## Wersja Orki 1.4.290 (build 174, 2026-12-04)
+
+**Stan: zbudowane, niepotwierdzone na telefonie.** Prośba właściciela: scalić z najnowszą Orką z
+GitHuba. Baza forka przeszła z `v1.4.282` na `v1.4.290` (kopia gałęzi: `voice-before-1.4.290`).
+
+- Konflikty: 13 plików, w tym 7 plików forka. Pliki spoza forka (aktualizator desktopu, workflow
+  wydań, główny `package.json`) wzięte z tagu. W plikach forka kod Orki z nowego tagu i wstawki forka:
+  - `mobile/app/_layout.tsx`: Orka wydzieliła śledzenie trasy do `NotificationViewingTracker`; pasek
+    czytania i jego wysokość zostają w `RootLayout`.
+  - Nagłówki projektów na stronie komputera: Orka dała im wspólny `SectionHeader` (13 pt, szary),
+    a style forka z `host-screen-secondary-styles.ts` zniknęły. Większy, pogrubiony tytuł forka
+    wraca jako parametr `prominent` w `components/list/ListGroup.tsx` (styl `prominentTitle` w
+    `section-header-styles.ts`), ustawiony tylko w `host-section-header.tsx`.
+  - `MobileSessionContentRow.tsx`: `ChatFileAttachProvider` obejmuje nowy kontekst Orki
+    `MobileSessionDockOverlapContext`.
+  - `MobileNativeChatComposer.tsx`: fokus pola z nowego `useMobileComposerFocus` Orki, obok
+    `useForkAttaching`.
+  - `MobileNativeChatMessageMeta.tsx`: Orka dała odpowiedziom własny wiersz `metaReplyActions`; Read
+    stoi w nim po kopiowaniu i ⋯ (odstęp `gap` dopisany w `mobile-native-chat-message-styles.ts`).
+  - `app-update-settings-rows.tsx`: zostaje jeden wiersz wersji forka (Orka dodała tylko strzałkę ↗
+    do „Update”, bo u niej to sklep).
+  - `host-logical-client.ts`: nowy znacznik Orki „wraca z tła” razem z regułą forka, że połączenie
+    zostaje na pierwszym planie, gdy czytnik czyta w tle.
+- Sprawdzone tutaj: `tsc` bez błędów, 622 testy w 102 plikach.
+- Desktop właściciela ma 1.4.283, czyli starszy od nowej bazy.
+- Do sprawdzenia na telefonie: przycisk Read pod odpowiedzią (odstęp od kopiowania i ⋯), duże
+  nagłówki projektów na liście, dołączanie plików w czacie, czytanie w tle przy zgaszonym ekranie,
+  pasek czytania na górze.

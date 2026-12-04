@@ -22,13 +22,21 @@ import {
 import { followSentMessages } from '../../speech/remote-follow'
 import { readvertiseOnPageChange } from './mobile-runtime-capability-negotiation'
 
-export function openHostLogicalClient(host: HostProfile, onLog: ConnectionLogSink): RpcClient {
+export function openHostLogicalClient(
+  host: HostProfile,
+  onLog: ConnectionLogSink,
+  options?: { previouslyConnected?: boolean }
+): RpcClient {
   // Keep app-visible RPC/subscription identity stable while replacing physical sockets.
   // Web runs no relay supervisor, so it must keep dialing whatever endpoint it has.
   const logical = createStableLogicalRpcClient(
     Platform.OS !== 'web' && skipsDirectEndpoint(host)
       ? createUndialableDirectClient()
-      : connect(host.endpoint, host.deviceToken, host.publicKeyB64, { onLog, hostId: host.id }),
+      : connect(host.endpoint, host.deviceToken, host.publicKeyB64, {
+          onLog,
+          hostId: host.id,
+          previouslyConnected: options?.previouslyConnected
+        }),
     directPathForEndpoint(host.endpoint)
   )
   if (Platform.OS === 'web') {
@@ -43,9 +51,18 @@ export function openHostLogicalClient(host: HostProfile, onLog: ConnectionLogSin
   // dropped 30 seconds after the screen goes off.
   const isForeground = (state = AppState.currentState) =>
     state === 'active' || backgroundReadingActive()
-  endpointLifecycle.setForeground(isForeground())
+  let wasBackgrounded = AppState.currentState === 'background'
+  endpointLifecycle.setForeground(isForeground(), false)
   const appStateSubscription = AppState.addEventListener('change', (state) => {
-    endpointLifecycle.setForeground(isForeground(state))
+    if (state === 'background') {
+      wasBackgrounded = true
+    }
+    const active = state === 'active'
+    const fromBackground = active && wasBackgrounded
+    if (active) {
+      wasBackgrounded = false
+    }
+    endpointLifecycle.setForeground(isForeground(state), fromBackground)
   })
   const unsubscribeBackgroundReading = subscribeBackgroundReading(() =>
     endpointLifecycle.setForeground(isForeground())
@@ -71,6 +88,8 @@ export function openHostLogicalClient(host: HostProfile, onLog: ConnectionLogSin
     endpointLifecycle.stop()
     closeLogical()
   }
+  logical.setHeld = (held) => endpointLifecycle.setHeld?.(held)
+  logical.notifyDemand = () => endpointLifecycle.demand?.()
   const notifyLogicalForeground = logical.notifyForeground
   logical.notifyForeground = (reason = 'focus') => {
     // Foreground nudges probe/replace; re-entering setForeground would suspend healthy relays.

@@ -3,8 +3,7 @@ import {
   type MobileWebBundleFetchProgress
 } from '../../transport/web-bundle/mobile-web-bundle-fetch'
 import { mobileWebBundleStreamBytes } from '../../transport/web-bundle/mobile-web-bundle-window-reader'
-import { readBuiltInPageEnabled } from '../../speech/built-in-page-preference'
-import { fetchEmbeddedBundle, readEmbeddedManifest } from '../embedded-bundle-source'
+import { embeddedManifestInUse, fetchEmbeddedBundle } from '../embedded-bundle-source'
 import { mobileWebBundleManifestRead } from '../../transport/web-bundle/mobile-web-bundle-operations'
 import {
   shellDownloadedAssets,
@@ -31,6 +30,10 @@ import {
   updateFailureCauseOf,
   type MobileWebShellUpdateFailureCause
 } from '../update-recovery/mobile-web-shell-update-failure'
+import {
+  clearHostBundleRefresh,
+  isHostBundleRefreshPending
+} from '../update-recovery/host-bundle-refresh'
 
 function compatOf(manifest: MobileWebBundleManifestRead): MobileWebBundleCompatManifest {
   return {
@@ -63,11 +66,6 @@ export async function openCache(
     // Unreadable is not corrupt: leave cache intact and let connectivity decide download versus offline failure.
     return null
   }
-}
-
-/** Orca Voice fork: the built-in page's manifest when it should be served, otherwise null. */
-async function embeddedManifestInUse() {
-  return (await readBuiltInPageEnabled()) ? readEmbeddedManifest() : null
 }
 
 const NO_CONNECTION: MobileWebShellUpdateFailureCause = { reason: 'no-connection', hostCode: null }
@@ -284,10 +282,16 @@ export async function runShellEffect(
       await store.forgetHostUpdateFailures(hostId)
       return
     case 'open-cache':
-      send({ type: 'cache-read', flow, generation: await openCache(store, hostKey) })
+      send({
+        type: 'cache-read',
+        flow,
+        generation: await openCache(store, hostKey),
+        ...(isHostBundleRefreshPending(hostId) ? { manifestFirst: true } : {})
+      })
       return
     case 'read-manifest':
       await readManifest(client, flow, send, (reply) => {
+        clearHostBundleRefresh(hostId)
         context.manifest.current = { flow, opened: reply }
       })
       return

@@ -7,6 +7,7 @@ import {
   MobileWebBundleManifestReadSchema,
   type MobileWebBundleManifestRead
 } from '../transport/web-bundle/mobile-web-bundle-reply-schemas'
+import { readBuiltInPageEnabled } from '../speech/built-in-page-preference'
 
 /**
  * Orca Voice fork: the page bundle built into this APK, served in place of the desktop's.
@@ -28,6 +29,11 @@ function embeddedFile(path: string): File {
 let manifestRead: Promise<MobileWebBundleManifestRead | null> | null = null
 
 /** The built-in manifest, or null when this build carries none or it does not parse. */
+/** The built-in page's manifest when it should be served (switched on and carried), otherwise null. */
+export async function embeddedManifestInUse(): Promise<MobileWebBundleManifestRead | null> {
+  return (await readBuiltInPageEnabled()) ? readEmbeddedManifest() : null
+}
+
 export function readEmbeddedManifest(): Promise<MobileWebBundleManifestRead | null> {
   manifestRead ??= (async () => {
     try {

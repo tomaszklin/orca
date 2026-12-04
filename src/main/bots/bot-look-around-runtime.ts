@@ -12,11 +12,12 @@ import { requireStructuredHost } from './bot-chat-session'
 import { noteInChat } from './bot-chat-status-line'
 import {
   limitedLookContinuesInItsChat,
-  LOOK_FAILURES_TO_TURN_OFF
+  LOOK_FAILURES_TO_TURN_OFF,
+  supersededLimitedLooks
 } from './bot-look-around-failures'
 import { BotLookAroundRunner } from './bot-look-around-runner'
 import { watchContinuedLooks } from './bot-look-around-continued'
-import { runtimeTidyUpRunner } from './bot-memory-tidy-up-runtime'
+import { closeSupersededLooks } from './bot-superseded-look-close'
 
 const LOOK_TURNED_OFF = `Look around turned off: the last ${LOOK_FAILURES_TO_TURN_OFF} looks failed. Turn it back on in Settings.`
 import { watchBotTurnEnds } from './bot-run-turn-watch'
@@ -41,6 +42,7 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
   }
   const runner = new BotLookAroundRunner({
     bots: () => (runtime.bots.enabled() ? runtime.bots.list() : []),
+    unsettled: runtime.unsettledBotSessions,
     store: runtime.lookAround,
     hadConversation: async (bot) =>
       (await runtime.listChatSessionTabs(folderWorkspaceKey(bot.folderWorkspaceId))).length > 0,
@@ -61,7 +63,8 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
         ...(accountId ? { accountId } : {})
       }
     },
-    selectedAccount: selectedSavedAccount,
+    selectedAccount: (agent) =>
+      selectedSavedAccount(agent, runtime.requireStore().getSettings().antigravityChatAuth),
     usageLimitContinues: async (sessionId) => {
       const host = await requireStructuredHost(runtime)
       const cut = await (await host.journalReads(sessionId)).usageLimitCut()
@@ -71,6 +74,11 @@ export function runtimeLookAroundRunner(runtime: OrcaRuntimeService): BotLookAro
         continueScheduled:
           !!cut && host.usageLimitContinue.readState(sessionId, cut)?.state === 'scheduled'
       })
+    },
+    closeSupersededLooks: async (sessionIds) => {
+      if (sessionIds.length > 0) {
+        await closeSupersededLooks(await requireStructuredHost(runtime), sessionIds)
+      }
     },
     watchTurns: async () => watchBotTurnEnds(await requireStructuredHost(runtime)),
     turnOff: async (bot) => {
@@ -92,7 +100,12 @@ function watchContinuedLooksOnce(runtime: OrcaRuntimeService): void {
   }
   continuedLookWatches.add(runtime)
   void requireStructuredHost(runtime)
-    .then((host) => watchContinuedLooks(host, runtime.lookAround, Date.now))
+    .then((host) =>
+      // The continued look is the newest, so the limited looks before it are superseded.
+      watchContinuedLooks(host, runtime.lookAround, Date.now, (botId) => {
+        void closeSupersededLooks(host, supersededLimitedLooks(runtime.lookAround.get(botId).runs))
+      })
+    )
     .catch((error: unknown) => {
       continuedLookWatches.delete(runtime)
       console.warn('[bots] could not watch continued looks', error)
@@ -111,14 +124,23 @@ export function bindLookAroundToAutomations(
       .then(() => runtimeLookAroundRunner(runtime).tick())
       .catch((error: unknown) => console.warn('[bots] look-around tick failed', error))
   })
+  let tidyUpLoaded = false
+  const hasEnabledBots = (): boolean => runtime.bots.enabled() && runtime.bots.list().length > 0
   // Deferred so a failure here, even building a runner, never stops the scheduler's own tick.
   service.onTick = () => {
-    void Promise.resolve()
-      .then(() => runtimeLookAroundRunner(runtime).tick())
-      .catch((error: unknown) => console.warn('[bots] look-around tick failed', error))
-    void Promise.resolve()
-      .then(() => runtimeTidyUpRunner(runtime).tick())
-      .catch((error: unknown) => console.warn('[bots] tidy-up tick failed', error))
+    if (runners.has(runtime) || hasEnabledBots()) {
+      void Promise.resolve()
+        .then(() => runtimeLookAroundRunner(runtime).tick())
+        .catch((error: unknown) => console.warn('[bots] look-around tick failed', error))
+    }
+    if (tidyUpLoaded || hasEnabledBots()) {
+      void import('./bot-memory-tidy-up-runtime')
+        .then(({ runtimeTidyUpRunner }) => {
+          tidyUpLoaded = true
+          return runtimeTidyUpRunner(runtime).tick()
+        })
+        .catch((error: unknown) => console.warn('[bots] tidy-up tick failed', error))
+    }
     // A usage-limit wait whose reset passed with no continue scheduled ends on this minute.
     void Promise.resolve()
       .then(() => runtime.botItems.usageLimitTick(Date.now()))
