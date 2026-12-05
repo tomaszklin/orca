@@ -4,6 +4,13 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 175 (2026-12-05)
+
+- Android Auto: gdy Orka nie ma zgody na mikrofon (np. na nowym telefonie), sama o nią prosi przy
+  pierwszym dyktowaniu; zamiast „błąd 9” pisze, gdzie ją włączyć.
+- Ustawienia → Android Auto: nowy wiersz „Microphone for the car” pokazuje, czy jest zgoda na
+  mikrofon, i po dotknięciu o nią prosi.
+
 ## Build 174 (2026-12-04)
 
 - Orka w wersji 1.4.290.
