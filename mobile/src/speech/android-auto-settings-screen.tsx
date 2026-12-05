@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { Linking, PermissionsAndroid } from 'react-native'
 import { useRouter } from 'expo-router'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
@@ -15,6 +16,7 @@ export default function AndroidAutoSettingsScreen() {
   const native = voiceNativeModule()
   const [player, setPlayer] = useState(() => native?.isCarMediaEnabled() ?? true)
   const level = native?.carApiLevel?.() ?? 0
+  const microphone = useMicrophonePermission()
   return (
     <SettingsScreen title="Android Auto" onBack={() => router.back()}>
       <SettingsSection
@@ -44,6 +46,44 @@ export default function AndroidAutoSettingsScreen() {
       >
         <ListRow title="Car API level" subtitle={level > 0 ? String(level) : 'Not seen yet'} />
       </SettingsSection>
+      <SettingsSection
+        title="MICROPHONE"
+        footer="Dictation in the car needs Orca's microphone permission. Without it the car shows speech recognition error 9."
+      >
+        <ListRow
+          title="Microphone for the car"
+          subtitle={
+            microphone.granted === null
+              ? '…'
+              : microphone.granted
+                ? 'Allowed'
+                : 'Not allowed — tap to allow'
+          }
+          onPress={microphone.granted ? undefined : microphone.ask}
+        />
+      </SettingsSection>
     </SettingsScreen>
   )
+}
+
+// Asked here, before a drive, so the car need not ask (owner, 2026-12-05: a new Pixel 10 Pro had
+// no microphone permission and the car's dictation failed with error 9). Once refused for good,
+// Android shows no dialog, so the app's settings open instead.
+function useMicrophonePermission(): {
+  granted: boolean | null
+  ask: () => void
+} {
+  const [granted, setGranted] = useState<boolean | null>(null)
+  useEffect(() => {
+    void PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).then(setGranted)
+  }, [])
+  const ask = useCallback(() => {
+    void PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECORD_AUDIO).then((result) => {
+      setGranted(result === PermissionsAndroid.RESULTS.GRANTED)
+      if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+        void Linking.openSettings()
+      }
+    })
+  }, [])
+  return { granted, ask }
 }
