@@ -1,6 +1,9 @@
 package expo.modules.orcavoicebackground
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.car.app.CarContext
+import androidx.core.content.ContextCompat
 import androidx.car.app.CarToast
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
@@ -74,6 +77,22 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
 
   private fun listen() {
     if (sending || finishing) return
+    // A new phone has no microphone permission yet: Android Auto asks for it, on the phone
+    // (owner, 2026-12-05: "error 9" on the Pixel 10 Pro; "the app should ask by itself").
+    if (ContextCompat.checkSelfPermission(carContext, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+      problem = CarWords.askingMicrophone
+      invalidate()
+      carContext.requestPermissions(listOf(Manifest.permission.RECORD_AUDIO)) { granted, _ ->
+        if (Manifest.permission.RECORD_AUDIO in granted) {
+          problem = null
+          listen()
+        } else {
+          problem = CarWords.noMicrophone
+          invalidate()
+        }
+      }
+      return
+    }
     // The reader would talk over the user and into the microphone.
     holdReader()
     listening = true

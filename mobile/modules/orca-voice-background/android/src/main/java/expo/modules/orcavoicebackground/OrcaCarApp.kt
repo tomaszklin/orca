@@ -408,6 +408,8 @@ internal object CarWords {
   // The media list (CarMediaBrowser) still offers it.
   val readNew get() = say("Czytaj nowe wiadomości tej sesji", "Read this session's new messages")
   val readNewHint get() = say("Na bieżąco, a innych sesji nie.", "As they come, and no other session's.")
+  val askingMicrophone get() = say("Zezwól Orce na mikrofon na telefonie.", "Allow Orca the microphone on the phone.")
+  val noMicrophone get() = say("Brak zgody na mikrofon. Telefon: Ustawienia, Aplikacje, Orca, Uprawnienia, Mikrofon.", "No microphone permission. Phone: Settings, Apps, Orca, Permissions, Microphone.")
   val microphoneClosed get() = say("Auto zamknęło mikrofon. Mów dalej, żeby wznowić.", "The car closed the microphone. Continue to resume.")
   val longSilence get() = say("Długa cisza. Mów dalej, żeby wznowić.", "A long silence. Continue to resume.")
   val recognizerFailed get() = say("Rozpoznawanie mowy nie zadziałało.", "Speech recognition failed.")

@@ -215,7 +215,14 @@ class CarVoiceInput(private val carContext: CarContext) {
 
       override fun onError(error: Int) {
         val nothingHeard = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
-        end(if (nothingHeard) null else "${CarWords.recognizerFailed} ($error)")
+        end(
+          when {
+            nothingHeard -> null
+            // Error 9: the recognizer has no microphone permission (owner, 2026-12-05).
+            error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> CarWords.noMicrophone
+            else -> "${CarWords.recognizerFailed} ($error)"
+          }
+        )
       }
 
       override fun onReadyForSpeech(params: Bundle?) = Unit
