@@ -3,6 +3,7 @@ import { AccessibilityInfo, Animated, Platform, RefreshControl, View } from 'rea
 import { isBotsListRow, useMobileBotsListParts } from '../../bots/use-mobile-bots-list-parts'
 import { TransientToast } from '../../components/feedback/TransientToast'
 import { DesktopLinkPairingBanner } from '../../components/host-connection/DesktopLinkPairingBanner'
+import { HostWakeBanner } from '../../wake/HostWakeBanner'
 import { useOptionalHostProtocolGates } from '../../components/host-connection/host-protocol-gates-context'
 import { isConnectionOutage } from '../../transport/connection/connection-health'
 import type { CollapsingTitle } from '../../components/nav-bar/PageTitle'
@@ -303,13 +304,13 @@ export function HostWorkspaceList({
     chatsHidden && connState === 'connected' ? (
       <DesktopLinkPairingBanner onRepair={() => router.push('/pair-scan')} />
     ) : null
-  const listHeader = desktopLinkBanner ? (
+  // Orca fork: HostWakeBanner draws nothing unless the computer is unreachable and HAL is installed.
+  const listHeader = (
     <>
       {pageTitle?.element}
       {desktopLinkBanner}
+      <HostWakeBanner controller={controller} />
     </>
-  ) : (
-    pageTitle?.element
   )
 
   return (

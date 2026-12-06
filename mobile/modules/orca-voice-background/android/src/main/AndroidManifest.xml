@@ -21,6 +21,8 @@
   <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
   <queries>
     <package android:name="moe.shizuku.privileged.api" />
+    <!-- Orca fork: Wake on an unreachable computer opens the HAL 9000 app (src/wake/). -->
+    <package android:name="com.tomaszklin.hal9000" />
     <intent>
       <action android:name="android.intent.action.INSTALL_PACKAGE" />
       <data android:mimeType="application/vnd.android.package-archive" android:scheme="content" />

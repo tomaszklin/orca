@@ -2100,3 +2100,24 @@ GitHuba. Baza forka przeszła z `v1.4.282` na `v1.4.290` (kopia gałęzi: `voice
 - Do sprawdzenia na telefonie: przycisk Read pod odpowiedzią (odstęp od kopiowania i ⋯), duże
   nagłówki projektów na liście, dołączanie plików w czacie, czytanie w tle przy zgaszonym ekranie,
   pasek czytania na górze.
+
+## Budzenie komputera przez HAL (2026-12-06)
+
+**Stan: zbudowane, niepotwierdzone na telefonie.** Prośba właściciela: na ekranie komputera „dom”
+budzić go tak jak aplikacja HAL 9000 z projektu SmartHome. Wybrał budzenie przez HAL: Orca sama
+nie wysyła magicznego pakietu ani nie zna Home Assistanta.
+
+- Gdy komputer nie odpowiada, pod nazwą komputera jest pasek „Computer asleep? HAL can wake it.” z
+  przyciskiem **Wake** (`mobile/src/wake/HostWakeBanner.tsx`, jedna wstawka w
+  `host-screen/workspace-list/host-workspace-list.tsx`). Pasek jest tylko na Androidzie i tylko
+  wtedy, gdy HAL jest zainstalowany (`<queries>` z `com.tomaszklin.hal9000` w manifeście
+  `orca-voice-background`).
+- Wake otwiera `hal9000://wake?address=<adres z endpointu>&name=<nazwa w Orce>&name=<nazwa
+  komputera>&back=1` (`host-wake-link.ts`). HAL wybiera komputer po adresie, potem po nazwie, a
+  na końcu bierze jedyny komputer, jaki ma. Budzi go jak zwykle: w domowym Wi-Fi sam, a poza domem
+  przez Home Assistanta. Po wysłaniu wraca do Orki. Przy błędzie HAL zostaje otwarty, żeby było widać
+  komunikat.
+- Orca potem przez 2 minuty co 10 s łączy się ponownie, aż komputer odpowie. Bez odpowiedzi pasek
+  mówi to i proponuje „Wake again”.
+- Strona HAL: `E:\Projects\SmartHome`, `app/www/app.js` (`wakeLink`) i filtr intencji w manifeście
+  (HAL 0.1.17, `docs/hal-app.md`).
