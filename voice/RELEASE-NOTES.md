@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 176 (2026-12-06)
+
+- Gdy komputer nie odpowiada, pod jego nazwą jest przycisk Wake. Otwiera HAL, który budzi komputer i
+  wraca do Orki.
+- Po budzeniu Orca sama łączy się ponownie przez 2 minuty.
+
 ## Build 175 (2026-12-05)
 
 - Android Auto: gdy Orka nie ma zgody na mikrofon (np. na nowym telefonie), sama o nią prosi przy
