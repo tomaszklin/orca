@@ -32,7 +32,7 @@ export async function loadCarHistory(hosts: readonly HostClient[], paneKey: stri
   let list = notedHistory(paneKey)
   try {
     if (target.chatSessionId && client) {
-      list = await readCarHistory(client, target.chatSessionId)
+      list = await readCarHistory(client, target.chatSessionId, true)
     }
   } catch (error) {
     logSpeechEvent(`car history failed: ${error instanceof Error ? error.message : String(error)}`)
