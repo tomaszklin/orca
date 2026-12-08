@@ -2138,3 +2138,13 @@ po słowie „Orka” (`VoiceCommand` w `CarVoiceInput.kt`). Samo polecenie nie 
 - Sprawdzone 2026-12-08 na 37 zdaniach (JDK, ten sam wzorzec co w kodzie): stare polecenia działają
   jak wcześniej, zdania bez „Orka” albo z innym słowem po poleceniu („Orka usuń wszystko”) zostają
   tekstem.
+
+## Kafelki projektów w aucie: „5 / 2” (2026-12-08)
+
+Właściciel: w zakładce Projekty napis „sesje: 5 · aktywne: 2” urywał się na „akty…”; lepiej „5 / 2”
+z drugą liczbą na niebiesko albo krótszy wiersz.
+
+- Kafelek projektu pokazuje „wszystkie / aktywne” (`CarArt.counts`). Aktywne to sesje w stanie innym
+  niż „done”, w kolorze `Tone.BUSY`; bez aktywnych zwykłe „0”, bez sesji dalej „Brak sesji.”.
+- To samo na kafelkach `ProjectsScreen` (hosty poniżej car API 8) i komputerów („online · 5 / 2”).
+- Wiersze list (`HostsScreen`, lista w odtwarzaczu) mają miejsce, więc tam zostaje pełny opis.

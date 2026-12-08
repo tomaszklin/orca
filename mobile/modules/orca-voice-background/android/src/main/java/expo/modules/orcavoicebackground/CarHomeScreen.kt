@@ -132,12 +132,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       names.forEach { project ->
         val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
         val busy = sessions.count { it.state != "done" }
-        val text: CharSequence = when {
-          sessions.isEmpty() -> CarWords.noSessions
-          busy == 0 -> CarWords.summary(null, sessions.size, 0)
-          else -> SpannableStringBuilder(CarWords.summary(null, sessions.size, 0)).append(" · ")
-            .append(CarArt.colored(CarWords.busy(busy), CarArt.Tone.BUSY))
-        }
+        val text = if (sessions.isEmpty()) CarWords.noSessions else CarArt.counts(sessions.size, busy)
         section.addItem(
           GridItem.Builder().setTitle(project).setText(text)
             .setImage(
@@ -196,7 +191,7 @@ class HomeScreen(carContext: CarContext) : OrcaScreen(carContext) {
       val busy = sessions.count { it.state != "done" }
       val text: CharSequence = if (host?.connected != true) CarArt.colored(CarWords.disconnected, CarArt.Tone.BAD)
       else SpannableStringBuilder(CarArt.colored(HomeWords.online, CarArt.Tone.GOOD)).append(" · ")
-        .append(CarWords.summary(null, sessions.size, busy))
+        .append(CarArt.counts(sessions.size, busy))
       list.addItem(
         GridItem.Builder().setTitle(name).setText(text)
           .setImage(
@@ -301,6 +296,13 @@ internal object CarArt {
   fun colored(text: String, tone: Tone): CharSequence = SpannableString(text).apply {
     setSpan(ForegroundCarColorSpan.create(tone.color), 0, length, Spanned.SPAN_INCLUSIVE_EXCLUSIVE)
   }
+
+  /**
+   * A tile's sessions as "5 / 2": all of them, then the active ones in blue. "sesje: 5 · aktywne: 2"
+   * was cut off on the project tiles (owner, 2026-12-08).
+   */
+  fun counts(sessions: Int, busy: Int): CharSequence =
+    SpannableStringBuilder("$sessions / ").append(if (busy > 0) colored("$busy", Tone.BUSY) else "0")
 
   fun tone(state: String?): Tone? = when (state) {
     "working" -> Tone.BUSY

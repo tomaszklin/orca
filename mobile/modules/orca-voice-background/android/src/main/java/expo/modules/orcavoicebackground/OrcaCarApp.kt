@@ -4,7 +4,6 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Handler
 import android.os.Looper
-import android.text.SpannableStringBuilder
 import androidx.car.app.CarAppService
 import androidx.car.app.CarContext
 import androidx.car.app.CarToast
@@ -200,12 +199,7 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
     projects.forEach { project ->
       val sessions = SessionHub.sessions.filter { it.hostId == hostId && it.project == project }
       val busy = sessions.count { it.state != "done" }
-      val text: CharSequence = when {
-        sessions.isEmpty() -> CarWords.noSessions
-        busy == 0 -> CarWords.summary(null, sessions.size, 0)
-        else -> SpannableStringBuilder(CarWords.summary(null, sessions.size, 0)).append(" · ")
-          .append(CarArt.colored(CarWords.busy(busy), CarArt.Tone.BUSY))
-      }
+      val text = if (sessions.isEmpty()) CarWords.noSessions else CarArt.counts(sessions.size, busy)
       list.addItem(
         GridItem.Builder().setTitle(project).setText(text)
           .setImage(
@@ -389,7 +383,6 @@ internal object CarWords {
   val ended get() = say("Sesja zakończona", "Session ended")
   val reply get() = say("Odpowiedz", "Reply")
   val cannotReply get() = say("Ta sesja nie przyjmuje odpowiedzi z auta.", "This session can't take replies from the car.")
-  fun busy(n: Int) = say("aktywne: $n", "active: $n")
   val liveOn get() = say("czytam na bieżąco", "reading as it comes")
   val refresh get() = say("Odśwież", "Refresh")
   val pause get() = say("Pauza", "Pause")
