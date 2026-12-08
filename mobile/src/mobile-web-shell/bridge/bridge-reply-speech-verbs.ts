@@ -20,3 +20,8 @@ export const speechControlParamsSchema = z.strictObject({
 })
 
 export const speechControlResultSchema = z.strictObject({ accepted: z.boolean() })
+
+/** The verb's entry in the shell's native verb table (`bridge-native-verbs.ts`). */
+export const SPEECH_NATIVE_VERB = {
+  'native.speech.control': { params: speechControlParamsSchema, result: speechControlResultSchema }
+} as const

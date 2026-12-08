@@ -63,7 +63,7 @@ Settings → Chat UI pokaże, czy problem jest w odpytywaniu `worktree.ps`, czy 
 Właściciel chce: auto-czytanie jako opcja + **niezależnie** przycisk „Read” pod każdą odpowiedzią.
 Czat to strona z desktopu, więc APK niesie **własną kopię strony** i serwuje ją zamiast desktopowej.
 
-- **Baza forka = wydanie Orki** (od 2026-12-04 `v1.4.290`; wcześniej `v1.4.282`, `v1.4.265`, `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
+- **Baza forka = wydanie Orki** (od 2026-12-08 `v1.4.299`; wcześniej `v1.4.290`, `v1.4.282`, `v1.4.265`, `v1.4.258`, `v1.4.255`, `v1.4.247`, `v1.4.245`, `v1.4.243`, `v1.4.229`). Zob. „Aktualizacja
   z upstream”.
 - **Mostek:** jeden czasownik `native.speech.control` (`{action:'speak', id, markdown}` |
   `{action:'stop'}`) — `bridge/bridge-reply-speech-verbs.ts`, wpis w `bridge-native-verbs.ts`, obsługa
@@ -1074,6 +1074,7 @@ plików) i usunęła ich pomocniki. Dwa zostały jako pliki forka (`settings-chr
 `bridge-host-test-harness.ts`), a test pola wiadomości forka (`composer-files.test.ts`) usunięty. Wydania
 mają teraz R8 (minify i shrink resources), więc moduł `orca-voice-background` trzyma swoje klasy regułą
 w `consumer-rules.pro`.
+2026-12-08 z `v1.4.290` na `v1.4.299` (kopia: `voice-before-1.4.299`, lokalna), skillem `update-orca-base`.
 
 Uwaga: oficjalne APK Orki zainstalowane na tę wersję usuwa czytanie (wraca oryginał).
 
@@ -2172,3 +2173,32 @@ Właściciel: po utworzeniu nowej sesji w Android Auto tej sesji nie było na li
     powrocie host pozwala zmienić listę bez liczenia kroku.
   - Router bierze nową sesję z tej samej listy (`pendingRouterSession` i `listedRouterSession`
     usunięte).
+
+## Wersja Orki 1.4.299 (build 179, 2026-12-08)
+
+**Stan: zbudowane, niepotwierdzone na telefonie.** Prośba właściciela: scalić z najnowszą Orką z
+GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice-before-1.4.299`).
+
+- Konflikty: 36 plików, w tym 4 pliki forka. Pliki spoza forka (host terminali w Rust, desktop,
+  tłumaczenia, główny `package.json`) wzięte z tagu. W plikach forka kod Orki z nowego tagu i wstawki forka:
+  - `host-workspace-list.tsx`: Orka przeniosła tytuł i pasek parowania do `HostListHeader` (z nową
+    linią o hostach WSL); pasek budzenia `HostWakeBanner` stoi teraz pod nim.
+  - `MobileAgentListRows.tsx`: miejsce agenta zaczyna się od projektu (fork), a Orka dopisuje nazwę
+    hosta wykonawczego.
+  - `bridge-native-verbs.ts`: `native.speech.control` obok nowego czasownika Orki dla wspólnych agentów.
+  - `host-logical-client.ts`: przy zamykaniu połączenia odpinanie czytania w tle obok nowej migracji
+    klucza urządzenia Orki.
+- Cztery pliki Orki doszły do limitu linii lintera (300 w `.ts`, 400 w `.tsx`), więc wstawki forka
+  wyszły z nich: pobieranie strony do `fetchPageBundle` w `embedded-bundle-source.ts`, wpis
+  `native.speech.control` do `SPEECH_NATIVE_VERB` w `bridge-reply-speech-verbs.ts`, liczenie
+  wysyłania plików forka z `MobileNativeChatComposer` do `MobileNativeChatDraftComposer`, a rozmiar
+  i stan przycisku Read idą do `MobileNativeChatMessageMeta` jednym parametrem `read`.
+- Nowe testy Orki w `use-shell-update-check.test.tsx` odpowiadały na odczyt manifestu od razu, a
+  fork najpierw sprawdza, czy wbudowana strona jest włączona. Testy czekają teraz, aż odczyt dotrze.
+- Sprawdzone tutaj: `tsc` bez błędów, 660 testów w 118 plikach (jeden plik nie rusza bez
+  `@orca/process-host`, jak wcześniej).
+- Desktop właściciela ma 1.4.290, czyli starszy od nowej bazy.
+- Z Orki na telefonie: podpowiedzi następnej wiadomości (przesunięcie w prawo przyjmuje), łatwiej
+  dostępne „Edytuj i wyślij ponownie”, poprawka wywracania ekranu sesji, załączniki Markdown jako tekst.
+- Do sprawdzenia na telefonie: przycisk Read i czytanie w tle, lista agentów (projekt na początku),
+  ekran komputera z paskiem budzenia, czat z wbudowaną stroną.

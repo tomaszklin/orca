@@ -49,7 +49,6 @@ const GLYPH_STATUS: Record<AgentDotState, AgentSpinnerStatus> = {
 
 const WORKER_INDENT = 22
 const TOGGLE_HIT_SLOP = { top: 10, bottom: 10, left: 12, right: 12 } as const
-
 const workersKey = (row: AgentListRow) => `agents:workers:${row.key}`
 
 type ShownRow = { row: AgentListRow; key: string; workersOpen?: boolean }
@@ -185,6 +184,7 @@ const MobileAgentListRow = memo(function MobileAgentListRow(props: {
   const place = [
     // Orca Voice fork: the project leads, not the workspace named after its branch.
     props.footer === 'agent' ? formatAgentTypeLabel(agent.agentType) : projectFirstPlace(row.entry),
+    row.entry.executionHost?.label,
     props.nameDesktop ? desktop : null
   ]
     .filter(Boolean)

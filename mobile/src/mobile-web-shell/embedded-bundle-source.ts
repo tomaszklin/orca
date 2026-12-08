@@ -1,7 +1,8 @@
 import { File } from 'expo-file-system'
-import type {
-  MobileWebBundleFetchProgress,
-  MobileWebBundleFetchResult
+import {
+  fetchMobileWebBundle,
+  type MobileWebBundleFetchProgress,
+  type MobileWebBundleFetchResult
 } from '../transport/web-bundle/mobile-web-bundle-fetch'
 import {
   MobileWebBundleManifestReadSchema,
@@ -80,4 +81,13 @@ export async function fetchEmbeddedBundle(
     totalBytes: manifest.totalBytes,
     elapsedMs: Date.now() - startedAt
   }
+}
+
+/** The page bundle the shell stages: the built-in one when it is in use, else the desktop's. */
+export async function fetchPageBundle(
+  args: Parameters<typeof fetchMobileWebBundle>[0]
+): Promise<MobileWebBundleFetchResult> {
+  return (await embeddedManifestInUse()) !== null
+    ? fetchEmbeddedBundle(args.onProgress)
+    : fetchMobileWebBundle(args)
 }

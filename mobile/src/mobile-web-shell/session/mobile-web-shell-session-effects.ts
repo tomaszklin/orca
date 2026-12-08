@@ -1,9 +1,5 @@
-import {
-  fetchMobileWebBundle,
-  type MobileWebBundleFetchProgress
-} from '../../transport/web-bundle/mobile-web-bundle-fetch'
 import { mobileWebBundleStreamBytes } from '../../transport/web-bundle/mobile-web-bundle-window-reader'
-import { embeddedManifestInUse, fetchEmbeddedBundle } from '../embedded-bundle-source'
+import { embeddedManifestInUse, fetchPageBundle } from '../embedded-bundle-source'
 import { mobileWebBundleManifestRead } from '../../transport/web-bundle/mobile-web-bundle-operations'
 import {
   shellDownloadedAssets,
@@ -143,21 +139,16 @@ async function fetchAndStage(
     const reusable = await store
       .openReusableAssets(hostKey, args.opened?.manifest)
       .catch(() => undefined)
-    const onProgress = foreground
-      ? (progress: MobileWebBundleFetchProgress) =>
-          send({ type: 'fetch-progress', flow, ...progress })
-      : undefined
-    // Orca Voice fork: the built-in page instead of the desktop's, as in readManifest.
-    const fetched =
-      (await embeddedManifestInUse()) !== null
-        ? await fetchEmbeddedBundle(onProgress)
-        : await fetchMobileWebBundle({
-            client,
-            signal: controller.signal,
-            ...(onProgress ? { onProgress } : {}),
-            reusable,
-            opened: args.opened
-          })
+    // Orca Voice fork: fetchPageBundle serves the built-in page instead of the desktop's, as in readManifest.
+    const fetched = await fetchPageBundle({
+      client,
+      signal: controller.signal,
+      ...(foreground
+        ? { onProgress: (progress) => send({ type: 'fetch-progress', flow, ...progress }) }
+        : {}),
+      reusable,
+      opened: args.opened
+    })
     // Recheck abort after fetch’s last read so an abandoned screen cannot stage a generation.
     if (controller.signal.aborted) {
       return
@@ -291,8 +282,12 @@ export async function runShellEffect(
       return
     case 'read-manifest':
       await readManifest(client, flow, send, (reply) => {
-        clearHostBundleRefresh(hostId)
-        context.manifest.current = { flow, opened: reply }
+        const kept = { flow, opened: reply }
+        context.manifest.current = kept
+        // A superseded read's reply is not kept, so it leaves a pending Reconnect refresh to the read that replaced it.
+        if (context.manifest.current === kept) {
+          clearHostBundleRefresh(hostId)
+        }
       })
       return
     case 'download':
