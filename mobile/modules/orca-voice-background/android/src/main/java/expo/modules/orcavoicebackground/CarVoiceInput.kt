@@ -387,7 +387,8 @@ class CarVoiceInput(private val carContext: CarContext) {
  * "Orka wyślij" sends, "Orka anuluj" drops the reply (owner, 2026-12-01: a second way beside
  * the buttons, unusual enough not to fire while dictating), "Orka cofnij" drops the last word,
  * once for each "cofnij", or as many as the number after it (owner, 2026-12-02: to fix a reply
- * word by word).
+ * word by word). "Orka skasuj" and "Orka usuń" do the same as "cofnij" (owner, 2026-12-08), and
+ * "ostatnie" may come with the number ("Orka usuń ostatnie trzy słowa").
  */
 enum class VoiceCommand {
   SEND, CANCEL, UNDO;
@@ -396,21 +397,30 @@ enum class VoiceCommand {
   data class Found(val command: VoiceCommand, val before: String, val count: Int)
 
   companion object {
+    // Between words: spaces and the punctuation the recognizer puts in.
+    private const val GAP = """[\s,.;:!?-]*"""
+    // Each of these drops one word, or as many as the number after them.
+    private const val UNDO_WORDS = "cofnij|skasuj|usuń|usun"
+    private const val NUMBER = """\d+|jeden|jedno|dwa|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć"""
+    private const val LAST = "ostatnich|ostatnie|ostatni"
+    private const val WORDS = "słowa|słów|słowo|wyrazy|wyrazów|wyraz"
+
     private val pattern = Regex(
-      """(?i)^(.*?)[\s,.;:!?-]*\b(?:orka|orca)\b[\s,.;:!?-]*(wyślij|wyslij|anuluj|(?:cofnij[\s,.;:!?-]*)+(?:\d+|jeden|jedno|dwa|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć)?(?:[\s,.;:!?-]*(?:słowa|słów|słowo|wyrazy|wyrazów|wyraz))?)[\s.!?]*$"""
+      """(?i)^(.*?)$GAP\b(?:orka|orca)\b$GAP(wyślij|wyslij|anuluj|(?:(?:$UNDO_WORDS)$GAP)+(?:(?:$LAST)$GAP)?(?:(?:$NUMBER)$GAP)?(?:(?:$LAST)$GAP)?(?:$WORDS)?)[\s.!?]*$"""
     )
 
+    private val undoWord = Regex(UNDO_WORDS)
     private val numbers = listOf("jeden", "dwa", "trzy", "cztery", "pięć", "sześć", "siedem", "osiem", "dziewięć", "dziesięć")
 
     /**
-     * How many words "cofnij" drops: a number after it ("cofnij trzy", "cofnij 5 słów"; owner,
-     * 2026-12-02), or one for each "cofnij".
+     * How many words "cofnij", "skasuj" or "usuń" drops: a number after it ("cofnij trzy",
+     * "usuń 5 słów"; owner, 2026-12-02), or one for each of these words.
      */
     private fun undoCount(word: String): Int {
-      Regex("""\d+""").find(word)?.let { return it.value.toInt().coerceIn(1, 200) }
+      Regex("""\d+""").find(word)?.let { return it.value.toIntOrNull()?.coerceIn(1, 200) ?: 200 }
       numbers.forEachIndexed { index, name -> if (Regex("""\b$name\b""").containsMatchIn(word)) return index + 1 }
       if (Regex("""\bjedno\b""").containsMatchIn(word)) return 1
-      return Regex("cofnij").findAll(word).count()
+      return undoWord.findAll(word).count()
     }
 
     /** The command a segment ends with; null when it ends otherwise. */
@@ -420,7 +430,7 @@ enum class VoiceCommand {
       val before = match.groupValues[1].trim()
       return when {
         word.startsWith("anul") -> Found(CANCEL, before, 1)
-        word.startsWith("cofnij") -> Found(UNDO, before, undoCount(word))
+        undoWord.containsMatchIn(word) -> Found(UNDO, before, undoCount(word))
         else -> Found(SEND, before, 1)
       }
     }

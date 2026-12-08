@@ -2121,3 +2121,20 @@ nie wysyła magicznego pakietu ani nie zna Home Assistanta.
   mówi to i proponuje „Wake again”.
 - Strona HAL: `E:\Projects\SmartHome`, `app/www/app.js` (`wakeLink`) i filtr intencji w manifeście
   (HAL 0.1.17, `docs/hal-app.md`).
+
+## Polecenia głosem przy dyktowaniu w aucie (build 155, 160, 162, 177)
+
+Polecenie działa tylko na samym końcu fragmentu, po którym rozpoznawanie usłyszało pauzę, i tylko
+po słowie „Orka” (`VoiceCommand` w `CarVoiceInput.kt`). Samo polecenie nie trafia do tekstu.
+
+- „Orka wyślij” wysyła, „Orka anuluj” nic nie wysyła i zamyka ekran (build 155).
+- „Orka cofnij” kasuje ostatnie słowo, „Orka cofnij cofnij” dwa (build 160), a „Orka cofnij trzy”
+  albo „Orka cofnij 5 słów” tyle słów (build 162). Liczby słownie od jednego do dziesięciu, cyfrą do 200.
+- Prośba właściciela z 2026-12-08: „Orka skasuj” i „Orka usuń” działają tak samo jak „cofnij”. Przy
+  liczbie może też paść „ostatnie”, np. „Orka usuń ostatnie trzy słowa” albo „Orka skasuj dwa
+  ostatnie wyrazy”.
+- Najpierw znikają słowa z bieżącej rundy słuchania, reszta z wcześniejszych rund
+  (`CarReplyScreen.kt`, po „Mów dalej”).
+- Sprawdzone 2026-12-08 na 37 zdaniach (JDK, ten sam wzorzec co w kodzie): stare polecenia działają
+  jak wcześniej, zdania bez „Orka” albo z innym słowem po poleceniu („Orka usuń wszystko”) zostają
+  tekstem.
