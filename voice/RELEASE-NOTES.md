@@ -4,6 +4,15 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 177 (2026-12-08)
+
+- Android Auto: na kafelkach projektów zamiast „sesje: 5 · aktywne: 2” jest krótko „5 / 2”; druga
+  liczba to aktywne sesje, na niebiesko.
+- Android Auto: nowo utworzona sesja od razu jest na liście sesji, w projekcie i w zakładce Sesje,
+  także gdy założył ją router albo zegarek.
+- Android Auto: „Orka skasuj” i „Orka usuń” kasują słowa jak „Orka cofnij”, np. „Orka usuń trzy
+  słowa” albo „Orka skasuj dwa ostatnie wyrazy”.
+
 ## Build 176 (2026-12-06)
 
 - Gdy komputer nie odpowiada, pod jego nazwą jest przycisk Wake. Otwiera HAL, który budzi komputer i
