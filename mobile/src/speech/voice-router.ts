@@ -1,14 +1,10 @@
 import { carReplyWords, sendCarReply } from './car-replies'
-import { carMessages, carSessions, clientOf, type HostClient } from './car-sessions'
+import { carMessages, carSessions, clientOf, startedChatId, type HostClient } from './car-sessions'
 import { readerLanguage } from './reader-words'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
 import { withoutTargetWords } from './voice-router-decision'
-import {
-  listedRouterSession,
-  pendingRouterSession,
-  startRouterSession
-} from './voice-router-new-session'
+import { startRouterSession } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
 import { awaitDecision, sleep } from './voice-router-wait'
 import { answerAwaiting, runSessionAction } from './voice-router-session-actions'
@@ -31,6 +27,8 @@ type ListedSession = {
   snippet: string | null
   canReply: boolean
   state: string
+  /** An Orca chat's session id. */
+  chatId: string | null
 }
 
 let routers: ReadonlySet<string> = new Set()
@@ -125,12 +123,13 @@ export function withRouters<T extends ListedSession>(
   projects = listedProjects.flatMap(({ hostId, name, worktreeId }) =>
     worktreeId && !isRouterProject(name) ? [{ hostId, name, worktreeId }] : []
   )
-  const listed = listedRouterSession(
-    (sessionId) =>
-      rows.find((row) => carSessions.get(row.paneKey)?.chatSessionId === sessionId)?.paneKey
-  )
-  if (listed && current === listed.from) {
-    current = listed.to
+  // A chat started here goes by a temporary key until the host lists it under its own.
+  const started = current ? startedChatId(current) : null
+  const listed = started
+    ? rows.find((row) => row.chatId === started && row.paneKey !== current)
+    : undefined
+  if (listed) {
+    current = listed.paneKey
   }
   routers = new Set(rows.filter((row) => isRouterProject(row.project)).map((row) => row.paneKey))
   const others = rows.filter((row) => !routers.has(row.paneKey))
@@ -206,10 +205,9 @@ async function route(
   }
   const earlier = waiting && started - waiting.at < WAITING_MS ? waiting.words : null
   const marker = `[r-${started.toString(36)}]`
-  const fresh = pendingRouterSession()
   const request = routerRequest({
     marker,
-    candidates: fresh ? [...candidates, fresh] : candidates,
+    candidates,
     current,
     words: spoken,
     waiting: earlier,

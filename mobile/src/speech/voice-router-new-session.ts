@@ -1,8 +1,14 @@
 import { carReplyWords, sendCarReply, type CarReplyResult } from './car-replies'
 import { createCarSession } from './car-new-session'
-import { carSessions, clientOf, type CarSession, type HostClient } from './car-sessions'
+import {
+  clientOf,
+  noteStartedChat,
+  noteStartedChatSent,
+  type CarSession,
+  type HostClient
+} from './car-sessions'
 import { readerLanguage } from './reader-words'
-import type { RouterCandidate, RouterProject } from './voice-router-request'
+import type { RouterProject } from './voice-router-request'
 
 // Orca Voice fork: a session the router starts (owner, 2026-12-01): "PrivateChat, nowa sesja, …".
 
@@ -10,9 +16,6 @@ type Started = { ok: boolean; said: string; paneKey: string | null }
 
 const FIRST_SEND_TRIES = 3
 const FIRST_SEND_RETRY_MS = 1_500
-
-// A chat has no worktree.ps row before its first turn, so until then the router lists it itself.
-let pending: { candidate: RouterCandidate; sessionId: string } | null = null
 
 const WORDS = {
   pl: {
@@ -47,24 +50,6 @@ const WORDS = {
 
 const words = () => WORDS[readerLanguage() === 'pl' ? 'pl' : 'en']
 
-/** The router's new chat while the host does not list it yet. */
-export function pendingRouterSession(): RouterCandidate | null {
-  return pending?.candidate ?? null
-}
-
-/** Once the host lists the new chat: its temporary key and its own pane key. */
-export function listedRouterSession(
-  paneKeyOf: (sessionId: string) => string | undefined
-): { from: string; to: string } | null {
-  const listed = pending ? paneKeyOf(pending.sessionId) : undefined
-  if (!pending || !listed) {
-    return null
-  }
-  const from = pending.candidate.paneKey
-  pending = null
-  return { from, to: listed }
-}
-
 // A chat this new may not have the fence a send needs yet.
 async function sendFirst(
   client: Parameters<typeof sendCarReply>[0],
@@ -97,7 +82,6 @@ export async function startRouterSession(
     const lost = text ? said.text(text) : ''
     return { ok: false, paneKey: null, said: `${said.notCreated(project.name, reason)}${lost}` }
   }
-  const paneKey = `new:${created.sessionId}`
   const target: CarSession = {
     hostId: project.hostId,
     address: null,
@@ -105,20 +89,13 @@ export async function startRouterSession(
     project: project.name,
     title: title ?? said.title
   }
-  carSessions.set(paneKey, target)
-  pending = {
-    candidate: {
-      paneKey,
-      project: project.name,
-      title: title ?? said.title,
-      state: null,
-      asked: null,
-      topic: null
-    },
-    sessionId: created.sessionId
-  }
+  // Listed at once, also among the router's choices, as the host lists it only after its first turn.
+  const paneKey = noteStartedChat(created.sessionId, target)
   const first = [title ? said.rename(title) : '', text].filter(Boolean).join('\n\n')
   const result = first ? await sendFirst(client, target, first, sleep) : null
+  if (result?.outcome === 'sent') {
+    noteStartedChatSent(paneKey)
+  }
   if (!text) {
     return { ok: true, paneKey, said: said.created(session) }
   }

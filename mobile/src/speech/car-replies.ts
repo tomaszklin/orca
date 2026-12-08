@@ -4,7 +4,7 @@ import { sendMobileStructuredAgentSessionMessage } from '../session/native-chat/
 import { structuredSessionOperationId } from '../session/native-chat/agent-session/structured-session-operation-id'
 import { sendMobileNativeChatMessageWithOutcome } from '../session/native-chat/composer/delivery/mobile-native-chat-send'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { carSessions, clientOf, type HostClient } from './car-sessions'
+import { carSessions, clientOf, noteStartedChatSent, type HostClient } from './car-sessions'
 import { readerLanguage } from './reader-words'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
@@ -127,5 +127,8 @@ export async function replyFromCar(
   logSpeechEvent(
     `car reply ${result.outcome}${result.reason ? ` (${result.reason})` : ''}: ${paneKey}`
   )
+  if (result.outcome === 'sent') {
+    noteStartedChatSent(paneKey)
+  }
   voiceNativeModule()?.replyResult(requestId, result.outcome === 'sent', carReplyWords(result))
 }

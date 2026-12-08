@@ -1655,7 +1655,8 @@ przełączania sesji na zegarku czy Pucku.
   projektu routera). Telefon zakłada czat Claude'a (`createCarSession`) i wysyła treść jako pierwszą
   wiadomość (`voice-router-new-session.ts`, ponowna próba, gdy świeży czat nie ma jeszcze `fence`).
   Bez treści sesja tylko powstaje i staje się bieżąca, więc następne nagranie bez nazwy trafia do niej.
-  Do pierwszej tury czat nie ma wiersza w `worktree.ps`, więc router sam dopisuje go do listy sesji.
+  Do pierwszej tury czat nie ma wiersza w `worktree.ps`, więc telefon sam dopisuje go do listy sesji
+  (od 2026-12-08 wspólnie dla auta, pilotów i routera: „Nowa sesja z auta od razu na liście sesji”).
   Próba z Sonnetem: obie formy rozpoznane, 7–8 s razem ze startem Claude'a.
 - **Zamykanie i rozumowanie (prośby właściciela, 2026-12-01):** decyzja `close` (np. „zamknij sesję
   …”) nic jeszcze nie zamyka. Telefon pyta „Zamknąć sesję …? Powiedz tak.” i sam, bez routera,
@@ -2148,3 +2149,26 @@ z drugą liczbą na niebiesko albo krótszy wiersz.
   niż „done”, w kolorze `Tone.BUSY`; bez aktywnych zwykłe „0”, bez sesji dalej „Brak sesji.”.
 - To samo na kafelkach `ProjectsScreen` (hosty poniżej car API 8) i komputerów („online · 5 / 2”).
 - Wiersze list (`HostsScreen`, lista w odtwarzaczu) mają miejsce, więc tam zostaje pełny opis.
+
+## Nowa sesja z auta od razu na liście sesji (2026-12-08)
+
+Właściciel: po utworzeniu nowej sesji w Android Auto tej sesji nie było na liście sesji.
+
+- Przyczyny:
+  - Czat nie ma wiersza w `worktree.ps` przed pierwszą turą, a telefon wysyłał do auta tylko
+    wiersze z komputera. Router dopisywał swoją nową sesję tylko do własnych kandydatów.
+  - Ekran sesji projektu (`SessionsScreen`) ustalał wiersze raz, przy otwarciu. Po powrocie z
+    ekranu odpowiedzi pokazywał więc listę sprzed nowej sesji, a od car API 6 nie ma tam Odśwież.
+- Teraz:
+  - `car-sessions.ts` pamięta czaty założone z auta, zegarka i routera (`noteStartedChat`), aż
+    komputer je poda, najwyżej 15 minut. `publishCarData` dopisuje je na górę listy pod kluczem
+    `new:<id czatu>`, ze stanem „czeka na ciebie”, a po pierwszej wiadomości „pracuje”. Telefon
+    wysyła je do auta, zanim auto usłyszy, że sesja powstała.
+  - Każda sesja w danych dla auta ma `chatId`. Po nim `SessionHub.session("new:<id>")` znajduje
+    sesję także pod kluczem z komputera, więc wiersz zapamiętany na ekranie dalej działa
+    (`sessionRow`). Tak samo wybór pilotów (`RemoteHub.selected`); zegarek nie pokazuje już drugiej
+    „Nowej sesji” obok prawdziwej.
+  - `SessionsScreen` czyta wiersze od nowa, gdy wraca z innego ekranu, jak pierwszy ekran. Przy
+    powrocie host pozwala zmienić listę bez liczenia kroku.
+  - Router bierze nową sesję z tej samej listy (`pendingRouterSession` i `listedRouterSession`
+    usunięte).

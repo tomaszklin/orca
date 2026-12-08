@@ -224,9 +224,11 @@ private val rowTime = DateFormat.getTimeInstance(DateFormat.SHORT, Locale.getDef
  * how its last message starts; it opens the session. From car API 6 a play button reads its newest
  * message, from 8 a reply button dictates to it.
  */
-internal fun OrcaScreen.sessionRow(paneKey: String, title: String, withProject: Boolean): Row {
+internal fun OrcaScreen.sessionRow(listedKey: String, title: String, withProject: Boolean): Row {
   val level = carContext.carAppApiLevel
-  val session = SessionHub.session(paneKey)
+  val session = SessionHub.session(listedKey)
+  // A chat started from the car is listed by its own key once the computer lists it.
+  val paneKey = session?.paneKey ?: listedKey
   val recent = SessionHub.recent.firstOrNull { it.paneKey == paneKey }
   val where = listOfNotNull(
     (recent?.project ?: session?.project)?.takeIf { withProject },

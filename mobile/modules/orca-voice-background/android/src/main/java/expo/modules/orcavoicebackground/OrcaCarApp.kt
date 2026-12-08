@@ -218,7 +218,24 @@ class ProjectsScreen(carContext: CarContext, private val hostId: String, private
 /** A project's sessions, as on the first screen: New session, then the sessions by activity. */
 class SessionsScreen(carContext: CarContext, private val hostId: String, private val project: String) :
   OrcaScreen(carContext) {
-  private val opened = current()
+  // Fixed while it shows, so the phone's data is a refresh; read again when the screen comes back
+  // from another one, where the host lets it change freely (owner, 2026-12-08: a session just
+  // started here was missing after its first message, as the list was the one from before).
+  private var opened = current()
+  private var away = false
+
+  init {
+    lifecycle.addObserver(object : DefaultLifecycleObserver {
+      override fun onStop(owner: LifecycleOwner) {
+        away = true
+      }
+
+      override fun onStart(owner: LifecycleOwner) {
+        if (away) opened = current()
+        away = false
+      }
+    })
+  }
 
   private fun current() = SessionHub.byActivity().filter { it.hostId == hostId && it.project == project }
     .map { it.paneKey to it.title }

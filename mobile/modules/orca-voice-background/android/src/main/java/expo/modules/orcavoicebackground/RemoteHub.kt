@@ -164,6 +164,8 @@ object RemoteHub {
   fun selected(): SessionHub.Session? {
     val sessions = choices()
     return sessions.firstOrNull { it.paneKey == selectedKey }
+      // A chat started from a remote, chosen under its temporary key, keeps its place once listed.
+      ?: selectedKey?.let { SessionHub.session(it) }?.takeIf { it in sessions }
       ?: SessionHub.recent.firstNotNullOfOrNull { recent -> sessions.firstOrNull { it.paneKey == recent.paneKey } }
       ?: sessions.firstOrNull()
   }

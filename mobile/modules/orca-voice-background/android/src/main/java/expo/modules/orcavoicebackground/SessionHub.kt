@@ -31,7 +31,9 @@ object SessionHub {
     val router: Boolean = false,
     /** The agent's model ("Opus 5.5") and effort ("high"), when the host reports them. */
     val model: String? = null,
-    val effort: String? = null
+    val effort: String? = null,
+    /** An Orca chat's session id, which finds a chat started from the car under its own key. */
+    val chatId: String? = null
   )
 
   data class Recent(val id: String, val paneKey: String, val project: String, val at: Long, val snippet: String)
@@ -67,6 +69,8 @@ object SessionHub {
   /** JS: `onRemoteRead`, `onRemoteReply`, `onCarLive`, `onCarHistory` and `onCarSession`, with their payloads. */
   @Volatile var listener: ((event: String, payload: Map<String, Any?>) -> Unit)? = null
 
+  // A chat started from the car, until the computer lists it (car-sessions.ts, startedChatKey).
+  private const val STARTED_PREFIX = "new:"
   private const val TICK_MS = 8_000L
   private const val TOUCH_MS = 10 * 60_000L
   private const val REPLY_TIMEOUT_MS = 30_000L
@@ -104,7 +108,8 @@ object SessionHub {
           it.optBoolean("canReply"),
           it.optBoolean("router"),
           text(it, "model")?.takeIf { it.isNotEmpty() },
-          text(it, "effort")?.takeIf { it.isNotEmpty() }
+          text(it, "effort")?.takeIf { it.isNotEmpty() },
+          text(it, "chatId")?.takeIf { it.isNotEmpty() }
         )
       },
       objects(root.optJSONArray("recent")).map {
@@ -163,7 +168,18 @@ object SessionHub {
     }
   }
 
-  fun session(paneKey: String): Session? = sessions.firstOrNull { it.paneKey == paneKey }
+  /**
+   * A session by its pane key. A chat started from the car has a temporary key ("new:<session id>")
+   * until the computer lists it under its own; a screen opened before that still finds it.
+   */
+  fun session(paneKey: String): Session? {
+    val listed = sessions
+    return listed.firstOrNull { it.paneKey == paneKey }
+      ?: startedChatId(paneKey)?.let { id -> listed.firstOrNull { it.chatId == id } }
+  }
+
+  private fun startedChatId(paneKey: String): String? =
+    paneKey.takeIf { it.startsWith(STARTED_PREFIX) }?.removePrefix(STARTED_PREFIX)
 
   // Sessions replied to from the car, and when: the phone's order takes a while to show it.
   private val touched = mutableMapOf<String, Long>()
@@ -171,7 +187,9 @@ object SessionHub {
   /** The sessions, most recently active first; one just replied to from the car is on top. */
   fun byActivity(): List<Session> {
     val now = System.currentTimeMillis()
-    return sessions.sortedByDescending { session -> touched[session.paneKey]?.takeIf { now - it < TOUCH_MS } ?: 0L }
+    // A chat started from the car was replied to under its temporary key.
+    val at = { session: Session -> touched[session.paneKey] ?: session.chatId?.let { touched[STARTED_PREFIX + it] } }
+    return sessions.sortedByDescending { session -> at(session)?.takeIf { now - it < TOUCH_MS } ?: 0L }
   }
 
   /** Reads a session's last message, or the message `messageId` (of its history or the recent list). */

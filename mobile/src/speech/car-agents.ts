@@ -15,6 +15,9 @@ import {
   carMessages as messages,
   carSessions as sessions,
   carSnippet as snippet,
+  onStartedChat,
+  startedChatKey,
+  startedChatRows,
   type HostClient
 } from './car-sessions'
 import { readerLanguage } from './reader-words'
@@ -135,6 +138,10 @@ export function publishCarData(
       const chatSessionId = structuredSessionId(row.rawPaneKey)
       const stamp = lastActive(row)
       refreshCarHistory(hosts, row.paneKey, stamp)
+      // A car screen opened before the host listed the chat asks under the temporary key.
+      if (chatSessionId) {
+        refreshCarHistory(hosts, startedChatKey(chatSessionId), stamp)
+      }
       sessions.set(row.paneKey, {
         hostId,
         address,
@@ -152,9 +159,15 @@ export function publishCarData(
         effort: sessionModel(row.paneKey)?.effort ?? null,
         snippet: snippet(messages.sync(row)),
         canReply:
-          chatSessionId !== null || (address !== null && parseOrcaSessionAddress(address) === null)
+          chatSessionId !== null || (address !== null && parseOrcaSessionAddress(address) === null),
+        // The car finds a chat it started (`new:<session id>`) by it once the host lists it.
+        chatId: chatSessionId
       }
     })
+  // Chats started from the car or the router have no host row before their first turn.
+  const startedRows = startedChatRows(
+    new Set(rows.flatMap((row) => structuredSessionId(row.rawPaneKey) ?? []))
+  )
   refreshSessionModels(mainRows, hosts, hostOf, () => publishCarData(lastRows, lastHosts))
   const activity = mainRows.map((row) => ({
     hostId: hostOf(row),
@@ -180,7 +193,7 @@ export function publishCarData(
       connected: client.getState() === 'connected'
     })),
     sessions: withRouters(
-      sessionRows,
+      [...startedRows, ...sessionRows],
       new Map(mainRows.map((row) => [row.paneKey, row.prompt ?? null])),
       projects
     ),
@@ -239,6 +252,8 @@ export function useCarControls(autoRead: boolean): boolean {
       carSessionListeners.forEach((listener) => listener())
     }
     setSession(native.isCarSessionActive())
+    // A started chat is on the lists before the car, a remote or the router hears of it.
+    const stopStarted = onStartedChat(() => publishCarData(lastRows, lastHosts))
     const subscriptions = [
       native.addListener('onCarSession', ({ active }) => setSession(active)),
       native.addListener('onRemoteRead', ({ paneKey, messageId }) => {
@@ -268,7 +283,10 @@ export function useCarControls(autoRead: boolean): boolean {
           : replyFromCar(hosts, requestId, paneKey, text))
       })
     ]
-    return () => subscriptions.forEach((subscription) => subscription.remove())
+    return () => {
+      stopStarted()
+      subscriptions.forEach((subscription) => subscription.remove())
+    }
   }, [rpc])
   return useSyncExternalStore(subscribeCarSession, () => carSession)
 }

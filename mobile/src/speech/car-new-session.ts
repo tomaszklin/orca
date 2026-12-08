@@ -1,6 +1,6 @@
 import { createMobileStructuredAgentSession } from '../session/native-chat/agent-session/mobile-structured-agent-session-launch'
 import type { RpcClient } from '../transport/rpc/rpc-client-contract'
-import { carSessions, clientOf, type HostClient } from './car-sessions'
+import { clientOf, noteStartedChat, type HostClient } from './car-sessions'
 import { readerLanguage } from './reader-words'
 import { speakReply } from './reply-speaker'
 import { logSpeechEvent } from './speech-diagnostics'
@@ -66,8 +66,8 @@ export async function newSessionFromCar(
   const native = voiceNativeModule()
   const created = await createCarSession(clientOf(hosts, request.hostId), worktreeId)
   if ('sessionId' in created) {
-    const paneKey = `new:${created.sessionId}`
-    carSessions.set(paneKey, {
+    // Listed before the car hears of it, so the list it goes back to shows it.
+    const paneKey = noteStartedChat(created.sessionId, {
       hostId: request.hostId,
       address: null,
       chatSessionId: created.sessionId,

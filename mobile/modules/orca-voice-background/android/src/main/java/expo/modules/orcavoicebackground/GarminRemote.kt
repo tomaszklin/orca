@@ -250,7 +250,8 @@ object GarminRemote : Remote {
 
   fun sendSessions(context: Context, select: Boolean) {
     val listed = SessionHub.sessions.filter { it.canReply }
-    val fresh = newSession?.takeIf { made -> listed.none { it.paneKey == made.paneKey } }
+    // Gone once the phone lists the chat, under its temporary key or, later, the computer's own.
+    val fresh = newSession?.takeIf { made -> SessionHub.session(made.paneKey) == null }
     val sessions = (listOfNotNull(fresh) + listed).take(RemoteHub.MAX_SESSIONS)
     val list = sessions.map { watchEntry(it) }
     val projects = watchProjects()
