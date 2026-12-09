@@ -2202,3 +2202,19 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   dostępne „Edytuj i wyślij ponownie”, poprawka wywracania ekranu sesji, załączniki Markdown jako tekst.
 - Do sprawdzenia na telefonie: przycisk Read i czytanie w tle, lista agentów (projekt na początku),
   ekran komputera z paskiem budzenia, czat z wbudowaną stroną.
+
+## Aktualizacja tylko przez Shizuku (build 181, 2026-12-09)
+
+- Build 179 wszedł na telefon 2026-12-08 o 22:35 bez Shizuku. Shizuku nie działało, więc Orka
+  zainstalowała go sama, sesją swojego instalatora. Na telefonie instalatorem Orki była wtedy Orka,
+  a nie Sklep Google, i Android Auto przestał ją pokazywać. Build 180 poszedł tak samo.
+- Prośba właściciela: nigdy nie instalować Orki z pominięciem Shizuku (zasada w globalnym
+  `CLAUDE.md` właściciela, sekcja „Orka na telefonie”).
+- `UpdateInstaller.openInstaller` instaluje już tylko przez Shizuku. Bez niego nic nie instaluje i
+  zgłasza błąd „Shizuku isn't running…”. Usunięte: sesja instalatora (`installInSession`,
+  `UpdateInstallReceiver`) i systemowy instalator przez `ACTION_VIEW`.
+- `canInstallUpdates` mówi teraz, czy Shizuku działa. `openInstallPermission` otwiera aplikację
+  Shizuku, a okienko aktualizacji pisze „Start Shizuku to install updates”. Po powrocie do Orki z
+  działającym Shizuku aktualizacja rusza sama.
+- Android 14 i starsze nie dostają już aktualizacji w aplikacji, bo droga przez Shizuku działa od
+  Androida 15.

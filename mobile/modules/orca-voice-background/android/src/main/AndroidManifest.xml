@@ -88,9 +88,6 @@
       android:exported="false"
       android:foregroundServiceType="dataSync" />
     <receiver
-      android:name="expo.modules.orcavoicebackground.UpdateInstallReceiver"
-      android:exported="false" />
-    <receiver
       android:name="expo.modules.orcavoicebackground.UpdateReplacedReceiver"
       android:exported="false">
       <intent-filter>

@@ -8,13 +8,11 @@ import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
-import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -63,33 +61,6 @@ class UpdateDownloadService : Service() {
 }
 
 /**
- * Gets the result of a session install. Android asks the user only when it cannot update silently
- * (when another store owns Orca's updates, say); then this opens its confirmation.
- */
-class UpdateInstallReceiver : BroadcastReceiver() {
-  override fun onReceive(context: Context, intent: Intent) {
-    when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-      PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-        @Suppress("DEPRECATION")
-        val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-        try {
-          context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        } catch (_: Exception) {
-          UpdateInstaller.installFailed(context, "Couldn't open the installer")
-        }
-      }
-      PackageInstaller.STATUS_SUCCESS -> {}
-      // The user said no; the overlay keeps "Install" for another try.
-      PackageInstaller.STATUS_FAILURE_ABORTED -> UpdateInstaller.clearRelaunch(context)
-      else -> UpdateInstaller.installFailed(
-        context,
-        intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Couldn't install the update"
-      )
-    }
-  }
-}
-
-/**
  * Runs in the new build after Orca updated itself: the update ends the old process, so this brings
  * Orca back. Android may block opening it from here, so the notification does the same on a tap.
  */
@@ -117,6 +88,7 @@ object UpdateInstaller {
   private const val CHANNEL_ID = "orca-voice-updates"
   private const val RELAUNCH_MARKER = "relaunch"
   private const val URL_FILE = "update-url.txt"
+  private const val SHIZUKU_OFF = "Shizuku isn't running. Start it in Shizuku, then tap Install again."
   @Volatile private var running = false
 
   /** Called with `progress` and a percent, then with `done`, or `failed` and a message. */
@@ -147,9 +119,7 @@ object UpdateInstaller {
     leaveForeground()
     running = false
     if (failure == null) {
-      val open = if (ShizukuInstall.usable(context)) Intent(context, UpdateOpenReceiver::class.java)
-      else installerIntent(context)
-      notify(context, "Update downloaded", "Tap to install", null, open)
+      notify(context, "Update downloaded", "Tap to install", null, Intent(context, UpdateOpenReceiver::class.java))
       listener?.invoke("done", null, null)
     } else {
       notify(context, "Update failed", failure, null, null)
@@ -158,69 +128,22 @@ object UpdateInstaller {
   }
 
   /**
-   * False when the download is gone or the installer did not start. Android 12+ lets an app update
-   * itself without asking, which skips the installer's screens; older phones get the installer.
+   * False when the download is gone. Installs only through Shizuku (ShizukuInstall.kt), Orca's
+   * way to the car's full screen. Without Shizuku nothing installs and the owner is told to start
+   * it: an install of Orca's own made Orca its installer of record, and Android Auto then hid
+   * Orca (build 179, 2026-12-08). Owner, 2026-12-09: never install Orca bypassing Shizuku.
    */
   fun openInstaller(context: Context): Boolean {
     if (!apkFile(context).exists()) return false
-    // Orca's own way to the car's full screen (ShizukuInstall.kt). Without Shizuku, Orca becomes
-    // its own installer of record, and Android Auto may hide the full screen until an update
-    // through Shizuku. No UnknownAuto any more (owner, 2026-11-29).
-    if (ShizukuInstall.usable(context)) {
-      val app = context.applicationContext
-      notificationManager(app).cancel(NOTIFICATION_ID)
-      File(updatesDir(app), RELAUNCH_MARKER).createNewFile()
-      ShizukuInstall.install(app, apkUri(app)) { error -> if (error != null) installFailed(app, error) }
+    val app = context.applicationContext
+    if (!ShizukuInstall.usable(app)) {
+      installFailed(app, SHIZUKU_OFF)
       return true
     }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-      notificationManager(context).cancel(NOTIFICATION_ID)
-      // Why a thread: copying 60 MB into the session would hold up JS for a second or more.
-      Thread { installInSession(context.applicationContext) }.start()
-      return true
-    }
-    return try {
-      context.startActivity(installerIntent(context))
-      notificationManager(context).cancel(NOTIFICATION_ID)
-      true
-    } catch (_: Exception) {
-      false
-    }
-  }
-
-  private fun installInSession(context: Context) {
-    val installer = context.packageManager.packageInstaller
-    var sessionId = -1
-    try {
-      val apk = apkFile(context)
-      val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-      params.setAppPackageName(context.packageName)
-      params.setSize(apk.length())
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-      }
-      sessionId = installer.createSession(params)
-      installer.openSession(sessionId).use { session ->
-        apk.inputStream().use { input ->
-          session.openWrite("orca-voice.apk", 0, apk.length()).use { output ->
-            input.copyTo(output, 64 * 1024)
-            session.fsync(output)
-          }
-        }
-        File(updatesDir(context), RELAUNCH_MARKER).createNewFile()
-        val result = Intent(context, UpdateInstallReceiver::class.java)
-        // Mutable: the installer adds the status to this intent.
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
-        session.commit(PendingIntent.getBroadcast(context, 3, result, flags).intentSender)
-      }
-    } catch (error: Exception) {
-      if (sessionId != -1) {
-        try {
-          installer.abandonSession(sessionId)
-        } catch (_: Exception) {}
-      }
-      installFailed(context, error.message ?: "Couldn't install the update")
-    }
+    notificationManager(app).cancel(NOTIFICATION_ID)
+    File(updatesDir(app), RELAUNCH_MARKER).createNewFile()
+    ShizukuInstall.install(app, apkUri(app)) { error -> if (error != null) installFailed(app, error) }
+    return true
   }
 
   /**
@@ -262,26 +185,14 @@ object UpdateInstaller {
     if (!running) notificationManager(context).cancel(NOTIFICATION_ID)
   }
 
-  /**
-   * Android 8+ opens the installer for an app only after the user allowed that app once. Through
-   * Shizuku the shell opens it, which needs no such permission.
-   */
-  fun canInstall(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls() ||
-      ShizukuInstall.usable(context)
+  /** Updates install only through Shizuku, so only while it runs (see [openInstaller]). */
+  fun canInstall(context: Context): Boolean = ShizukuInstall.usable(context)
 
-  /** The system screen with Orca's "Install unknown apps" switch. */
-  fun openInstallPermission(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
-    val screen = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
-      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    return try {
-      context.startActivity(screen)
-      true
-    } catch (_: Exception) {
-      false
-    }
-  }
+  /**
+   * Opens the Shizuku app, where the owner starts it. The name is from when this opened Android's
+   * "Install unknown apps" screen; JS still calls it that.
+   */
+  fun openInstallPermission(context: Context): Boolean = ShizukuInstall.openApp(context)
 
   private fun updatesDir(context: Context) = File(context.cacheDir, "updates")
 
@@ -289,12 +200,6 @@ object UpdateInstaller {
 
   private fun apkUri(context: Context): Uri =
     FileProvider.getUriForFile(context, "${context.packageName}.orcavoice.updates", apkFile(context))
-
-  private fun installerIntent(context: Context): Intent {
-    return Intent(Intent.ACTION_VIEW)
-      .setDataAndType(apkUri(context), "application/vnd.android.package-archive")
-      .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-  }
 
   private fun download(context: Context, url: String) {
     val dir = updatesDir(context).apply { mkdirs() }

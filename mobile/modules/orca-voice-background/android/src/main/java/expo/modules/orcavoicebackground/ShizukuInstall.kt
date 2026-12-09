@@ -22,7 +22,8 @@ import rikka.shizuku.Shizuku
  * initiatingPackageName=com.google.android.packageinstaller and installerPackageName=
  * com.android.vending. Android Auto shows Orca's full screen only for such an install. Android 15
  * and later read the installer's launcher, which is the shell here; Android 14 and older need the
- * caller as well, so there Orca updates through its own installer session (UpdateInstaller.kt).
+ * caller as well. Without this way Orca does not update at all (owner, 2026-12-09: never bypass
+ * Shizuku), so Android 14 and older get no in-app updates.
  */
 object ShizukuInstall {
   private const val SHIZUKU = "moe.shizuku.privileged.api"
@@ -39,6 +40,12 @@ object ShizukuInstall {
 
   private fun installed(context: Context): Boolean =
     runCatching { context.packageManager.getPackageInfo(SHIZUKU, 0) }.isSuccess
+
+  /** Opens the Shizuku app, where the owner starts it; false when it is not on the phone. */
+  fun openApp(context: Context): Boolean {
+    val launch = context.packageManager.getLaunchIntentForPackage(SHIZUKU) ?: return false
+    return runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+  }
 
   /** `done(error)` on the main thread: null once the installer is open, else why it is not. */
   fun install(context: Context, apk: Uri, done: (String?) -> Unit) {

@@ -92,13 +92,16 @@ export type VoiceNativeModule = {
   isPrivateOutput(): boolean
   /** Starts downloading an update, reported by `onUpdateDownload`; false when it could not start. */
   installUpdate(url: string): boolean
-  /** Opens the system installer on the downloaded update; false when it could not. */
+  /**
+   * Installs the downloaded update through Shizuku; false when the download is gone. Without
+   * Shizuku it installs nothing and reports `installFailed` (owner, 2026-12-09).
+   */
   openUpdateInstaller(): boolean
   /** The address of the update downloaded in full and waiting to install, or null. */
   downloadedUpdateUrl(): string | null
-  /** Whether Android lets Orca open the installer; the user allows that once per app. */
+  /** Whether Shizuku runs, the only way Orca installs its updates. */
   canInstallUpdates(): boolean
-  /** The system screen with Orca's "Install unknown apps" switch; false when it did not open. */
+  /** Opens the Shizuku app so the owner can start it; false when it did not open. */
   openInstallPermission(): boolean
   /** What Orca's Android Auto screens show, as JSON (`car-agents.ts`). */
   setSessions(json: string): void

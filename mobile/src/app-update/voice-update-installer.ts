@@ -2,7 +2,7 @@ import type { UpdateDownloadEvent, VoiceNativeModule } from '../speech/voice-nat
 
 export type VoiceUpdateStatus =
   | { phase: 'idle' }
-  /** Waiting for the user to allow Orca to install apps, in the system screen. */
+  /** Waiting for the user to start Shizuku, which Orca's updates need. */
   | { phase: 'allow'; url: string }
   /** `quiet`: fetched on its own after a check, so nothing shows over the app until a tap. */
   | { phase: 'downloading'; url: string; percent: number; quiet?: true }

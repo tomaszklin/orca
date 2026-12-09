@@ -7,8 +7,9 @@ import { useMobileColors } from '../theme/use-mobile-color-scheme'
 import { useVoiceUpdateStatus, voiceUpdateInstaller } from './voice-update-install'
 
 const FINISHED_PHASES = {
-  allow: { title: 'Allow Orca to install updates', action: 'Open settings' },
-  // Android 12+ installs it silently and Orca restarts; the button is for a refused or older install.
+  // Orca Voice fork: updates install only through Shizuku (owner, 2026-12-09).
+  allow: { title: 'Start Shizuku to install updates', action: 'Open Shizuku' },
+  // Shizuku opens the system installer; the button is for an install that was dismissed.
   ready: { title: 'Installing update', action: 'Install' },
   failed: { title: 'Update failed', action: 'Try again' }
 }
