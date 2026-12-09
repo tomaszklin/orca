@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 180 (2026-12-09)
+
+- Bez zmian w działaniu. Nowy numer, żeby zainstalować Orkę jeszcze raz przez Shizuku i odzyskać
+  pełny ekran w aucie.
+
 ## Build 179 (2026-12-08)
 
 - Orka w wersji 1.4.299.
