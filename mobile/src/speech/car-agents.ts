@@ -10,6 +10,7 @@ import { loadCarHistory, readForCar, refreshCarHistory } from './car-history-sto
 import { newSessionFromCar } from './car-new-session'
 import { isCarWorktreeHidden, refreshCarHiddenProjects } from './car-hidden-projects'
 import { carProjects } from './car-projects'
+import { byWorkWeek, refreshHostWork } from './host-work-week'
 import { modelLabel, refreshSessionModels, sessionModel } from './car-session-models'
 import { replyFromCar } from './car-replies'
 import {
@@ -79,7 +80,10 @@ function refreshHostNames(): void {
     .catch(() => undefined)
 }
 
-/** Sends the car its computers, sessions (most recently active first) and latest messages. */
+/**
+ * Sends the car its computers (busiest this week first), sessions (most recently active first)
+ * and latest messages.
+ */
 export function publishCarData(
   rows: readonly AutoReadAgentRow[],
   hosts: readonly HostClient[]
@@ -186,9 +190,13 @@ export function publishCarData(
       projectWorktrees.set(projectKey(project.hostId, project.name), project.worktreeId)
     }
   }
+  // Computers by how much they worked this week, the busiest first (owner, 2026-12-10).
+  refreshHostWork(hosts, () => publishCarData(lastRows, lastHosts))
+  const hostActive = (hostId: string) =>
+    Math.max(0, ...activity.filter((row) => row.hostId === hostId).map((row) => row.lastActive))
   const data = {
     projects: projects.map(({ hostId, name, lastActive }) => ({ hostId, name, lastActive })),
-    hosts: hosts.map(({ hostId, client }) => ({
+    hosts: byWorkWeek(hosts, hostActive).map(({ hostId, client }) => ({
       id: hostId,
       name: hostNames.get(hostId) ?? 'Orca',
       connected: client.getState() === 'connected'
