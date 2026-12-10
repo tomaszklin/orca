@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 182 (2026-12-10)
+
+- W aucie przy dyktowaniu „Orka zamknij sesję” od razu zamyka tę sesję i wraca do listy.
+- W aucie komputery są ułożone od tego, na którym agenci pracowali najwięcej w ostatnim tygodniu.
+  Kolejność ustala się w ciągu pierwszych dni.
+
 ## Build 181 (2026-12-09)
 
 - Aktualizacja instaluje się już tylko przez Shizuku. Gdy Shizuku nie działa, Orka nic nie
