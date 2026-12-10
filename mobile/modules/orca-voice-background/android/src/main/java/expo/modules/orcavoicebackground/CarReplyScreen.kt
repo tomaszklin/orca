@@ -31,6 +31,8 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
   // Send was pressed while listening: the last words are still on their way.
   private var finishing = false
   private var sending = false
+  // "Orka zamknij sesję" was heard, and the phone is closing the session.
+  private var closing = false
   private var problem: String? = null
   // Paused here for the microphone, so leaving the screen lets it go on.
   private var resumeReader = false
@@ -133,6 +135,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
             CarToast.makeText(carContext, CarWords.cancelled, CarToast.LENGTH_SHORT).show()
             if (screenManager.top === this) screenManager.pop()
           }
+          VoiceCommand.CLOSE -> closeSession()
         }
       }
     )
@@ -154,6 +157,42 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     if (!listening || finishing || sending) return
     input.stop()
     invalidate()
+  }
+
+  /**
+   * "Orka zamknij sesję" (owner, 2026-12-10): the words heard so far are dropped, the session is
+   * closed, and the car goes back past the session's own screen, which has nothing left to show.
+   */
+  private fun closeSession() {
+    input.cancel()
+    restoreAutoRead()
+    listening = false
+    finishing = false
+    live = ""
+    if (SessionHub.session(paneKey)?.router == true) {
+      // The router chat stays open (owner, 2026-12-03); it hears the words instead, and closes the
+      // current session after a yes.
+      kept = CarWords.closeSessionWords
+      send()
+      return
+    }
+    kept = ""
+    // Sending as well, so Send and Continue wait for the answer.
+    sending = true
+    closing = true
+    invalidate()
+    RemoteHub.command(carContext, RemoteCommand.CloseSession(paneKey) { ok, message ->
+      sending = false
+      closing = false
+      CarToast.makeText(carContext, message, CarToast.LENGTH_LONG).show()
+      if (ok && screenManager.top === this) {
+        screenManager.pop()
+        (screenManager.top as? SessionScreen)?.takeIf { it.paneKey == paneKey }?.let { screenManager.pop() }
+      } else {
+        if (!ok) problem = message
+        invalidate()
+      }
+    }, CarRemote.name)
   }
 
   private fun send() {
@@ -184,6 +223,7 @@ class ReplyScreen(carContext: CarContext, private val paneKey: String, private v
     if (listening && SessionHub.readerState == "reading") holdReader()
     // The state in colour: red while the microphone is on, as a recording light.
     val status: CharSequence = when {
+      closing -> CarArt.colored(CarWords.closing, CarArt.Tone.BUSY)
       sending -> CarArt.colored(CarWords.sending, CarArt.Tone.BUSY)
       finishing -> CarArt.colored(CarWords.finishing, CarArt.Tone.BUSY)
       listening -> CarArt.colored("● ${CarWords.listening}", CarArt.Tone.BAD)

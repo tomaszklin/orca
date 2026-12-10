@@ -20,7 +20,8 @@ class OrcaVoiceBackgroundModule : Module() {
 
     Events(
       "onTick", "onSpeech", "onAutoReadToggle", "onReaderControl", "onUpdateDownload",
-      "onRemoteRead", "onRemoteReply", "onCarLive", "onCarSession", "onCarHistory", "onRemoteNewSession"
+      "onRemoteRead", "onRemoteReply", "onCarLive", "onCarSession", "onCarHistory", "onRemoteNewSession",
+      "onRemoteClose"
     )
 
     // Wired at creation rather than on first observer: a module instance exists only while the
@@ -71,6 +72,11 @@ class OrcaVoiceBackgroundModule : Module() {
     /** How a reply spoken in the car went; the car shows `message`. */
     Function("replyResult") { requestId: String, ok: Boolean, message: String ->
       SessionHub.replyResult(requestId, ok, message)
+    }
+
+    /** How closing a chat went ("Orka zamknij sesję"); the car shows and says `message`. */
+    Function("closeResult") { requestId: String, ok: Boolean, message: String ->
+      SessionHub.closeResult(requestId, ok, message)
     }
 
     /** Whether Orca's screen is open in Android Auto; `onCarSession` reports changes. */

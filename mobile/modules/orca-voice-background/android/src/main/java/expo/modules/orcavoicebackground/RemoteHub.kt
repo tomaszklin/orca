@@ -44,6 +44,9 @@ sealed interface RemoteCommand {
   /** Sends a reply already in words (the car dictates its own); [done] hears how it went. */
   data class SendReply(val paneKey: String, val text: String, val done: (Boolean, String) -> Unit) : RemoteCommand
 
+  /** Closes an Orca chat ("Orka zamknij sesję" in the car; owner, 2026-12-10); [done] hears how it went. */
+  data class CloseSession(val paneKey: String, val done: (Boolean, String) -> Unit) : RemoteCommand
+
   /** A new Claude chat in [project] on [hostId]; [done] gets its pane key, or why it failed. */
   data class NewSession(
     val hostId: String,
@@ -278,6 +281,11 @@ object RemoteHub {
       }
       is RemoteCommand.NewSession ->
         SessionHub.newSession(command.hostId, command.project, command.announce, command.done)
+      // Said aloud too, as a toast in the car is easy to miss.
+      is RemoteCommand.CloseSession -> SessionHub.close(command.paneKey) { ok, message ->
+        say(context, message)
+        command.done(ok, message)
+      }
     }
     return true
   }
@@ -295,6 +303,7 @@ object RemoteHub {
     is RemoteCommand.FollowLive -> "FollowLive(${command.paneKey ?: "off"})"
     is RemoteCommand.SendReply -> "SendReply(${command.paneKey})"
     is RemoteCommand.NewSession -> "NewSession(${command.project})"
+    is RemoteCommand.CloseSession -> "CloseSession(${command.paneKey})"
     else -> command.toString()
   }
 }

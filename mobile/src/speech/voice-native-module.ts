@@ -109,6 +109,8 @@ export type VoiceNativeModule = {
   setCarHistory(paneKey: string, json: string): void
   /** How a reply spoken in the car went; the car shows `message`, and says it for a router chat. */
   replyResult(requestId: string, ok: boolean, message: string): void
+  /** How closing a chat went; the car shows and says `message`. */
+  closeResult(requestId: string, ok: boolean, message: string): void
   /** A wait that also ends off screen, where JS timers stop. */
   sleep(ms: number): Promise<void>
   /** A new chat from the car: its pane key for the car's reply screen, or why it failed. */
@@ -166,6 +168,11 @@ export type VoiceNativeModule = {
   addListener(
     event: 'onRemoteReply',
     listener: (payload: { requestId: string; paneKey: string; text: string }) => void
+  ): { remove(): void }
+  /** "Orka zamknij sesję" in the car: close this chat, answered with `closeResult`. */
+  addListener(
+    event: 'onRemoteClose',
+    listener: (payload: { requestId: string; paneKey: string }) => void
   ): { remove(): void }
   addListener(event: 'onTick' | 'onAutoReadToggle', listener: () => void): { remove(): void }
   addListener(

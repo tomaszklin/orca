@@ -138,6 +138,26 @@ export async function answerAwaiting(
   if (!yes) {
     return { ok: true, closed: null, said: said.kept(chat.title) }
   }
+  return closeChat(chat, waited.paneKey)
+}
+
+/**
+ * Closes a chat at once, with no question: "Orka zamknij sesję" said in the session itself in the
+ * car (owner, 2026-12-10), where no misheard name can pick the wrong one.
+ */
+export async function closeSession(
+  hosts: readonly HostClient[],
+  paneKey: string
+): Promise<Outcome & { closed: string | null }> {
+  const chat = chatOf(hosts, paneKey)
+  return 'client' in chat ? closeChat(chat, paneKey) : { ...chat, closed: null }
+}
+
+async function closeChat(
+  chat: ChatTarget,
+  paneKey: string
+): Promise<Outcome & { closed: string | null }> {
+  const said = words()
   try {
     await callAgentSession(
       chat.client,
@@ -149,7 +169,7 @@ export async function answerAwaiting(
     const reason = error instanceof Error ? error.message : ''
     return { ok: false, closed: null, said: said.notClosed(chat.title, reason) }
   }
-  return { ok: true, closed: waited.paneKey, said: said.closed(chat.title) }
+  return { ok: true, closed: paneKey, said: said.closed(chat.title) }
 }
 
 async function approval(chat: ChatTarget, paneKey: string, answer: 'allow' | 'deny' | null) {

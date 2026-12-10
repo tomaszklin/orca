@@ -2124,7 +2124,7 @@ nie wysyła magicznego pakietu ani nie zna Home Assistanta.
 - Strona HAL: `E:\Projects\SmartHome`, `app/www/app.js` (`wakeLink`) i filtr intencji w manifeście
   (HAL 0.1.17, `docs/hal-app.md`).
 
-## Polecenia głosem przy dyktowaniu w aucie (build 155, 160, 162, 177)
+## Polecenia głosem przy dyktowaniu w aucie (build 155, 160, 162, 177, 2026-12-10)
 
 Polecenie działa tylko na samym końcu fragmentu, po którym rozpoznawanie usłyszało pauzę, i tylko
 po słowie „Orka” (`VoiceCommand` w `CarVoiceInput.kt`). Samo polecenie nie trafia do tekstu.
@@ -2140,6 +2140,13 @@ po słowie „Orka” (`VoiceCommand` w `CarVoiceInput.kt`). Samo polecenie nie 
 - Sprawdzone 2026-12-08 na 37 zdaniach (JDK, ten sam wzorzec co w kodzie): stare polecenia działają
   jak wcześniej, zdania bez „Orka” albo z innym słowem po poleceniu („Orka usuń wszystko”) zostają
   tekstem.
+- Prośba właściciela z 2026-12-10: „Orka zamknij sesję” zamyka sesję, do której się dyktuje, od razu,
+  bez pytania (też „zamknij tę sesję”, „zamknij czat”, „Orko”, bez polskich liter). Podyktowane słowa
+  przepadają. Auto mówi „Zamknąłem sesję …” i wraca za ekran tej sesji, do listy. Polecenie idzie
+  przez rdzeń (`RemoteCommand.CloseSession`, `SessionHub.close`, zdarzenie `onRemoteClose`), a JS
+  zamyka czat tak samo jak router po „tak” (`agentSession.close`, `car-close-session.ts`). Terminali
+  nie zamyka. Czatu routera nie zamyka nigdy: tam słowa „Zamknij sesję.” idą do routera, który pyta o
+  bieżącą sesję i czeka na „tak”.
 
 ## Kafelki projektów w aucie: „5 / 2” (2026-12-08)
 

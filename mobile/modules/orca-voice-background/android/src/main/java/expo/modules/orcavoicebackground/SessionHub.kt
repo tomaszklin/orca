@@ -81,6 +81,7 @@ object SessionHub {
   private val screens = mutableSetOf<Screen>()
   private val replies = mutableMapOf<String, (Boolean, String) -> Unit>()
   private val newSessions = mutableMapOf<String, (Boolean, String) -> Unit>()
+  private val closes = mutableMapOf<String, (Boolean, String) -> Unit>()
   private var nextReply = 0
   // The car screens poll through the background reader's tick, which JS hears even off screen.
   private val tick = object : Runnable {
@@ -250,6 +251,19 @@ object SessionHub {
 
   fun newSessionResult(requestId: String, ok: Boolean, value: String) {
     main.post { newSessions.remove(requestId)?.invoke(ok, value) }
+  }
+
+  /** Main thread. Closes an Orca chat; `onResult` runs once, with what JS says it did. */
+  fun close(paneKey: String, onResult: (Boolean, String) -> Unit) {
+    val send = listener ?: return onResult(false, CarWords.phoneAppGone)
+    val id = "close-${nextReply++}"
+    closes[id] = onResult
+    main.postDelayed({ closes.remove(id)?.invoke(false, CarWords.noAnswer) }, REPLY_TIMEOUT_MS)
+    send("onRemoteClose", mapOf("requestId" to id, "paneKey" to paneKey))
+  }
+
+  fun closeResult(requestId: String, ok: Boolean, message: String) {
+    main.post { closes.remove(requestId)?.invoke(ok, message) }
   }
 
   fun sessionStarted() {

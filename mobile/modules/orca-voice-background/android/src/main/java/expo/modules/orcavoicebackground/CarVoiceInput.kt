@@ -388,10 +388,11 @@ class CarVoiceInput(private val carContext: CarContext) {
  * the buttons, unusual enough not to fire while dictating), "Orka cofnij" drops the last word,
  * once for each "cofnij", or as many as the number after it (owner, 2026-12-02: to fix a reply
  * word by word). "Orka skasuj" and "Orka usuń" do the same as "cofnij" (owner, 2026-12-08), and
- * "ostatnie" may come with the number ("Orka usuń ostatnie trzy słowa").
+ * "ostatnie" may come with the number ("Orka usuń ostatnie trzy słowa"). "Orka zamknij sesję"
+ * closes the session the reply is for (owner, 2026-12-10).
  */
 enum class VoiceCommand {
-  SEND, CANCEL, UNDO;
+  SEND, CANCEL, UNDO, CLOSE;
 
   /** A command found at a segment's end: the words before it, and for UNDO how many words. */
   data class Found(val command: VoiceCommand, val before: String, val count: Int)
@@ -404,9 +405,11 @@ enum class VoiceCommand {
     private const val NUMBER = """\d+|jeden|jedno|dwa|trzy|cztery|pięć|sześć|siedem|osiem|dziewięć|dziesięć"""
     private const val LAST = "ostatnich|ostatnie|ostatni"
     private const val WORDS = "słowa|słów|słowo|wyrazy|wyrazów|wyraz"
+    // "zamknij sesję", "zamknij tę sesję", "zamknij czat"; recognizers may drop the Polish letters.
+    private const val CLOSE_WORDS = "zamknij$GAP(?:(?:tę|tą|te|ta|ten)$GAP)?(?:sesję|sesje|sesja|czat|chat)"
 
     private val pattern = Regex(
-      """(?i)^(.*?)$GAP\b(?:orka|orca)\b$GAP(wyślij|wyslij|anuluj|(?:(?:$UNDO_WORDS)$GAP)+(?:(?:$LAST)$GAP)?(?:(?:$NUMBER)$GAP)?(?:(?:$LAST)$GAP)?(?:$WORDS)?)[\s.!?]*$"""
+      """(?i)^(.*?)$GAP\b(?:orka|orca|orko)\b$GAP(wyślij|wyslij|anuluj|$CLOSE_WORDS|(?:(?:$UNDO_WORDS)$GAP)+(?:(?:$LAST)$GAP)?(?:(?:$NUMBER)$GAP)?(?:(?:$LAST)$GAP)?(?:$WORDS)?)[\s.!?]*$"""
     )
 
     private val undoWord = Regex(UNDO_WORDS)
@@ -430,6 +433,7 @@ enum class VoiceCommand {
       val before = match.groupValues[1].trim()
       return when {
         word.startsWith("anul") -> Found(CANCEL, before, 1)
+        word.startsWith("zamkn") -> Found(CLOSE, before, 1)
         undoWord.containsMatchIn(word) -> Found(UNDO, before, undoCount(word))
         else -> Found(SEND, before, 1)
       }

@@ -5,6 +5,7 @@ import { loadStoredHostProfiles } from '../host-catalog/host-metadata-store'
 import { useRpcClientContext } from '../transport/connection/client-context'
 import { latestHostWorktrees, type AutoReadAgentRow } from './auto-read-agent-rows'
 import { setCarSessionActive } from './background-reading-state'
+import { closeFromCar } from './car-close-session'
 import { loadCarHistory, readForCar, refreshCarHistory } from './car-history-store'
 import { newSessionFromCar } from './car-new-session'
 import { isCarWorktreeHidden, refreshCarHiddenProjects } from './car-hidden-projects'
@@ -281,6 +282,9 @@ export function useCarControls(autoRead: boolean): boolean {
               publishCarData(lastRows, lastHosts)
             )
           : replyFromCar(hosts, requestId, paneKey, text))
+      }),
+      native.addListener('onRemoteClose', ({ requestId, paneKey }) => {
+        void closeFromCar(rpc.getAllClients(), requestId, paneKey)
       })
     ]
     return () => {

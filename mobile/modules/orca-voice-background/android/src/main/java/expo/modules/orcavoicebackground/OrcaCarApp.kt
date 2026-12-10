@@ -275,7 +275,7 @@ private fun messageLabel(message: SessionHub.Message): String {
  * are the ones there when the screen opened, so the row titles stay and an update is a refresh;
  * Refresh reopens it with the new ones. Until the phone sends them, it shows as loading.
  */
-class SessionScreen(carContext: CarContext, private val paneKey: String, private val title: String) :
+class SessionScreen(carContext: CarContext, internal val paneKey: String, private val title: String) :
   OrcaScreen(carContext) {
   // As many message rows as there were messages when it opened. A new message moves the others
   // down in place, the oldest drops off the end: titles and the row count stay, so the host takes
@@ -410,6 +410,8 @@ internal object CarWords {
   val listening get() = say("Słucham…", "Listening…")
   val send get() = say("Wyślij", "Send")
   val sending get() = say("Wysyłam…", "Sending…")
+  val closing get() = say("Zamykam sesję…", "Closing the session…")
+  val closeSessionWords get() = say("Zamknij sesję.", "Close the session.")
   val finishing get() = say("Kończę słuchanie…", "Finishing…")
   val router get() = say("Router sesji", "Session router")
   val noRouter get() = say("Brak czatu SessionRouter na komputerze.", "No SessionRouter chat on the computer.")

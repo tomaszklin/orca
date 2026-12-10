@@ -149,7 +149,8 @@ do wybranej sesji.
     `RecordReply(to)` (do wybranej sesji, do routera albo do wskazanej sesji), `SendToRouter`,
     `FinishReply`, `MicrophoneTest`,
   - dla ekranów auta: `Reader(control)`, `ReadMessage(paneKey, messageId)`, `FollowLive(paneKey)`,
-    `SendReply(paneKey, text)`, `NewSession(hostId, project)`.
+    `SendReply(paneKey, text)`, `NewSession(hostId, project)`, `CloseSession(paneKey)` („Orka zamknij
+    sesję”, od 2026-12-10).
 - **Stan**, który piloty czytają: `selected()`, `select(paneKey)`, `recording`, `busy`, `talking`.
 - **Wybrana sesja idzie za właścicielem** (`follow`, od buildu 140):
   - wysłana odpowiedź (zegarek, Puck, słuchawki, auto) ustawia sesję, do której poszła;
