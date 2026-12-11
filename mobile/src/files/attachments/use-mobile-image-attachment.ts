@@ -5,6 +5,7 @@ import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMediaPicker } from '../../platform/media-picking/media-picker'
 import {
+  CameraPermissionError,
   ImageLibraryPermissionError,
   MobileFileTooLargeError,
   type MobileImageSource
@@ -156,7 +157,7 @@ export function useMobileImageAttachment({
         const attachedCount =
           error instanceof PartialMobileImageAttachmentError ? error.attachedCount : 0
         const rootError = error instanceof PartialMobileImageAttachmentError ? error.cause : error
-        const reason =
+        let reason =
           connState !== 'connected'
             ? translate('session.useImageAttachment.disconnected', 'Attach failed (disconnected)')
             : rootError instanceof ImageLibraryPermissionError
@@ -165,6 +166,13 @@ export function useMobileImageAttachment({
                   getErrorMessage(rootError) === CLIPBOARD_IMAGE_TOO_LARGE_ERROR
                 ? translate('session.useImageAttachment.imageTooLarge', 'Image too large to attach')
                 : translate('session.useImageAttachment.attachFailed', 'Attach failed')
+        // Orca Voice fork: a denied camera says so, not "photo permission".
+        if (connState === 'connected' && rootError instanceof CameraPermissionError) {
+          reason = translate(
+            'session.useImageAttachment.cameraPermissionDenied',
+            'Camera permission denied'
+          )
+        }
         showToast(
           attachedCount > 0 ? `${formatAttachedCountSummary(attachedCount)} · ${reason}` : reason,
           attachedCount > 0 ? 2500 : 1500

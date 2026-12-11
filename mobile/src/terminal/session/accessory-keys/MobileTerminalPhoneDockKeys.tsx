@@ -8,7 +8,7 @@ import {
   type HostInstance,
   type ScrollViewInstance
 } from 'react-native'
-import { Image, Paperclip, Plus, type LucideIcon } from 'lucide-react-native'
+import { Camera, Image, Paperclip, Plus, type LucideIcon } from 'lucide-react-native'
 import { triggerMediumImpact } from '../../../platform/haptics/haptics'
 import { useKeyboardPersistingTaps } from '../../../platform/keyboard/keyboard-persisting-taps'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
@@ -349,6 +349,14 @@ export function MobileTerminalPhoneDockKeys({
                 ? t('session.terminalLiveInputStatus.uploading', 'Uploading…')
                 : t('session.terminalMoreKeys.photo', 'Photo'),
               forThisTerminal(() => void controller.attachImage('library', onCollapse)),
+              !canSend || isAttachmentBusy
+            ),
+            // Orca Voice fork: a new photo straight from the camera.
+            action(
+              'camera',
+              Camera,
+              t('session.terminalMoreKeys.camera', 'Camera'),
+              forThisTerminal(() => void controller.attachImage('camera', onCollapse)),
               !canSend || isAttachmentBusy
             ),
             action(

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { MobileSessionController } from '../session/use-mobile-session-controller'
 import { ChatFileAttachContext } from './chat-file-attach-context'
 import { useChatFileAttach } from './use-chat-file-attach'
@@ -11,7 +11,7 @@ export function ChatFileAttachProvider({
   controller: MobileSessionController
   children: ReactNode
 }) {
-  const chatFileAttach = useChatFileAttach({
+  const { available, isAttaching, attachFile } = useChatFileAttach({
     client: controller.client,
     connState: controller.connState,
     getConnectionId: controller.getActiveWorktreeConnectionId,
@@ -19,6 +19,12 @@ export function ChatFileAttachProvider({
     getDraftKey: () => controller.nativeChatController.chatDraftKey,
     showToast: controller.showToast
   })
+  // The camera goes through the chat's own image upload: preview, size fit, draft slot.
+  const { attachImage } = controller.nativeChatImages
+  const chatFileAttach = useMemo(
+    () => ({ available, isAttaching, attachFile, takePhoto: () => void attachImage('camera') }),
+    [available, isAttaching, attachFile, attachImage]
+  )
   return (
     <ChatFileAttachContext.Provider value={chatFileAttach}>
       {children}

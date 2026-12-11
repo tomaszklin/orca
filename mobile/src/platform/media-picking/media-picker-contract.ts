@@ -2,7 +2,8 @@ import { CLIPBOARD_IMAGE_MAX_SOURCE_BYTES } from '../../../../src/shared/clipboa
 
 // Keep contracts/errors free of Expo imports so a page-side instanceof cannot pull native picker code into the bundle.
 
-export type MobileImageSource = 'library' | 'files'
+// Orca Voice fork: 'camera' takes a new photo with the phone's camera app.
+export type MobileImageSource = 'library' | 'files' | 'camera'
 
 export type PickedMobileImage = {
   // Raw base64 (no data: prefix); fed straight into the existing upload pipeline.
@@ -69,6 +70,15 @@ export class ImageLibraryPermissionError extends Error {
   constructor() {
     super('Photo library permission denied')
     this.name = 'ImageLibraryPermissionError'
+  }
+}
+
+// Orca Voice fork: a subclass, so callers that only know the library error still catch it.
+export class CameraPermissionError extends ImageLibraryPermissionError {
+  constructor() {
+    super()
+    this.message = 'Camera permission denied'
+    this.name = 'CameraPermissionError'
   }
 }
 

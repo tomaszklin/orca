@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ActivityIndicator, Keyboard, Pressable } from 'react-native'
 import {
   AtSign,
+  Camera,
   Goal,
   Image,
   Package,
@@ -20,7 +21,7 @@ import { LIST_LEADING_INSET, ListGroup, ListRow } from '../../../../components/l
 import { MobileSwitch } from '../../../../components/controls/MobileSwitch'
 import { ActionSheetModal } from '../../../../components/sheets/ActionSheetModal'
 import { mobileNativeChatAttachActions } from './mobile-native-chat-attach-actions'
-import { useForkChatFiles } from '../../../../file-attach/use-fork-chat-files'
+import { useForkChatCamera, useForkChatFiles } from '../../../../file-attach/use-fork-chat-files'
 import {
   COMPOSER_CONTROL_HIT_SLOP,
   composerInputStylesSheet as inputStylesSheet
@@ -68,10 +69,14 @@ export function MobileNativeChatComposerAttachButton({
   // Orca Voice fork: Files for a chat the official sheet skips (terminal-backed, or an older host).
   // A terminal-backed chat with them gets a Photos/Files sheet instead of the photo library.
   const forkFiles = useForkChatFiles(onAttachFiles)
+  // Orca Voice fork: the camera next to Photos.
+  const onTakePhoto = useForkChatCamera(onAttachImage)
   const terminalFiles = structured ? undefined : forkFiles
   // A terminal-backed chat has only photos to add, so its + opens the library at once.
   const sheet = structured ? menu : undefined
-  const open = sheet || terminalFiles ? () => setAttachOpen(true) : onAttachImage
+  // Orca Voice fork: with the camera there is a choice, so the short Photos/Camera/Files sheet opens.
+  const actionSheet = !sheet && Boolean(terminalFiles || onTakePhoto)
+  const open = sheet || actionSheet ? () => setAttachOpen(true) : onAttachImage
   if (!open) {
     return null
   }
@@ -83,7 +88,7 @@ export function MobileNativeChatComposerAttachButton({
     <>
       <Pressable
         accessibilityLabel={
-          sheet || terminalFiles
+          sheet || actionSheet
             ? t('chat.composer.addToMessage', 'Add to message')
             : t('chat.composer.attachImage', 'Attach image')
         }
@@ -104,16 +109,18 @@ export function MobileNativeChatComposerAttachButton({
           onClose={() => setAttachOpen(false)}
           sheet={sheet}
           onPhotos={onAttachImage}
+          onCamera={onTakePhoto}
           onFiles={onAttachFiles ?? forkFiles}
           plan={plan}
           onGoal={onGoal}
         />
-      ) : terminalFiles ? (
+      ) : actionSheet ? (
         <ActionSheetModal
           visible={attachOpen}
           onClose={() => setAttachOpen(false)}
           actions={mobileNativeChatAttachActions({
             onPhotos: onAttachImage,
+            onCamera: onTakePhoto,
             onFiles: terminalFiles,
             t
           })}
@@ -128,6 +135,7 @@ function AddToMessageSheet({
   onClose,
   sheet,
   onPhotos,
+  onCamera,
   onFiles,
   plan,
   onGoal
@@ -136,6 +144,7 @@ function AddToMessageSheet({
   onClose: () => void
   sheet: AddSheet
   onPhotos: (() => void) | undefined
+  onCamera: (() => void) | undefined
   onFiles: (() => void) | undefined
   plan: MobileNativeChatPlanSwitch | undefined
   onGoal: (() => void) | undefined
@@ -172,7 +181,7 @@ function AddToMessageSheet({
       dragContentToDismiss
     >
       <SheetHeader title={t('chat.composer.addToMessage', 'Add to message')} />
-      {onPhotos || onFiles ? (
+      {onPhotos || onCamera || onFiles ? (
         <ListGroup separatorInset={LIST_LEADING_INSET} style={styles.group}>
           {onPhotos ? (
             <ListRow
@@ -180,6 +189,14 @@ function AddToMessageSheet({
               title={t('session.nativeChatAttachActions.photos', 'Photos')}
               leading={icon(Image)}
               onPress={closeThen(onPhotos)}
+            />
+          ) : null}
+          {onCamera ? (
+            <ListRow
+              key="camera"
+              title={t('session.nativeChatAttachActions.camera', 'Camera')}
+              leading={icon(Camera)}
+              onPress={closeThen(onCamera)}
             />
           ) : null}
           {onFiles ? (

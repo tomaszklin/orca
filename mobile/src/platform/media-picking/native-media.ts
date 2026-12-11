@@ -47,6 +47,8 @@ export type NativeMediaDeps = {
   // Bound selection by remaining registry room when the picker supports a limit.
   readonly launchLibrary: (options: { multiple: boolean; limit: number }) => Promise<PickerResult>
   readonly launchFiles: (options: { multiple: boolean; limit: number }) => Promise<PickerResult>
+  // Orca Voice fork: one new photo; refuses with native_media_permission_denied without the camera.
+  readonly launchCamera: () => Promise<PickerResult>
   readonly readClipboardImage: () => Promise<{
     readonly data: string
     readonly size?: { readonly width: number; readonly height: number }
@@ -235,7 +237,9 @@ export function createNativeMediaVerbServer(
     const assets = readAssets(
       await (source === 'library'
         ? deps.launchLibrary({ multiple, limit: room })
-        : deps.launchFiles({ multiple, limit: room }))
+        : source === 'camera'
+          ? deps.launchCamera()
+          : deps.launchFiles({ multiple, limit: room }))
     )
     if (!isCurrent()) {
       discardOwnedAssets(assets)

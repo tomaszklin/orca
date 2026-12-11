@@ -2225,3 +2225,23 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   działającym Shizuku aktualizacja rusza sama.
 - Android 14 i starsze nie dostają już aktualizacji w aplikacji, bo droga przez Shizuku działa od
   Androida 15.
+
+## Aparat przy dodawaniu zdjęcia (2026-12-11)
+
+- Prośba właściciela: przy dodawaniu zdjęcia do czatu móc od razu zrobić zdjęcie aparatem. U twórców
+  Orki to prośba [#38851](https://github.com/stablyai/orca/issues/38851) (otwarta, z kilkoma
+  „+1”); ich PR-y #37031 i #42639 nie są włączone, więc fork robi to po swojemu.
+- Plus w czacie ma wiersz „Camera” zaraz pod „Photos”. W czacie na terminalu plus otwiera teraz krótką
+  listę Photos / Camera / Files zamiast od razu galerii. Pasek terminala ma przycisk „Camera” obok
+  „Photo”.
+- Zdjęcie robi systemowa aplikacja aparatu (`ImagePicker.launchCameraAsync`), a dalej idzie tą samą
+  drogą co zdjęcie z galerii: zmniejszenie, podgląd, miejsce w szkicu. Pierwszy raz Android pyta o
+  zgodę na aparat. Bez zgody pojawia się „Camera permission denied”.
+- Kod: źródło `camera` w `MobileImageSource` i w `BRIDGE_MEDIA_SOURCES` (`native.media.pick`, bez
+  nowego grantu), `launchCamera` w `native-media-device.ts` (zgoda, potem aparat; odmowa to
+  `native_media_permission_denied`), `CameraPermissionError` w `media-picker-contract.ts`.
+- Przycisk w czacie bierze aparat z `ChatFileAttachContext` (`takePhoto`, z
+  `controller.nativeChatImages`), a `ForkChatCameraScope` w `MobileNativeChatDraftComposer` ogranicza
+  go do głównego pola czatu, żeby zdjęcie nie trafiło do szkicu innej rozmowy niż edytowana
+  wiadomość z kolejki. Tak, bo `MobileNativeChatOverlay`, `MobileNativeChatView` i
+  `MobileNativeChatComposer` są na granicy limitu `max-lines` i nie zmieszczą nowego propa.

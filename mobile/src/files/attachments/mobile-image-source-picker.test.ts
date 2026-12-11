@@ -8,6 +8,8 @@ vi.mock('expo-file-system', () => ({ File: class {} }))
 vi.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: vi.fn(),
   launchImageLibraryAsync: vi.fn(),
+  requestCameraPermissionsAsync: vi.fn(),
+  launchCameraAsync: vi.fn(),
   UIImagePickerPreferredAssetRepresentationMode: { Compatible: 'compatible' },
   PermissionStatus: { GRANTED: 'granted' }
 }))
@@ -18,7 +20,8 @@ import {
   CLIPBOARD_IMAGE_MAX_SOURCE_BYTES,
   CLIPBOARD_IMAGE_TOO_LARGE_ERROR
 } from '../../../../src/shared/clipboard/clipboard-image'
-import { pickMobileImages } from './mobile-image-source-picker'
+import { pickMobileImage, pickMobileImages } from './mobile-image-source-picker'
+import { CameraPermissionError } from '../../platform/media-picking/media-picker-contract'
 
 const grantedPermission: ImagePicker.MediaLibraryPermissionResponse = {
   granted: true,
@@ -163,5 +166,33 @@ describe('pickMobileImages', () => {
 
     expect(libraryPicked).toEqual([])
     expect(filesPicked).toEqual([])
+  })
+})
+
+// Orca Voice fork: the camera source.
+describe('pickMobileImage from the camera', () => {
+  it('reads the one photo the camera took', async () => {
+    const launchCamera = vi.fn(async () => ({
+      canceled: false as const,
+      assets: [{ uri: 'file:///photo.jpg', width: 1, height: 1 }]
+    }))
+    const image = await pickMobileImage('camera', {
+      requestCameraPermission: async () => grantedPermission,
+      launchCamera,
+      createFile: createFakeFileFactory({ 'file:///photo.jpg': new Uint8Array([1, 2, 3]) })
+    })
+    expect(launchCamera).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['images'] }))
+    expect(image).toEqual({ base64: 'AQID', uri: 'file:///photo.jpg' })
+  })
+
+  it('refuses with a camera error when the permission is denied', async () => {
+    const launchCamera = vi.fn()
+    await expect(
+      pickMobileImage('camera', {
+        requestCameraPermission: async () => ({ ...grantedPermission, granted: false }),
+        launchCamera
+      })
+    ).rejects.toBeInstanceOf(CameraPermissionError)
+    expect(launchCamera).not.toHaveBeenCalled()
   })
 })

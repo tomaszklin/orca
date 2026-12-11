@@ -20,6 +20,62 @@ function fakeFile(size: number) {
 }
 
 describe('createNativeMediaVerbServer', () => {
+  // Orca Voice fork: the camera source.
+  it('stages the one photo the camera took', async () => {
+    const registry = new MediaHandleRegistry({ now: () => 1_000, discard: () => {} })
+    const launched: string[] = []
+    const server = createNativeMediaVerbServer({
+      registry,
+      launchLibrary: async () => {
+        launched.push('library')
+        return { canceled: true, assets: [] }
+      },
+      launchFiles: async () => ({ canceled: true, assets: [] }),
+      launchCamera: async () => {
+        launched.push('camera')
+        return { canceled: false, assets: [{ uri: 'file:///photo.jpg', mimeType: 'image/jpeg' }] }
+      },
+      readClipboardImage: async () => null,
+      stageBase64: () => 'file:///clip.png',
+      openFile: () => fakeFile(2048),
+      ownsStagedUri: (uri) => uri.startsWith('file:'),
+      copyIntoCache: (uri) => uri,
+      discard: () => {},
+      reportsSkipped: () => true
+    })
+
+    const result = mediaPickResultSchema.parse(
+      await server('native.media.pick', { source: 'camera', multiple: true })
+    )
+
+    expect(launched).toEqual(['camera'])
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0]).toMatchObject({ mime: 'image/jpeg', byteLength: 2048 })
+  })
+
+  it('passes on the camera permission refusal', async () => {
+    const registry = new MediaHandleRegistry({ now: () => 1_000, discard: () => {} })
+    const server = createNativeMediaVerbServer({
+      registry,
+      launchLibrary: async () => ({ canceled: true, assets: [] }),
+      launchFiles: async () => ({ canceled: true, assets: [] }),
+      launchCamera: async () => {
+        throw new BridgeNativeVerbRefusedError('native_media_permission_denied', 'no camera')
+      },
+      readClipboardImage: async () => null,
+      stageBase64: () => 'file:///clip.png',
+      openFile: () => fakeFile(2048),
+      ownsStagedUri: (uri) => uri.startsWith('file:'),
+      copyIntoCache: (uri) => uri,
+      discard: () => {},
+      reportsSkipped: () => true
+    })
+
+    await expect(
+      server('native.media.pick', { source: 'camera', multiple: false })
+    ).rejects.toMatchObject({ code: 'native_media_permission_denied' })
+  })
+
   it('stages valid items in a mixed multi-select, discards only owned failures, and keeps provider URIs untouched', async () => {
     const discarded: string[] = []
     const registry = new MediaHandleRegistry({
@@ -38,6 +94,7 @@ describe('createNativeMediaVerbServer', () => {
         ]
       }),
       launchFiles: async () => ({ canceled: true, assets: [] }),
+      launchCamera: async () => ({ canceled: true, assets: [] }),
       readClipboardImage: async () => null,
       stageBase64: () => 'file:///clip.png',
       openFile: (uri) => {
@@ -90,6 +147,7 @@ describe('createNativeMediaVerbServer', () => {
         ]
       }),
       launchFiles: async () => ({ canceled: true, assets: [] }),
+      launchCamera: async () => ({ canceled: true, assets: [] }),
       readClipboardImage: async () => null,
       stageBase64: () => 'file:///clip.png',
       openFile: () => fakeFile(CLIPBOARD_IMAGE_MAX_SOURCE_BYTES + 1),
@@ -134,6 +192,7 @@ describe('createNativeMediaVerbServer', () => {
         ]
       }),
       launchFiles: async () => ({ canceled: true, assets: [] }),
+      launchCamera: async () => ({ canceled: true, assets: [] }),
       readClipboardImage: async () => null,
       stageBase64: () => 'file:///clip.png',
       openFile: (uri) =>

@@ -15,6 +15,7 @@ import {
   type NativeVerbs
 } from '../../mobile-web-shell/bridge/native-capabilities/use-native-verbs'
 import {
+  CameraPermissionError,
   ImageLibraryPermissionError,
   MobileFileTooLargeError,
   MobilePickedFileGoneError,
@@ -70,6 +71,14 @@ async function pickImageItems(
   try {
     return await verbs.pickMedia(source, multiple)
   } catch (error) {
+    // Orca Voice fork: a denied camera says so, not "photo permission".
+    if (
+      source === 'camera' &&
+      error instanceof NativeVerbError &&
+      error.reason === 'native_media_permission_denied'
+    ) {
+      throw new CameraPermissionError()
+    }
     throw mapImageMediaVerbError(error)
   }
 }
