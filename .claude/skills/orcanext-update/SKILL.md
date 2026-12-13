@@ -23,7 +23,7 @@ git merge --no-edit upstream/main
 
 - Conflicts: see what the fork changed with `git log --oneline upstream/main..HEAD` / `git diff upstream/main...HEAD --stat`. Keep upstream's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
 - Fork patches to re-check after every merge:
-  - `src/main/updater/lifecycle/updater-status.ts`: automatic updates forced `off` (an upstream installer would overwrite the fork).
+  - `src/main/updater/lifecycle/updater-status.ts` (`upstreamUpdatesBlocked`) and `updater-download-install.ts`: automatic updates `off`, downloads and installs refused (an upstream installer would overwrite the fork); `config/vitest.config.ts` sets `ORCA_ALLOW_UPSTREAM_UPDATES=1` so upstream's updater tests still run.
   - `config/scripts/native-build/windows/initialize-windows-native-toolchain.mjs`: VS 2026 reports `VSCMD_VER=18.0`.
 
 ## 3. Build (Bash, run in background, takes a long time)
