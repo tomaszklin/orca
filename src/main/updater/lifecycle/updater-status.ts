@@ -14,6 +14,10 @@ export abstract class UpdaterStatus extends BaseUpdaterState {
   }
 
   protected getEffectiveAutomaticUpdateMode(): AutomaticUpdateMode {
+    // OrcaNext fork: upstream release installers would overwrite the fork; the orca-update skill updates it.
+    if (process.env.ORCA_ALLOW_UPSTREAM_UPDATES !== '1') {
+      return 'off'
+    }
     const team = this.getTeamUpdatePolicy?.()
     const currentVersion = app.getVersion()
     if (isTeamUpdatesDisabled(team, currentVersion)) {

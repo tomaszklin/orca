@@ -1,0 +1,39 @@
+# Swaps the installed Orca for the OrcaNext build in dist\win-unpacked and relaunches it.
+# Run detached (scheduled task): it kills Orca, and with it the agent that started it.
+param([string]$Source = (Join-Path $PSScriptRoot '..\..\..\dist\win-unpacked'))
+$ErrorActionPreference = 'Stop'
+$target = Join-Path $env:LOCALAPPDATA 'Programs\orca'
+$prev = "$target.prev"
+Start-Transcript (Join-Path $env:LOCALAPPDATA 'OrcaNext-update.log') -Append | Out-Null
+try {
+  $Source = (Resolve-Path $Source).Path
+  if (-not (Test-Path "$Source\Orca.exe")) { throw "No build at $Source" }
+
+  # Same as Orca's own NSIS updater after its grace period: terminate everything running from the install folder.
+  for ($i = 0; $i -lt 30; $i++) {
+    $running = Get-Process | Where-Object { $_.Path -like "$target\*" }
+    if (-not $running) { break }
+    $running | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 1
+  }
+
+  if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
+  Move-Item $target $prev
+  try {
+    robocopy $Source $target /E /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Host
+    if ($LASTEXITCODE -ge 8) { throw "robocopy failed with $LASTEXITCODE" }
+    Copy-Item "$prev\Uninstall Orca.exe" $target -ErrorAction SilentlyContinue
+    Write-Host "Installed $Source -> $target (previous build kept in $prev)"
+  } catch {
+    Write-Host "Install failed, rolling back: $_"
+    if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+    Move-Item $prev $target
+  }
+} catch {
+  Write-Host "Update aborted: $_"
+} finally {
+  # Always give the user an Orca back, new or rolled back; an inherited background flag would start it hidden.
+  Remove-Item Env:ORCA_BACKGROUND_LAUNCH -ErrorAction SilentlyContinue
+  Start-Process (Join-Path $target 'Orca.exe')
+  Stop-Transcript | Out-Null
+}
