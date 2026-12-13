@@ -7,7 +7,11 @@ import {
   type PluginDeclarativeStoredValue
 } from '../../../../../../shared/plugins/declarative/plugin-declarative-messages'
 import type { PluginPanelStateSnapshot } from '../../../../../../shared/plugins/declarative/plugin-declarative-panel-state'
-import type { PluginChatContext } from '../../../../../../shared/plugins/declarative/plugin-chat-context'
+import {
+  readPluginChatMark,
+  type PluginChatContext,
+  type PluginChatMark
+} from '../../../../../../shared/plugins/declarative/plugin-chat-context'
 import { useAppStore } from '@/store/index'
 import { createPluginDeclarativeRetainedMemory } from './plugin-declarative-retained-memory'
 
@@ -43,6 +47,8 @@ export function usePluginDeclarativeState(options: {
   hotReload?: boolean
   /** OrcaNext: the agent chat of a `placement: "chat"` panel. */
   chat?: PluginChatContext
+  /** OrcaNext: the chat panel's title mark changed. */
+  onChatMark?: (mark: PluginChatMark | null) => void
 }): { onGuestEvent: (event: string, payload: unknown) => void } {
   const { panelId, sessionToken, visible, sendToGuest } = options
   const hotReload = options.hotReload === true
@@ -54,12 +60,21 @@ export function usePluginDeclarativeState(options: {
   const [readyDocument, setReadyDocument] = useState<string | null>(null)
   const chat = options.chat
   const chatJson = chat ? JSON.stringify(chat) : null
-  const latest = useRef({ panelId, sessionToken, visible, workspace, sendToGuest, chat })
+  const onChatMark = options.onChatMark
+  const latest = useRef({
+    panelId,
+    sessionToken,
+    visible,
+    workspace,
+    sendToGuest,
+    chat,
+    onChatMark
+  })
   // The workspace each `ui.hydrate` carried, by its id: a guest's write is stored under the
   // workspace its values came from, not the one active when it arrives.
   const [hydrations] = useState(() => ({ next: 0, workspaces: new Map<number, string | null>() }))
   useEffect(() => {
-    latest.current = { panelId, sessionToken, visible, workspace, sendToGuest, chat }
+    latest.current = { panelId, sessionToken, visible, workspace, sendToGuest, chat, onChatMark }
   })
 
   useEffect(() => {
@@ -116,6 +131,16 @@ export function usePluginDeclarativeState(options: {
         const ready = pluginDeclarativeReadyPayloadSchema.safeParse(payload)
         if (ready.success) {
           setReadyDocument(ready.data.document)
+        }
+        return
+      }
+      if (event === PLUGIN_DECLARATIVE_MESSAGES.chatMark) {
+        const mark =
+          typeof payload === 'object' && payload !== null && 'mark' in payload
+            ? readPluginChatMark(payload.mark)
+            : undefined
+        if (mark !== undefined && latest.current.chat) {
+          latest.current.onChatMark?.(mark)
         }
         return
       }

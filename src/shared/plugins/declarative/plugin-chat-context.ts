@@ -52,3 +52,36 @@ export function readPluginChatContext(raw: unknown): PluginChatContext | null {
     workspaceId: typeof raw.workspaceId === 'string' ? raw.workspaceId : null
   }
 }
+
+/** OrcaNext: what a chat panel shows in front of its chat's tab title, sent as `ui.chatMark`. */
+export type PluginChatMark = {
+  /** A plugin icon name. */
+  icon: string
+  tone: (typeof MARK_TONES)[number]
+  /** Its tooltip and accessible name, e.g. `Hold`. */
+  label: string
+}
+
+const MARK_TONES = ['neutral', 'accent', 'success', 'warning', 'danger'] as const
+
+/** Host-side read of a guest's mark: null clears it, anything malformed is ignored (undefined). */
+export function readPluginChatMark(raw: unknown): PluginChatMark | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  if (
+    !isRecord(raw) ||
+    typeof raw.icon !== 'string' ||
+    !/^[a-z0-9-]{1,64}$/.test(raw.icon) ||
+    typeof raw.label !== 'string' ||
+    raw.label.length === 0 ||
+    raw.label.length > 40
+  ) {
+    return undefined
+  }
+  return {
+    icon: raw.icon,
+    tone: MARK_TONES.find((tone) => tone === raw.tone) ?? 'neutral',
+    label: raw.label
+  }
+}

@@ -399,6 +399,8 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
   visibility: "ui.visibility",
   /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
   chat: "ui.chat",
+  /** guest → host, `{ document, mark }`: OrcaNext, the mark a chat panel puts before its chat's title. */
+  chatMark: "ui.chatMark",
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: "ui.persist",
   /** guest → host, `{ document, entries: [{ key, version, value? }] }`: keyed memory atoms changed. */
@@ -442,7 +444,9 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     "placeholder",
     "options",
     "disabled",
-    "onChange"
+    "onChange",
+    "appearance",
+    "tone"
   ],
   Separator: ["orientation"],
   Progress: ["label", "labelHidden", "value"],
@@ -943,16 +947,24 @@ function readPluginChatContext(raw) {
 }
 
 // src/shared/plugins/declarative/runtime/declarative-panel-context.ts
-function createPanelContext(onRetain) {
+function createPanelContext(onRetain, postChatMark) {
   const visibility = hostAtom(true);
   const chat = hostAtom(null);
   const lifetime = new AbortController();
+  let sentMark;
   const context = {
     subscriptions: [],
     signal: lifetime.signal,
     visible: visibility.atom,
     panel: { id: "" },
-    chat: chat.atom
+    chat: chat.atom,
+    setChatMark(mark) {
+      const json = JSON.stringify(mark);
+      if (json !== sentMark) {
+        sentMark = json;
+        postChatMark?.(mark);
+      }
+    }
   };
   let hydratedNow = false;
   let resolve = () => void 0;
@@ -1156,7 +1168,10 @@ function createOrcaDeclarativeRuntime(options) {
   const retention = createMemoryRetention(
     (entries) => post(PLUGIN_DECLARATIVE_MESSAGES.retain, { document: document2, entries })
   );
-  const panel = createPanelContext(retention.start);
+  const panel = createPanelContext(
+    retention.start,
+    (mark) => post(PLUGIN_DECLARATIVE_MESSAGES.chatMark, { document: document2, mark })
+  );
   const { context } = panel;
   let component = null;
   let revision = 0;

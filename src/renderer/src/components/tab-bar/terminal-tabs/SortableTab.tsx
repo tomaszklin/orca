@@ -33,6 +33,7 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
+import { PluginChatTitleMarks } from '../../native-chat/plugin-band/PluginChatTitleMarks'
 
 import {
   LazyNativeChatNamingErrorBlock,
@@ -266,6 +267,7 @@ export default function SortableTab({
         />
       ) : (
         <span className={`${TAB_LABEL_WIDTH_CLASSES} mr-1 ${isBotHome ? 'font-semibold' : ''}`}>
+          <PluginChatTitleMarks sessionId={nativeChat?.sessionId} />
           {titleNode}
         </span>
       )}

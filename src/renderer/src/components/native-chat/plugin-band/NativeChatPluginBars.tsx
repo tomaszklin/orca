@@ -10,6 +10,7 @@ import { usePluginFrameEntry } from '../../plugins/frames/use-plugin-frame-entry
 import { usablePluginFrameGuest } from '../../plugins/frames/plugin-frame-element'
 import { PluginDeclarativePanel } from '../../right-sidebar/plugin-panels/declarative/PluginDeclarativePanel'
 import { useNativeChatTabOwnerWorktreeId } from '../pane/ownership/use-native-chat-tab-owner'
+import { setPluginChatMark } from './plugin-chat-marks'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 
 /** OrcaNext: plugin panels with `placement: "chat"`, drawn above this chat's prompt with the chat as `ctx.chat`. */
@@ -112,6 +113,7 @@ function NativeChatPluginBar({
       onGuestGone={remountGone}
       visible
       chat={chat}
+      onChatMark={(mark) => setPluginChatMark(chat.sessionId, panel.pluginKey, mark)}
     />
   )
 }

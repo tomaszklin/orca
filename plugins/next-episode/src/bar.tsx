@@ -2,7 +2,7 @@
 // status (the agent's, or one the user picks) and context fill, and in Divide workspaces the pending
 // Perforce changes and the Unreal Editor.
 import { atom, Box, Button, plugin, Progress, read, Row, Select, set, Text } from 'orca'
-import type { Atom, IconName, ReadonlyAtom } from 'orca'
+import type { Atom, ChatMark, IconName, ReadonlyAtom } from 'orca'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type Chat = {
@@ -58,12 +58,16 @@ let chat: ReadonlyAtom<Chat | null> | null = null
 // One guest per chat, so one kept pick per session.
 let pick: Atom<Pick | null> = atom<Pick | null>(null)
 let lastAgentStatus: Chat['status'] | undefined
+// Orca keeps the agent's own state on the tab; the title mark shows only your pick.
+let setChatMark: (mark: ChatMark | null) => void = () => undefined
 
 export function setup(ctx: {
   chat?: ReadonlyAtom<Chat | null>
+  setChatMark?: (mark: ChatMark | null) => void
   subscriptions: { dispose(): void }[]
 }) {
   chat = ctx.chat ?? null
+  setChatMark = ctx.setChatMark ?? setChatMark
   const sessionId = chat ? read(chat)?.sessionId : undefined
   if (sessionId) {
     pick = atom<Pick | null>(`status:${sessionId}`, null, { persist: 'plugin' })
@@ -123,6 +127,7 @@ export default function Bar() {
   endPickOnNewTurn(current?.status ?? null)
   const agentStatus = current?.status ?? 'done'
   const picked = read(pick)
+  setChatMark(picked ? { ...STATUS[picked] } : null)
   const percent = current?.context?.percentage
   return (
     <Row justify="between" gap="sm">
