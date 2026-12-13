@@ -115,7 +115,7 @@ class OrcaVoiceBackgroundModule : Module() {
      * started one from it: it becomes the remotes' current one.
      */
     Function("selectRemoteSession") { paneKey: String, show: Boolean ->
-      val from = if (show) "Wiadomość" else "Czytnik"
+      val from = if (show) "Wiadomość" else RemoteHub.FROM_READER
       appContext.reactContext?.let { RemoteHub.follow(it, paneKey, from, quiet = !show) }
       Unit
     }

@@ -8,6 +8,7 @@ import {
   type HostClient
 } from './car-sessions'
 import { readerLanguage } from './reader-words'
+import { pauseAfter } from './voice-router-words'
 import type { RouterProject } from './voice-router-request'
 
 // Orca Voice fork: a session the router starts (owner, 2026-12-01): "PrivateChat, nowa sesja, …".
@@ -24,11 +25,12 @@ const WORDS = {
       title ? `nową sesję „${title}” w ${project}` : `nową sesję w ${project}`,
     created: (session: string) => `Utworzyłem ${session}. Powiedz pierwszą wiadomość.`,
     askFirst: (session: string) => `Założę ${session}. Jaka ma być pierwsza wiadomość?`,
-    sent: (session: string, text: string) => `Utworzyłem ${session} i wysłałem: ${text}`,
+    sent: (session: string, text: string) =>
+      `${pauseAfter(`Utworzyłem ${session} i wysłałem`)}${text}`,
     notSent: (session: string, reason: string, text: string) =>
-      `Utworzyłem ${session}, ale nie wysłałem. ${reason} Treść: ${text}`,
+      `Utworzyłem ${session}, ale nie wysłałem. ${pauseAfter(reason)}Treść: ${text}`,
     notCreated: (project: string, reason: string) => `Nie utworzyłem sesji w ${project}. ${reason}`,
-    text: (text: string) => ` Treść: ${text}`,
+    text: (text: string) => `\n\nTreść: ${text}`,
     // The phone may not rename a chat itself; the chat does it with Orca's command.
     rename: (title: string) =>
       `Nadaj temu czatowi nazwę „${title}” poleceniem orca chat rename i nie wspominaj o tym w odpowiedzi.`
@@ -39,12 +41,12 @@ const WORDS = {
       title ? `the new session "${title}" in ${project}` : `a new session in ${project}`,
     created: (session: string) => `Created ${session}. Say the first message.`,
     askFirst: (session: string) => `I'll start ${session}. What's the first message?`,
-    sent: (session: string, text: string) => `Created ${session}, sent: ${text}`,
+    sent: (session: string, text: string) => `${pauseAfter(`Created ${session}, sent`)}${text}`,
     notSent: (session: string, reason: string, text: string) =>
-      `Created ${session}, but not sent. ${reason} Text: ${text}`,
+      `Created ${session}, but not sent. ${pauseAfter(reason)}Text: ${text}`,
     notCreated: (project: string, reason: string) =>
       `No session was created in ${project}. ${reason}`,
-    text: (text: string) => ` Text: ${text}`,
+    text: (text: string) => `\n\nText: ${text}`,
     rename: (title: string) =>
       `Name this chat "${title}" with orca chat rename, and don't mention it in your reply.`
   }

@@ -25,6 +25,15 @@ internal object RemoteVoice {
     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
     .build()
 
+  // A blank line in what is said: the session's name and the message ran together when only a colon
+  // stood between them (owner, 2026-12-13).
+  private const val PAUSE_MS = 600L
+  private val PAUSE = Regex("\\n\\s*\\n")
+
+  /** [sentence], ended, then the pause [say] makes before what follows. */
+  fun pauseAfter(sentence: String): String =
+    sentence.trimEnd(' ', '.', ',', ':', ';', '!', '?', '…').let { if (it.isEmpty()) "\n\n" else "$it.\n\n" }
+
   private val afterSpeech = mutableMapOf<String, () -> Unit>()
   private var utterances = 0
 
@@ -43,8 +52,8 @@ internal object RemoteVoice {
       val id = "remote-voice-${++utterances}"
       if (then != null) afterSpeech[id] = then
       // A sleeping headset would cut off the start (AudioWarmup).
-      if (AudioWarmup.needed(context)) AudioWarmup.play(SPEECH_ATTRIBUTES) { engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) }
-      else engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+      if (AudioWarmup.needed(context)) AudioWarmup.play(SPEECH_ATTRIBUTES) { speakWithPauses(engine, text, id) }
+      else speakWithPauses(engine, text, id)
       return
     }
     pending = text to then
@@ -82,6 +91,17 @@ internal object RemoteVoice {
         pending?.let { (waiting, after) -> say(context, waiting, after) }
         pending = null
       }
+    }
+  }
+
+  // Each part after a blank line follows a short silence; [id], which [say]'s callback waits for, is
+  // the last part's.
+  private fun speakWithPauses(engine: TextToSpeech, text: String, id: String) {
+    val parts = text.split(PAUSE).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }
+    parts.forEachIndexed { index, part ->
+      if (index > 0) engine.playSilentUtterance(PAUSE_MS, TextToSpeech.QUEUE_ADD, "$id-pause-$index")
+      val queue = if (index == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
+      engine.speak(part, queue, null, if (index == parts.lastIndex) id else "$id-part-$index")
     }
   }
 }

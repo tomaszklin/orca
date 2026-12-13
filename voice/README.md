@@ -2028,8 +2028,14 @@ GitHuba. Baza forka przeszła z `v1.4.265` na `v1.4.282` (kopia gałęzi: `voice
     Wysłanie do czatu Orki (`agentSession.send` i `queuedMessageSend`, id sesji w kopercie) oraz
     Enter albo polecenie w terminalu agenta przestawiają sesję. Pasującą sesję skrypt szuka na liście
     sesji pilotów.
-  - Przycisk Read przestawia sesję czytanej wiadomości. Szuka jej po treści wśród wiadomości, które
+  - Przycisk Read przestawia sesję czytanej wiadomości. Szuka jej po treści wiadomości, które
     obsłużyło czytanie automatyczne. Starej wiadomości, której tam nie ma, nie znajdzie.
+- Czytanie wygrywa z wysłaniem (prośba właściciela, 2026-12-13). Wypowiedź idzie do sesji chwilę po
+  nagraniu, a przez router nawet do 150 s później. Jeśli w tym czasie czytnik zaczął wiadomość innej
+  sesji, wysłanie już nie przestawia bieżącej sesji (`RemoteHub.follow`, `spokeAt` i `readAt`). Wcześniej
+  „Tak, wrzuć” poszło do sesji poprzedniej wypowiedzi, choć właściciel słyszał już inną.
+- Pauza w głosie pilotów: pusta linia w tekście daje 600 ms ciszy (`RemoteVoice`). „Wysłałem do
+  <sesja>.” i treść nie zlewają się już w jedno, jak przy dwukropku (2026-12-13).
 
 ## Aktualizacja pobiera się sama, wersja na pierwszym ekranie ustawień (build 144, 2026-11-30)
 

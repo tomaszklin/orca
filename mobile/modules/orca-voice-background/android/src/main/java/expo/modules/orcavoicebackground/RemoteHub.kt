@@ -3,6 +3,7 @@ package expo.modules.orcavoicebackground
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import java.util.Locale
 
@@ -143,6 +144,16 @@ object RemoteHub {
   @Volatile var selectedKey: String? = null
     private set
 
+  /** The reader making a session current ([follow]'s from). */
+  const val FROM_READER = "Czytnik"
+
+  // A reply is sent a moment after the owner spoke it, or up to the router's 150 s later.
+  private const val SPOKEN_SEND_MS = 150_000L
+
+  // When the reader last started a message, and when the owner last finished speaking a reply.
+  private var readAt = 0L
+  @Volatile var spokeAt = 0L
+
   /** The session the watch shows, which the Puck and the headset then reply to. */
   fun select(paneKey: String) {
     selectedKey = paneKey
@@ -154,8 +165,19 @@ object RemoteHub {
    * the watch or the headset goes there. A router stays out: it picks its own target, whose answer
    * then moves the selection when it is read. [quiet]: the watch takes it without restarting its
    * player (its title then stays), as a restart would hold up speech; a sent message shows it.
+   *
+   * A message the reader started after the owner spoke wins over the sending of those words, which
+   * comes a moment later (owner, 2026-12-13: "Tak, wrzuć" went to the session the words before it
+   * were sent to, not to the one just read).
    */
   fun follow(context: Context, paneKey: String, from: String, quiet: Boolean) {
+    val now = SystemClock.elapsedRealtime()
+    if (from == FROM_READER) {
+      readAt = now
+    } else if (paneKey != selectedKey && spokeAt > 0 && spokeAt < readAt && now - spokeAt < SPOKEN_SEND_MS) {
+      log(context, "$from → stays on the session read after the owner spoke")
+      return
+    }
     if (paneKey == selectedKey) return
     val session = choices().firstOrNull { it.paneKey == paneKey } ?: return
     if (session.router) return

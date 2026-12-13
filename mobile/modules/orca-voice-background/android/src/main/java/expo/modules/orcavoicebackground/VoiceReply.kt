@@ -385,6 +385,7 @@ object VoiceReply {
       recognizer?.destroy()
       recognizer = null
       RemoteHub.log(context, "Voice: ${text ?: error ?: "nothing heard"}")
+      if (text != null) RemoteHub.spokeAt = SystemClock.elapsedRealtime()
       // The end tone, still in the call channel, then speech in the normal one.
       if (!wasRecording || text != null) tone(END_TONE)
       main.postDelayed({
@@ -409,8 +410,8 @@ object VoiceReply {
             val said = when {
               // JS says where the words went and what was sent.
               to.router || routedByWord -> message
-              ok -> "Wysłałem do ${to.title}: $text"
-              else -> "Nie wysłałem do ${to.title}. $message Treść: $text"
+              ok -> "${RemoteVoice.pauseAfter("Wysłałem do ${to.title}")}$text"
+              else -> "Nie wysłałem do ${to.title}. ${RemoteVoice.pauseAfter(message)}Treść: $text"
             }
             RemoteHub.say(context, said) { done(context) }
           }
