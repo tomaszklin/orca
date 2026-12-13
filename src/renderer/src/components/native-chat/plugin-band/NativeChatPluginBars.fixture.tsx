@@ -11,10 +11,27 @@ const bar: PluginDeclarativeNode = {
   children: [
     {
       type: 'Row',
-      props: { gap: 'md' },
+      props: { gap: 'md', align: 'center' },
       children: [
         { type: 'Badge', props: { tone: 'accent' }, children: ['Working'] },
-        { type: 'Text', props: { size: 'xs', tone: 'warning' }, children: ['■■■■□ 74%'] }
+        {
+          type: 'Row',
+          props: { gap: 'sm', align: 'center' },
+          children: [
+            {
+              type: 'Box',
+              props: { width: 72, direction: 'column' },
+              children: [
+                {
+                  type: 'Progress',
+                  props: { label: 'Context used', labelHidden: true, value: 74 },
+                  children: []
+                }
+              ]
+            },
+            { type: 'Text', props: { size: 'xs', tone: 'warning' }, children: ['74%'] }
+          ]
+        }
       ]
     },
     {

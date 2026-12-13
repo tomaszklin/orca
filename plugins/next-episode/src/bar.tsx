@@ -1,6 +1,6 @@
 // The bar above every agent chat's prompt (`placement: "chat"`, an OrcaNext fork feature): this chat's
 // status and context fill, and in Divide workspaces the pending Perforce changes and the Unreal Editor.
-import { atom, Badge, Button, plugin, read, Row, set, Text } from 'orca'
+import { atom, Badge, Box, Button, plugin, Progress, read, Row, set, Text } from 'orca'
 import type { ReadonlyAtom } from 'orca'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
@@ -60,11 +60,6 @@ export function setup(ctx: {
     .catch(() => undefined)
 }
 
-function cells(percent: number): string {
-  const filled = Math.min(5, Math.max(0, Math.round(percent / 20)))
-  return '■'.repeat(filled) + '□'.repeat(5 - filled)
-}
-
 function contextTone(percent: number): Tone {
   return percent >= ALARM ? 'danger' : percent >= WARN ? 'warning' : 'neutral'
 }
@@ -76,12 +71,21 @@ export default function Bar() {
   const percent = current?.context?.percentage
   return (
     <Row justify="between" gap="sm">
-      <Row gap="md">
+      <Row gap="md" align="center">
         <Badge tone={status.tone}>{status.label}</Badge>
         {percent === undefined ? null : (
-          <Text size="xs" tone={contextTone(percent)}>
-            {`${cells(percent)} ${current?.context?.estimated ? '~' : ''}${percent}%`}
-          </Text>
+          <Row gap="sm" align="center">
+            <Box width={72} direction="column">
+              <Progress
+                label="Context used"
+                labelHidden
+                value={Math.min(100, Math.max(0, percent))}
+              />
+            </Box>
+            <Text size="xs" tone={contextTone(percent)}>
+              {`${current?.context?.estimated ? '~' : ''}${percent}%`}
+            </Text>
+          </Row>
         )}
       </Row>
       {inDivide ? (
