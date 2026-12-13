@@ -19,6 +19,8 @@ import { agentRowDisplayDotState as getAgentDotState } from '../../../../../../s
 import { getAgentRowPrimaryText } from '../../../../../../shared/agent-status/presentation/agent-row-primary-text'
 import { useAgentRowConversationNaming } from '@/components/dashboard/rows/use-agent-row-conversation-name'
 import { ForkMarkedName } from '@/components/native-chat/fork/ForkMarkedName'
+import { PluginChatTitleMarks } from '@/components/native-chat/plugin-band/PluginChatTitleMarks'
+import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 import { forkMarkedNameText } from '@/components/native-chat/fork/fork-marked-name-text'
 import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
 import CacheTimer, { usePromptCacheCountdownForPane } from './CacheTimer'
@@ -226,6 +228,9 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       className={cn('min-w-0 flex-1 truncate', modelChip && AGENT_ROW_TITLE_BESIDE_MODEL_CHIP)}
       title={sendTargetDisabledReason ? undefined : rowTitle}
     >
+      {agent.rowSource === 'subagent' ? null : (
+        <PluginChatTitleMarks sessionId={chatPaneKeySessionId(agent.paneKey) ?? undefined} />
+      )}
       <span className={leadClassName}>{shownNode(leadingText)}</span>
       {trailingText && (
         <span className={highlighted ? 'text-foreground/80' : 'text-muted-foreground'}>
