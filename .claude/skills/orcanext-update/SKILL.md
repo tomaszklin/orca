@@ -25,6 +25,8 @@ git merge --no-edit upstream/main
 - Fork patches to re-check after every merge:
   - `src/main/updater/lifecycle/updater-status.ts` (`upstreamUpdatesBlocked`) and `updater-download-install.ts`: automatic updates `off`, downloads and installs refused (an upstream installer would overwrite the fork); `config/vitest.config.ts` sets `ORCA_ALLOW_UPSTREAM_UPDATES=1` so upstream's updater tests still run.
   - `config/scripts/native-build/windows/initialize-windows-native-toolchain.mjs`: VS 2026 reports `VSCMD_VER=18.0`.
+  - Perforce: `isPerforceRoot` (`src/main/perforce/`) must still guard `repo-detection.ts` (both inspect functions), `reopen-project-as-folder.ts`, `local-repo-registration.ts` and `runtime-repository-command-surface.ts`; `lazy-folder-repo-git-upgrade.ts` still starts `demotePerforceGitProjects`. `pnpm test src/main/perforce/perforce-root.test.ts` must pass.
+  - Host API 1.11 `workspace.decorate` (fork-only, used by `plugins/perforce`): spec in `plugin-host-api-workspace-decoration.ts`; if upstream ships its own 1.11, move the fork's method to the next minor and regenerate (`pnpm generate:plugin-schemas`, `generate:plugin-author-typings`, `generate:plugin-authoring-skill-references`). The renderer side is `pluginSubtitle` in `use-worktree-card-review-details.ts` and the `FolderPath` card part.
 
 ## 3. Build (Bash, run in background, takes a long time)
 
@@ -38,6 +40,7 @@ pnpm build:unpack
 
 - Success = `dist/win-unpacked/Orca.exe` rebuilt now. Build or typecheck fails after the merge: fix it (it's usually a merge result), rebuild. Never restart Orca on a failed build.
 - Never launch `dist/` directly: it shares `%APPDATA%\orca` with the running Orca.
+- Other sessions often work in this checkout with uncommitted changes; a build here would ship them. Build from the clean worktree instead: `git worktree add --detach D:/Projects/OrcaNext-build <commit>` (or `git -C D:/Projects/OrcaNext-build checkout --detach <commit>`), build there, and pass `-Source D:\Projects\OrcaNext-build\dist\win-unpacked` (and `-PluginDir D:\Projects\OrcaNext-build\plugins\next-episode` when the plugin needs the new build) to the install script. Run generators there too: they read the whole tree.
 
 ## 4. Push
 
