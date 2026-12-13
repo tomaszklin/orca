@@ -7,6 +7,8 @@
 // A message never needs escaping: only the first "Orka" after the opening one closes the command, and
 // any later "Orka" belongs to the message. Inside the command, a project called Orka works when said
 // twice in a row ("w projekcie Orka, Orka, napraw…": the last of the run closes) or at the very end.
+// An "Orka" that is part of a listed name ("w projekcie Orka Next" for OrcaNext) closes nothing: that
+// cut the project's name off the command and the router asked which project (owner, 2026-12-13).
 
 export type WakeWordParts = {
   /** For the router: the words between the opening "Orka" and the closing one, or to the end. */
@@ -26,6 +28,14 @@ function isWakeWord(token: string): boolean {
   return WAKE_WORD.test(token.replace(EDGE_MARKS, ''))
 }
 
+/** A name as speech may give it: no case, spaces or marks, and every Orka spelled Orca. */
+function nameKey(text: string): string {
+  return text
+    .toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, '')
+    .replace(/or[ck][ao]/g, 'orca')
+}
+
 function trimmed(text: string): string {
   return text.replace(LEADING, '').replace(TRAILING, '')
 }
@@ -36,8 +46,11 @@ function messageText(text: string): string {
   return rest.charAt(0).toLocaleUpperCase() + rest.slice(1)
 }
 
-/** The command and the message of words that start with "Orka"; null for any other words. */
-export function splitWakeWord(text: string): WakeWordParts | null {
+/**
+ * The command and the message of words that start with "Orka"; null for any other words. `names`:
+ * the projects and sessions the owner may name, so that an "Orka" inside one stays part of it.
+ */
+export function splitWakeWord(text: string, names: readonly string[] = []): WakeWordParts | null {
   const tokens = [...text.matchAll(/\S+/g)].map((match) => ({
     word: match[0],
     start: match.index ?? 0,
@@ -46,13 +59,31 @@ export function splitWakeWord(text: string): WakeWordParts | null {
   if (tokens.length === 0 || !isWakeWord(tokens[0].word)) {
     return null
   }
+  const keys = new Set(names.map(nameKey).filter((key) => key !== nameKey('Orca')))
+  // Up to three words around the one at `at`, past the opening word, that together give a name.
+  const inName = (at: number): boolean => {
+    for (let first = Math.max(1, at - 2); first <= at; first += 1) {
+      for (
+        let last = Math.max(at, first + 1);
+        last <= Math.min(first + 2, tokens.length - 1);
+        last += 1
+      ) {
+        const words = tokens.slice(first, last + 1).map(({ word }) => word)
+        if (keys.has(nameKey(words.join('')))) {
+          return true
+        }
+      }
+    }
+    return false
+  }
+  const closes = (at: number): boolean => isWakeWord(tokens[at].word) && !inName(at)
   const opened = tokens[0].end
   for (let at = 1; at < tokens.length; at += 1) {
-    if (!isWakeWord(tokens[at].word)) {
+    if (!closes(at)) {
       continue
     }
     let closing = at
-    while (closing + 1 < tokens.length && isWakeWord(tokens[closing + 1].word)) {
+    while (closing + 1 < tokens.length && closes(closing + 1)) {
       closing += 1
     }
     const after = text.slice(tokens[closing].end)

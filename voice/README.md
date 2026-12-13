@@ -1697,7 +1697,9 @@ przełączania sesji na zegarku czy Pucku.
   dzieli słowa sam (`voice-router-wake-word.ts`); router widzi tylko polecenie i wie, że wiadomość
   będzie. Cudzysłowów nie trzeba: zamyka tylko pierwsze „Orka” po otwierającym, a każde dalsze należy
   do wiadomości. Projekt o nazwie Orka w poleceniu: dwa razy z rzędu („w projekcie Orka, Orka, …”,
-  zamyka ostatnie) albo na samym końcu; odmiany („w Orce”, „do Orki”) niczego nie zamykają. Po `stop`,
+  zamyka ostatnie) albo na samym końcu; odmiany („w Orce”, „do Orki”) niczego nie zamykają. „Orka” w
+  nazwie projektu z listy („w projekcie Orka Next” dla OrcaNext) też niczego nie zamyka: wcześniej
+  telefon uciął tam nazwę i router pytał, w którym projekcie (2026-12-13). Po `stop`,
   `effort` i `model` wiadomość idzie do tej samej sesji; przy innych akcjach telefon mówi, że jej nie
   wysłał. Odpowiedź na pytanie routera (do 2 minut) i „tak” albo „nie” przy zamykaniu i zgodach idą do
   routera bez „Orka”. Bez czatu routera słowa z „Orka” nie idą nigdzie, telefon to mówi. Router bierze

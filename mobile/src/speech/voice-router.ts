@@ -283,8 +283,10 @@ export async function routeFromVoice(
   routerPane: string,
   spoken: string
 ): Promise<void> {
-  // Words for the router may open with "Orka" too, and then close the command with it.
-  const parts = splitWakeWord(spoken) ?? { command: spoken, message: null }
+  // Words for the router may open with "Orka" too, and then close the command with it. An "Orka" in
+  // a project's name ("Orka Next") does not close it.
+  const names = [...projects.map(({ name }) => name), ...candidates.map(({ project }) => project)]
+  const parts = splitWakeWord(spoken, names) ?? { command: spoken, message: null }
   const outcome =
     !parts.command && parts.message === null
       ? { ok: false, said: words().nothingAfterWord }

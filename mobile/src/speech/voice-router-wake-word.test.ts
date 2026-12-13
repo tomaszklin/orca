@@ -54,6 +54,28 @@ describe('splitWakeWord', () => {
     })
   })
 
+  it('keeps an Orka that is part of a listed name in the command', () => {
+    const names = ['OrcaNext', 'Orca', 'Random', 'Divide_1']
+    // The owner's words on 2026-12-13: "Orka Next" was cut off as a closing word.
+    expect(
+      splitWakeWord('Orka stwórz sesję w projekcie Orka Next. Napisz plan wydania.', names)
+    ).toEqual({ command: 'stwórz sesję w projekcie Orka Next. Napisz plan wydania', message: null })
+    expect(
+      splitWakeWord('Orka, nowa sesja w orca next, Orka, napisz plan wydania.', names)
+    ).toEqual({ command: 'nowa sesja w orca next', message: 'Napisz plan wydania.' })
+    expect(splitWakeWord('Orka nowa sesja w projekcie Orka, Orka, napraw czytnik.', names)).toEqual(
+      {
+        command: 'nowa sesja w projekcie Orka',
+        message: 'Napraw czytnik.'
+      }
+    )
+    // Without the list, the same words still split at the first Orka.
+    expect(splitWakeWord('Orka nowa sesja w Orka Next, Orka, napisz plan.')).toEqual({
+      command: 'nowa sesja w',
+      message: 'Next, Orka, napisz plan.'
+    })
+  })
+
   it('gives the router all the words after Orka said twice at the start', () => {
     expect(splitWakeWord('Orka, Orka, co się dzieje?')).toEqual({
       command: 'co się dzieje',
