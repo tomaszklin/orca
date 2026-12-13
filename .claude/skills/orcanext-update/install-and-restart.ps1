@@ -50,6 +50,7 @@ try {
 } finally {
   # Always give the user an Orca back, new or rolled back; an inherited background flag would start it hidden.
   Remove-Item Env:ORCA_BACKGROUND_LAUNCH -ErrorAction SilentlyContinue
-  Start-Process (Join-Path $target 'Orca.exe')
+  # Through Explorer: started from here, Orca would keep this headless console (and the task) alive.
+  Start-Process explorer.exe -ArgumentList ('"' + (Join-Path $target 'Orca.exe') + '"')
   Stop-Transcript | Out-Null
 }

@@ -50,7 +50,9 @@ Tell the user in a few sentences: how many upstream commits came in, the notable
 ```powershell
 $ps1 = (Resolve-Path .claude/skills/orcanext-update/install-and-restart.ps1).Path
 $action = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$ps1`""
-Register-ScheduledTask -TaskName 'OrcaNext-update' -Action $action -Force | Out-Null
+# Parallel: an older install's instance may still count as running.
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances Parallel -ExecutionTimeLimit ([TimeSpan]::Zero)
+Register-ScheduledTask -TaskName 'OrcaNext-update' -Action $action -Settings $settings -Force | Out-Null
 Start-ScheduledTask -TaskName 'OrcaNext-update'
 ```
 
