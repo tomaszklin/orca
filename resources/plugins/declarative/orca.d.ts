@@ -70,6 +70,20 @@ declare module 'orca' {
     /** True while the person can see the panel. */
     visible: ReadonlyAtom<boolean>
     panel: { id: string }
+    /** OrcaNext: the agent chat a `placement: "chat"` panel sits in; null in the sidebar. */
+    chat: ReadonlyAtom<ChatContext | null>
+  }
+  /** OrcaNext: one agent chat, as a `placement: "chat"` panel sees it. */
+  export type ChatContext = {
+    sessionId: string
+    /** e.g. `claude` or `codex` */
+    agent: string
+    /** null until Orca has heard a status from the agent. */
+    status: 'working' | 'blocked' | 'waiting' | 'done' | null
+    /** null while the agent has reported no context use yet. */
+    /** `usedTokens` and `windowTokens` are null when the agent states only a percentage. */
+    context: { usedTokens: number | null; windowTokens: number | null; percentage: number; estimated: boolean } | null
+    workspaceId: string | null
   }
   /** Runs once, after persisted atoms load and before the first render. */
   export type PanelSetup = (ctx: PanelContext) => void | (() => void)

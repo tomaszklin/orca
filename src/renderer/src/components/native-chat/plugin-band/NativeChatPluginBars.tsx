@@ -1,0 +1,102 @@
+import { useMemo } from 'react'
+import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
+import type { PluginChatContext } from '../../../../../shared/plugins/declarative/plugin-chat-context'
+import { useAppStore } from '@/store/index'
+import {
+  usePluginPanels,
+  type ActivePluginPanel
+} from '@/store/plugins/catalog/plugin-contribution-catalog'
+import { usePluginFrameEntry } from '../../plugins/frames/use-plugin-frame-entry'
+import { usablePluginFrameGuest } from '../../plugins/frames/plugin-frame-element'
+import { PluginDeclarativePanel } from '../../right-sidebar/plugin-panels/declarative/PluginDeclarativePanel'
+import { useNativeChatTabOwnerWorktreeId } from '../pane/ownership/use-native-chat-tab-owner'
+import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
+
+/** OrcaNext: plugin panels with `placement: "chat"`, drawn above this chat's prompt with the chat as `ctx.chat`. */
+export function NativeChatPluginBars({
+  sessionId,
+  agent,
+  tabId,
+  transport
+}: {
+  sessionId: string
+  agent: string
+  tabId: string
+  transport: NativeChatStructuredComposerTransport | undefined
+}): React.JSX.Element | null {
+  const pluginSystemEnabled = useAppStore((s) => s.settings?.pluginSystemEnabled === true)
+  const panels = usePluginPanels()
+  const bars = useMemo(
+    () => (pluginSystemEnabled ? panels.filter((panel) => panel.placement === 'chat') : []),
+    [panels, pluginSystemEnabled]
+  )
+  const status = useAppStore(
+    (s) => s.agentStatusByPaneKey.get(chatPaneKey(sessionId))?.state ?? null
+  )
+  const workspaceId = useNativeChatTabOwnerWorktreeId(tabId)
+  const usage = transport?.contextUsage ?? null
+  const chat = useMemo<PluginChatContext>(
+    () => ({
+      sessionId,
+      agent,
+      status,
+      context: usage
+        ? {
+            usedTokens: usage.usedTokens,
+            windowTokens: usage.windowTokens,
+            percentage: usage.percentage,
+            estimated: usage.estimated
+          }
+        : null,
+      workspaceId
+    }),
+    [agent, sessionId, status, usage, workspaceId]
+  )
+  if (bars.length === 0) {
+    return null
+  }
+  return (
+    <div className="flex flex-col">
+      {bars.map((panel) => (
+        <NativeChatPluginBar key={panel.tabKey} panel={panel} chat={chat} />
+      ))}
+    </div>
+  )
+}
+
+function NativeChatPluginBar({
+  panel,
+  chat
+}: {
+  panel: ActivePluginPanel
+  chat: PluginChatContext
+}): React.JSX.Element | null {
+  const { entry, markUnresponsive, remountGone } = usePluginFrameEntry(
+    'panel',
+    panel.pluginKey,
+    panel.id
+  )
+  const guest = usablePluginFrameGuest(entry.status === 'ready' ? entry.guest : undefined)
+  if (entry.status !== 'ready' || entry.ui !== 'components' || !guest) {
+    return null
+  }
+  // One guest per chat: the same bar in two chats must not share its page or its draw report.
+  const barKey = `${panel.tabKey}:chat:${chat.sessionId}`
+  const frameKey = `${barKey}:${entry.revision}`
+  return (
+    <PluginDeclarativePanel
+      key={guest.dev ? `${barKey}:dev` : frameKey}
+      tabKey={barKey}
+      hotReload={guest.dev === true}
+      panelId={panel.id}
+      title={panel.title}
+      guest={guest}
+      frameKey={frameKey}
+      sessionToken={entry.sessionToken}
+      onUnresponsive={markUnresponsive}
+      onGuestGone={remountGone}
+      visible
+      chat={chat}
+    />
+  )
+}

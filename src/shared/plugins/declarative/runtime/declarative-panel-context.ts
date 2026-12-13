@@ -1,6 +1,7 @@
 import { hostAtom, hydrateAtoms } from './declarative-atoms'
 import { readHostMessage, readStoredValues } from './declarative-host-messages'
 import type { OrcaPanelContext } from './declarative-runtime-types'
+import { readPluginChatContext, type PluginChatContext } from '../plugin-chat-context'
 
 /**
  * The `setup(ctx)` context, and hydration: panel id, visibility and persisted atoms from Orca.
@@ -8,12 +9,14 @@ import type { OrcaPanelContext } from './declarative-runtime-types'
  */
 export function createPanelContext(onRetain?: () => void) {
   const visibility = hostAtom(true)
+  const chat = hostAtom<PluginChatContext | null>(null)
   const lifetime = new AbortController()
   const context: OrcaPanelContext = {
     subscriptions: [],
     signal: lifetime.signal,
     visible: visibility.atom,
-    panel: { id: '' }
+    panel: { id: '' },
+    chat: chat.atom
   }
   let hydratedNow = false
   let resolve: () => void = () => undefined
@@ -31,12 +34,20 @@ export function createPanelContext(onRetain?: () => void) {
     }
   }
 
+  function setChat(payload: unknown): void {
+    const message = readHostMessage(payload)
+    if (message.chat !== undefined) {
+      chat.set(readPluginChatContext(message.chat))
+    }
+  }
+
   return {
     context,
     hydrated,
     isHydrated: () => hydratedNow,
     markHydrated: () => resolve(),
     setVisibility,
+    setChat,
     /** `ui.hydrate`: on boot, and again with the new workspace's values after a switch. */
     hydrate(payload: unknown): void {
       const message = readHostMessage(payload)
@@ -44,6 +55,7 @@ export function createPanelContext(onRetain?: () => void) {
         context.panel = { id: message.panelId }
       }
       setVisibility(payload)
+      setChat(payload)
       for (const scope of ['plugin', 'workspace', 'memory'] as const) {
         const values = readStoredValues(message[scope])
         if (values) {

@@ -203,6 +203,7 @@ export function createOrcaDeclarativeRuntime(options: OrcaRuntimeOptions): OrcaD
         bridge.on(PLUGIN_DECLARATIVE_MESSAGES.ack, acknowledge),
         bridge.on(PLUGIN_DECLARATIVE_MESSAGES.hydrate, hydrate),
         bridge.on(PLUGIN_DECLARATIVE_MESSAGES.visibility, panel.setVisibility),
+        bridge.on(PLUGIN_DECLARATIVE_MESSAGES.chat, panel.setChat),
         ...actSnapshotSubscriptions(bridge.on.bind(bridge), document),
         bridge.on('theme', (payload) => {
           const { colorScheme } = readHostMessage(payload)

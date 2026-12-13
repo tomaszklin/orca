@@ -1,3 +1,4 @@
+import type { PluginChatContext } from './plugin-chat-context'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { PLUGIN_STORAGE_VALUE_MAX_BYTES } from '../workers/plugin-host-api-storage-schemas'
@@ -197,4 +198,6 @@ export type PluginDeclarativeHydratePayload = {
   retain?: true
   /** Names this hydrate; the guest's later `ui.persist` posts echo it until the next one. */
   hydration?: number
+  /** OrcaNext: the agent chat of a `placement: "chat"` panel. */
+  chat?: PluginChatContext
 }

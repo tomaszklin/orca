@@ -7,6 +7,7 @@ import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import { NativeChatDockStandaloneJoinedCardSlot } from './native-chat-dock-joined-card'
 import { NativeChatPluginBand } from '../../plugin-band/NativeChatPluginBand'
+import { NativeChatPluginBars } from '../../plugin-band/NativeChatPluginBars'
 
 type ComposerProps = Parameters<typeof NativeChatComposer>[0]
 
@@ -55,6 +56,14 @@ export function NativeChatStructuredDockFooter({
           target={pane.target}
           sessionId={pane.sessionId}
           redrawKey={messages.length}
+        />
+      )}
+      {composerShown && (
+        <NativeChatPluginBars
+          sessionId={pane.sessionId}
+          agent={pane.agent}
+          tabId={pane.tabId}
+          transport={transport}
         />
       )}
       {composerShown ? (

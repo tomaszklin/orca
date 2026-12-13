@@ -7,6 +7,7 @@ import {
   pluginFieldDoc,
   PLUGIN_PANEL_PATH_ICON_SINCE,
   PLUGIN_PANEL_WHEN_HIDDEN_SINCE,
+  PLUGIN_PANEL_PLACEMENT_SINCE,
   PLUGIN_PANEL_UI_SINCE,
   PLUGIN_SCHEMA_SINCE_V1,
   PLUGIN_SOURCE_MODULES_SINCE
@@ -106,6 +107,9 @@ export const PLUGIN_PANEL_UI_KINDS = ['html', 'components'] as const
 export type PluginPanelUi = (typeof PLUGIN_PANEL_UI_KINDS)[number]
 /** What happens to a panel page while it is hidden; an enum so a later mode is additive. */
 export const PLUGIN_PANEL_WHEN_HIDDEN = ['close', 'keep'] as const
+/** Where a panel shows; `chat` is the OrcaNext fork's bar above each agent chat's prompt. */
+export const PLUGIN_PANEL_PLACEMENTS = ['sidebar', 'chat'] as const
+export type PluginPanelPlacement = (typeof PLUGIN_PANEL_PLACEMENTS)[number]
 const COMPONENTS_PANEL_ENTRY = /\.(?:m?js|tsx?|mts|jsx)$/i
 
 /** A built-in icon name, or (format 2) one inline SVG path drawn in the theme color. */
@@ -162,12 +166,26 @@ export const pluginPanelContributionSchema = z
           PLUGIN_PANEL_WHEN_HIDDEN_SINCE,
           ['keep']
         )
+      ),
+    placement: z
+      .enum(PLUGIN_PANEL_PLACEMENTS)
+      .optional()
+      .meta(
+        pluginFieldDoc(
+          'Where Orca shows the panel. `sidebar` (default) is a tab in the right sidebar. `chat` draws a `components` panel as a bar above the prompt of every agent chat (Claude, Codex and the other chat agents), one page per chat, and gives that chat to the module as `ctx.chat`: its session id, agent, status, context use and workspace. A `chat` panel has no sidebar tab.',
+          PLUGIN_PANEL_PLACEMENT_SINCE,
+          ['chat']
+        )
       )
   })
   .strict()
   .refine((panel) => panel.ui !== 'components' || COMPONENTS_PANEL_ENTRY.test(panel.entry), {
     path: ['entry'],
     message: 'a components panel entry must be a .js, .mjs, .ts, .tsx, .mts or .jsx module'
+  })
+  .refine((panel) => panel.placement !== 'chat' || panel.ui === 'components', {
+    path: ['placement'],
+    message: 'a chat panel must be a components panel ("ui": "components")'
   })
   .meta({
     id: 'PanelContribution',

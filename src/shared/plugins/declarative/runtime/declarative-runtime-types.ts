@@ -1,3 +1,4 @@
+import type { PluginChatContext } from '../plugin-chat-context'
 import type { PLUGIN_DECLARATIVE_MESSAGES } from '../plugin-declarative-message-names'
 import type { OrcaAtom } from './declarative-atoms'
 import type { OrcaComponent } from './declarative-elements'
@@ -52,6 +53,8 @@ export type OrcaPanelContext = {
   /** True while the person can see the panel. */
   visible: OrcaAtom<boolean>
   panel: { id: string }
+  /** OrcaNext: the agent chat of a `placement: "chat"` panel; null in the sidebar. */
+  chat: OrcaAtom<PluginChatContext | null>
 }
 export type OrcaPanelModule = { default?: unknown; setup?: unknown }
 

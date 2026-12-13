@@ -17,6 +17,7 @@ export type HostMessageFields = {
   memory?: unknown
   retain?: unknown
   hydration?: unknown
+  chat?: unknown
 }
 
 export function readHostMessage(payload: unknown): HostMessageFields {
@@ -39,7 +40,8 @@ export function readHostMessage(payload: unknown): HostMessageFields {
     workspace: 'workspace' in payload ? payload.workspace : undefined,
     memory: 'memory' in payload ? payload.memory : undefined,
     retain: 'retain' in payload ? payload.retain : undefined,
-    hydration: 'hydration' in payload ? payload.hydration : undefined
+    hydration: 'hydration' in payload ? payload.hydration : undefined,
+    chat: 'chat' in payload ? payload.chat : undefined
   }
 }
 

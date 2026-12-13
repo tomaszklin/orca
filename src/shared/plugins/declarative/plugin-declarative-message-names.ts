@@ -21,6 +21,8 @@ export const PLUGIN_DECLARATIVE_MESSAGES = {
   hydrate: 'ui.hydrate',
   /** host → guest, `{ visible }` */
   visibility: 'ui.visibility',
+  /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
+  chat: 'ui.chat',
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: 'ui.persist',
   /** guest → host, `{ document, entries: [{ key, version, value? }] }`: keyed memory atoms changed. */

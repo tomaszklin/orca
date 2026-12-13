@@ -397,6 +397,8 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
   hydrate: "ui.hydrate",
   /** host → guest, `{ visible }` */
   visibility: "ui.visibility",
+  /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
+  chat: "ui.chat",
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: "ui.persist",
   /** guest → host, `{ document, entries: [{ key, version, value? }] }`: keyed memory atoms changed. */
@@ -848,7 +850,8 @@ function readHostMessage(payload) {
     workspace: "workspace" in payload ? payload.workspace : void 0,
     memory: "memory" in payload ? payload.memory : void 0,
     retain: "retain" in payload ? payload.retain : void 0,
-    hydration: "hydration" in payload ? payload.hydration : void 0
+    hydration: "hydration" in payload ? payload.hydration : void 0,
+    chat: "chat" in payload ? payload.chat : void 0
   };
 }
 function readStoredValues(raw) {
@@ -909,15 +912,43 @@ function isCallable(value) {
   return typeof value === "function";
 }
 
+// src/shared/plugins/declarative/plugin-chat-context.ts
+var STATUSES = /* @__PURE__ */ new Set(["working", "blocked", "waiting", "done"]);
+function readPluginChatContext(raw) {
+  if (typeof raw !== "object" || raw === null) {
+    return null;
+  }
+  const chat = raw;
+  if (typeof chat.sessionId !== "string" || typeof chat.agent !== "string") {
+    return null;
+  }
+  const context = chat.context;
+  const count = (value) => Number.isFinite(value) ? value : null;
+  return {
+    sessionId: chat.sessionId,
+    agent: chat.agent,
+    status: STATUSES.has(chat.status) ? chat.status : null,
+    context: context && Number.isFinite(context.percentage) ? {
+      usedTokens: count(context.usedTokens),
+      windowTokens: count(context.windowTokens),
+      percentage: context.percentage,
+      estimated: context.estimated === true
+    } : null,
+    workspaceId: typeof chat.workspaceId === "string" ? chat.workspaceId : null
+  };
+}
+
 // src/shared/plugins/declarative/runtime/declarative-panel-context.ts
 function createPanelContext(onRetain) {
   const visibility = hostAtom(true);
+  const chat = hostAtom(null);
   const lifetime = new AbortController();
   const context = {
     subscriptions: [],
     signal: lifetime.signal,
     visible: visibility.atom,
-    panel: { id: "" }
+    panel: { id: "" },
+    chat: chat.atom
   };
   let hydratedNow = false;
   let resolve = () => void 0;
@@ -933,12 +964,19 @@ function createPanelContext(onRetain) {
       visibility.set(visible);
     }
   }
+  function setChat(payload) {
+    const message = readHostMessage(payload);
+    if (message.chat !== void 0) {
+      chat.set(readPluginChatContext(message.chat));
+    }
+  }
   return {
     context,
     hydrated,
     isHydrated: () => hydratedNow,
     markHydrated: () => resolve(),
     setVisibility,
+    setChat,
     /** `ui.hydrate`: on boot, and again with the new workspace's values after a switch. */
     hydrate(payload) {
       const message = readHostMessage(payload);
@@ -946,6 +984,7 @@ function createPanelContext(onRetain) {
         context.panel = { id: message.panelId };
       }
       setVisibility(payload);
+      setChat(payload);
       for (const scope of ["plugin", "workspace", "memory"]) {
         const values = readStoredValues(message[scope]);
         if (values) {
@@ -1248,6 +1287,7 @@ function createOrcaDeclarativeRuntime(options) {
     bridge.on(PLUGIN_DECLARATIVE_MESSAGES.ack, acknowledge),
     bridge.on(PLUGIN_DECLARATIVE_MESSAGES.hydrate, hydrate),
     bridge.on(PLUGIN_DECLARATIVE_MESSAGES.visibility, panel.setVisibility),
+    bridge.on(PLUGIN_DECLARATIVE_MESSAGES.chat, panel.setChat),
     ...actSnapshotSubscriptions(bridge.on.bind(bridge), document2),
     bridge.on("theme", (payload) => {
       const { colorScheme } = readHostMessage(payload);

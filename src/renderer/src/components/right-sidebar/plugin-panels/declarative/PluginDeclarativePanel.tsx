@@ -4,6 +4,7 @@ import type { PluginFrameGuest } from '../../../../../../shared/plugins/frames/p
 import { pluginEvent } from '../../../../../../shared/plugins/frames/plugin-protocol'
 import { PLUGIN_FRAME_USER_METHODS } from '../../../../../../shared/plugins/workers/plugin-host-api'
 import type { PluginLinkClick } from '../../../../../../shared/plugins/view/plugin-view-protocol'
+import type { PluginChatContext } from '../../../../../../shared/plugins/declarative/plugin-chat-context'
 import { PluginDeclarativeView } from '@/components/plugins/declarative/PluginDeclarativeView'
 import type { PluginDeclarativeEmit } from '@/components/plugins/declarative/PluginDeclarativeControls'
 import { callPanelActionViaPreload } from '../../../plugins/frames/plugin-frame-host'
@@ -36,6 +37,9 @@ type PluginDeclarativePanelProps = {
   onGuestGone: () => void
   /** Dev folder: saves swap the guest under this panel, keeping its last tree and memory atoms. */
   hotReload?: boolean
+  /** OrcaNext: a chat bar is shown with its chat, not with the right sidebar. */
+  visible?: boolean
+  chat?: PluginChatContext
 }
 
 function subscribeDocumentVisibility(onChange: () => void): () => void {
@@ -58,7 +62,9 @@ export function PluginDeclarativePanel({
   sessionToken,
   onUnresponsive,
   onGuestGone,
-  hotReload = false
+  hotReload = false,
+  visible,
+  chat
 }: PluginDeclarativePanelProps): React.JSX.Element {
   const frameRef = useRef<PluginFrameElement | null>(null)
   const sendToGuest = useCallback((event: string, payload: unknown) => {
@@ -72,9 +78,10 @@ export function PluginDeclarativePanel({
   const state = usePluginDeclarativeState({
     panelId,
     sessionToken,
-    visible: sidebarOpen && windowVisible,
+    visible: (visible ?? sidebarOpen) && windowVisible,
     sendToGuest,
-    hotReload
+    hotReload,
+    chat
   })
   const {
     rendered,

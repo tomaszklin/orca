@@ -7,6 +7,7 @@ import {
   type PluginDeclarativeStoredValue
 } from '../../../../../../shared/plugins/declarative/plugin-declarative-messages'
 import type { PluginPanelStateSnapshot } from '../../../../../../shared/plugins/declarative/plugin-declarative-panel-state'
+import type { PluginChatContext } from '../../../../../../shared/plugins/declarative/plugin-chat-context'
 import { useAppStore } from '@/store/index'
 import { createPluginDeclarativeRetainedMemory } from './plugin-declarative-retained-memory'
 
@@ -40,6 +41,8 @@ export function usePluginDeclarativeState(options: {
   visible: boolean
   sendToGuest: SendToGuest
   hotReload?: boolean
+  /** OrcaNext: the agent chat of a `placement: "chat"` panel. */
+  chat?: PluginChatContext
 }): { onGuestEvent: (event: string, payload: unknown) => void } {
   const { panelId, sessionToken, visible, sendToGuest } = options
   const hotReload = options.hotReload === true
@@ -49,12 +52,14 @@ export function usePluginDeclarativeState(options: {
   const seededRef = useRef<string | null>(null)
   // The document that asked to hydrate; workspace switches re-hydrate only that guest.
   const [readyDocument, setReadyDocument] = useState<string | null>(null)
-  const latest = useRef({ panelId, sessionToken, visible, workspace, sendToGuest })
+  const chat = options.chat
+  const chatJson = chat ? JSON.stringify(chat) : null
+  const latest = useRef({ panelId, sessionToken, visible, workspace, sendToGuest, chat })
   // The workspace each `ui.hydrate` carried, by its id: a guest's write is stored under the
   // workspace its values came from, not the one active when it arrives.
   const [hydrations] = useState(() => ({ next: 0, workspaces: new Map<number, string | null>() }))
   useEffect(() => {
-    latest.current = { panelId, sessionToken, visible, workspace, sendToGuest }
+    latest.current = { panelId, sessionToken, visible, workspace, sendToGuest, chat }
   })
 
   useEffect(() => {
@@ -83,7 +88,8 @@ export function usePluginDeclarativeState(options: {
         visible: latest.current.visible,
         ...(state ? { plugin: state.plugin, workspace: state.workspace } : {}),
         ...(memory ? { memory } : {}),
-        ...(hotReload ? { retain: true as const } : {})
+        ...(hotReload ? { retain: true as const } : {}),
+        ...(latest.current.chat ? { chat: latest.current.chat } : {})
       }
       latest.current.sendToGuest(PLUGIN_DECLARATIVE_MESSAGES.hydrate, payload)
     })
@@ -97,6 +103,12 @@ export function usePluginDeclarativeState(options: {
       latest.current.sendToGuest(PLUGIN_DECLARATIVE_MESSAGES.visibility, { visible })
     }
   }, [readyDocument, visible])
+
+  useEffect(() => {
+    if (readyDocument && chatJson) {
+      latest.current.sendToGuest(PLUGIN_DECLARATIVE_MESSAGES.chat, { chat: JSON.parse(chatJson) })
+    }
+  }, [readyDocument, chatJson])
 
   return {
     onGuestEvent: (event, payload) => {
