@@ -46,8 +46,6 @@ export function routerRequest(args: {
   words: string
   /** Earlier words the router asked about; `words` then answer its question. */
   waiting: string | null
-  /** A message said after the command's closing "Orka": the phone delivers it as it is. */
-  hasMessage?: boolean
   projects: readonly RouterProject[]
 }): RouterRequest {
   const sessions = new Map<string, string>()
@@ -75,12 +73,6 @@ export function routerRequest(args: {
         'Pick the session for the earlier words; "cut" applies to them.'
       ]
     : [`The owner's words: ${JSON.stringify(args.words)}`]
-  // The message itself stays out: the command alone says where it goes (owner, 2026-12-13).
-  const message = args.hasMessage
-    ? [
-        'A separate message for the session follows these words. The phone delivers it unchanged after your decision, so pick its session or new session from the words alone and give "cut":"".'
-      ]
-    : []
   const text = [
     `${args.marker} Orca Voice router. The phone app reads your reply and nobody hears it, so voice-mode reply rules do not apply. Reply with one line of JSON and nothing else. Use no tools.`,
     'You only route: never answer, comment on or work on what the owner says. A question or a task in the words belongs to the session they go to.',
@@ -96,12 +88,11 @@ export function routerRequest(args: {
     ...projectLines,
     '',
     ...said,
-    ...message,
     '',
     'Reply with one of:',
     '{"action":"send","session":"s1","cut":"..."} delivers the words to that session. "cut" is the exact text at the start or end of the words that only names the session, or "".',
     '{"action":"select","session":"s1"} only makes that session current, when the owner asks for that and has nothing to deliver.',
-    `{"action":"new","project":"p1","cut":"...","title":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"); the words become its first message. "title" is the name the owner gives the new session (for example "o tytule Pogoda", "nazwij ją Pogoda"); leave it out when none is given. "cut" is the exact text at the start or end of the words that only names the project, asks for the new session and gives its title, or "".`,
+    `{"action":"new","project":"p1","title":"..."} starts a new session in that project when the owner asks for one (for example "nowa sesja" or "stwórz nową sesję"). The phone then asks the owner for its first message. "title" is the name the owner gives the new session (for example "o tytule Pogoda", "nazwij ją Pogoda"); leave it out when none is given.`,
     '{"action":"close","session":"s1"} closes that session when the owner asks to close it (for example "zamknij sesję"); the phone asks the owner to confirm.',
     `{"action":"effort","session":"s1","level":"high"} sets that session's reasoning effort when the owner asks (for example "ustaw rozumowanie na wysokie"): level is low, medium, high, xhigh or max (niskie, średnie, wysokie, bardzo wysokie, maksymalne).`,
     '{"action":"status"} when the owner asks what the sessions are doing (for example "co się dzieje?", "podsumuj sesje").',

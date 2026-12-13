@@ -1691,20 +1691,18 @@ przełączania sesji na zegarku czy Pucku.
 - **Słowo „Orka” w słuchawkach (prośba właściciela, 2026-12-13):** przytrzymanie słuchawek nagrywa dla
   bieżącej sesji, a do routera idą tylko słowa zaczęte od „Orka” (także „Orca”, „Orko”). Wcześniej
   wszystko szło do routera, a gdy telefon go nie widział, po cichu do bieżącej sesji; tak 2026-12-13
-  prośba o nową sesję trafiła do ostatniego projektu. Następne „Orka” zamyka polecenie, jak komentarz
-  w kodzie, a reszta to wiadomość, wysłana bez zmian tam, gdzie wskaże router („Orka, nowa sesja w
-  Random, Orka, napisz wiersz”). Bez zamykającego „Orka” całość jest poleceniem, jak dotąd. Telefon
-  dzieli słowa sam (`voice-router-wake-word.ts`); router widzi tylko polecenie i wie, że wiadomość
-  będzie. Cudzysłowów nie trzeba: zamyka tylko pierwsze „Orka” po otwierającym, a każde dalsze należy
-  do wiadomości. Projekt o nazwie Orka w poleceniu: dwa razy z rzędu („w projekcie Orka, Orka, …”,
-  zamyka ostatnie) albo na samym końcu; odmiany („w Orce”, „do Orki”) niczego nie zamykają. „Orka” w
-  nazwie projektu z listy („w projekcie Orka Next” dla OrcaNext) też niczego nie zamyka: wcześniej
-  telefon uciął tam nazwę i router pytał, w którym projekcie (2026-12-13). Po `stop`,
-  `effort` i `model` wiadomość idzie do tej samej sesji; przy innych akcjach telefon mówi, że jej nie
-  wysłał. Odpowiedź na pytanie routera (do 2 minut) i „tak” albo „nie” przy zamykaniu i zgodach idą do
-  routera bez „Orka”. Bez czatu routera słowa z „Orka” nie idą nigdzie, telefon to mówi. Router bierze
-  wybraną sesję pilotów za bieżącą. Puck (3 s), zegarek z wybranym routerem i ekran routera w aucie
-  dalej wysyłają wszystko do routera, ale też rozumieją zamykające „Orka”.
+  prośba o nową sesję trafiła do ostatniego projektu. „Orka” tylko otwiera polecenie, a router czyta
+  całą resztę. Najpierw drugie „Orka” zamykało polecenie, a dalsze słowa szły jako wiadomość (build
+  184), ale nazwa projektu OrcaNext („Orka Next”) zamykała je w środku i router pytał, w którym
+  projekcie. Build 186 omijał nazwy z listy; właściciel wolał prostszą zasadę i od buildu 187
+  zamykającego słowa nie ma. Nowa sesja jest dwuetapowa: „Orka, nowa sesja w Random”, telefon pyta
+  „Założę nową sesję w Random. Jaka ma być pierwsza wiadomość?”, a następne nagranie bez „Orka”
+  (do 2 minut) zakłada sesję i wysyła je bez zmian; „anuluj” rezygnuje, a „Orka …” zaczyna nowe
+  polecenie. Router nie wycina już pierwszej wiadomości z polecenia. Słowa bez „Orka” idą do
+  wybranej sesji, z wyjątkiem odpowiedzi na pytanie routera (do 2 minut) i „tak” albo „nie” przy
+  zamykaniu i zgodach. Bez czatu routera słowa z „Orka” nie idą nigdzie, telefon to mówi. Router
+  bierze wybraną sesję pilotów za bieżącą. Puck (3 s), zegarek z wybranym routerem i ekran routera
+  w aucie dalej wysyłają wszystko do routera; „Orka” na początku nie przeszkadza.
 - **Nazwy komputerów (prośba właściciela, 2026-12-13):** lista sesji i projektów dla routera ma
   kolumnę z nazwą komputera (z profili hostów na telefonie), bo ten sam projekt bywa na dwóch
   komputerach. Decyduje komputer, który właściciel nazwie („nowa sesja w Random na laptopie”). Bez

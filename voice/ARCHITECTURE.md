@@ -142,8 +142,8 @@ Gdy celem jest router (przytrzymanie 3 s albo słowa ze słuchawek zaczęte od �
 czat SessionRouter. Wysyła mu listę sesji i słowa właściciela, czyta z czatu jego decyzję w JSON i
 dopiero wtedy wysyła słowa do wybranej sesji. Słuchawki nagrywają dla wybranej sesji z flagą `byWord`
 (od 2026-12-13): JS (`replyByWord`) wysyła słowa bez „Orka” prosto do niej, a te z „Orka” do routera.
-Następne „Orka” zamyka polecenie; reszta to wiadomość, którą telefon wysyła bez zmian
-(`voice-router-wake-word.ts`).
+Router czyta całe polecenie po „Orka” (`voice-router-wake-word.ts`). Przy nowej sesji telefon pyta o
+pierwszą wiadomość, a następne słowa bez „Orka” zakładają sesję i idą do niej bez zmian.
 
 ## Rdzeń pilotów (`RemoteHub`)
 

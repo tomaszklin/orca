@@ -23,6 +23,7 @@ const WORDS = {
     called: (project: string, title: string | null) =>
       title ? `nową sesję „${title}” w ${project}` : `nową sesję w ${project}`,
     created: (session: string) => `Utworzyłem ${session}. Powiedz pierwszą wiadomość.`,
+    askFirst: (session: string) => `Założę ${session}. Jaka ma być pierwsza wiadomość?`,
     sent: (session: string, text: string) => `Utworzyłem ${session} i wysłałem: ${text}`,
     notSent: (session: string, reason: string, text: string) =>
       `Utworzyłem ${session}, ale nie wysłałem. ${reason} Treść: ${text}`,
@@ -37,6 +38,7 @@ const WORDS = {
     called: (project: string, title: string | null) =>
       title ? `the new session "${title}" in ${project}` : `a new session in ${project}`,
     created: (session: string) => `Created ${session}. Say the first message.`,
+    askFirst: (session: string) => `I'll start ${session}. What's the first message?`,
     sent: (session: string, text: string) => `Created ${session}, sent: ${text}`,
     notSent: (session: string, reason: string, text: string) =>
       `Created ${session}, but not sent. ${reason} Text: ${text}`,
@@ -63,6 +65,12 @@ async function sendFirst(
     result = await sendCarReply(client, target, text)
   }
   return result
+}
+
+/** The phone's question for the first message of a new session, which it starts once it has one. */
+export function firstMessageQuestion(project: RouterProject, title: string | null): string {
+  const said = words()
+  return said.askFirst(said.called(project.name, title))
 }
 
 /** A new Claude chat in the project, with `text` as its first message when there is any. */

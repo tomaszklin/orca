@@ -3,13 +3,13 @@ import { carMessages, carSessions, clientOf, startedChatId, type HostClient } fr
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
 import { withoutTargetWords } from './voice-router-decision'
-import { startRouterSession } from './voice-router-new-session'
+import { firstMessageQuestion, startRouterSession } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
 import { awaitDecision, sleep } from './voice-router-wait'
 import { answerAwaiting, isAnswerAwaited, runSessionAction } from './voice-router-session-actions'
 import { routerStatus } from './voice-router-status'
 import { routerWords as words } from './voice-router-words'
-import { splitWakeWord, type WakeWordParts } from './voice-router-wake-word'
+import { commandAfterWakeWord } from './voice-router-wake-word'
 
 // Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
@@ -19,11 +19,10 @@ const ROUTER_PROJECTS = new Set(['sessionrouter', 'rozdzielacz', 'router'])
 // Past this the watch has already said nothing was sent (SessionHub's router timeout is 150 s).
 const DELIVERY_DEADLINE_MS = 120_000
 const WAITING_MS = 5 * 60_000
-// Words without "Orka" answer the router's question only this soon after it; later they go straight
-// to the current session.
+// Words without "Orka" answer the router's question, or give a new session's first message, only
+// this soon after the phone asked; later they go straight to the current session.
 const ANSWER_WITHOUT_WORD_MS = 2 * 60_000
-// After these, a message said after the closing "Orka" goes to the same session.
-const ACTIONS_THEN_MESSAGE = new Set(['stop', 'effort', 'model'])
+const CANCEL = /^(anuluj|nieważne|nie ważne|cancel|never mind)[\s.!]*$/i
 
 type Outcome = { ok: boolean; said: string }
 type ListedSession = {
@@ -42,7 +41,9 @@ let routers: ReadonlySet<string> = new Set()
 let candidates: readonly RouterCandidate[] = []
 let projects: readonly RouterProject[] = []
 let current: string | null = null
-let waiting: { words: string; message: string | null; at: number } | null = null
+let waiting: { words: string; at: number } | null = null
+// The router chose a project for a new session; the phone asked for its first message.
+let starting: { project: RouterProject; title: string | null; at: number } | null = null
 
 function plainName(name: string): string {
   return name
@@ -162,35 +163,34 @@ async function deliver(
   return { ok: true, said: said.sent(title, text) }
 }
 
-/** Whether the router asked a question, or the phone a yes or no, that the next words answer. */
+function recent(asked: { at: number } | null): boolean {
+  return asked !== null && Date.now() - asked.at < ANSWER_WITHOUT_WORD_MS
+}
+
+/** Whether the phone asked something (the router's question, a yes or no, a first message). */
 function awaitsAnswer(): boolean {
-  return isAnswerAwaited() || (waiting !== null && Date.now() - waiting.at < ANSWER_WITHOUT_WORD_MS)
+  return isAnswerAwaited() || recent(waiting) || recent(starting)
 }
 
-/** The message said after the command, after an action that keeps the session, goes there too. */
-async function actionThenMessage(
+/** The first message of the new session the router chose: the words, as said, start it. */
+async function startWithFirstMessage(
   hosts: readonly HostClient[],
-  paneKey: string,
-  decision: Parameters<typeof runSessionAction>[2],
-  message: string | null,
-  deliverIt: (text: string) => Promise<Outcome>
+  next: NonNullable<typeof starting>,
+  spoken: string
 ): Promise<Outcome> {
-  const done = await runSessionAction(hosts, paneKey, decision)
-  if (message === null) {
-    return done
+  if (CANCEL.test(spoken.trim())) {
+    return { ok: true, said: words().newCancelled }
   }
-  if (!done.ok || !ACTIONS_THEN_MESSAGE.has(decision.action)) {
-    return { ok: done.ok, said: `${words().messageKept(message)} ${done.said}` }
-  }
-  const sent = await deliverIt(message)
-  return { ok: sent.ok, said: `${done.said} ${sent.said}` }
+  const made = await startRouterSession(hosts, next.project, spoken, sleep, next.title)
+  current = made.paneKey ?? current
+  return made
 }
 
-/** `parts`: the words for the router, and a message said after a closing "Orka"; `heard`: all of it. */
+/** `spoken`: the words for the router; `heard`: all the owner said, with "Orka". */
 async function route(
   hosts: readonly HostClient[],
   routerPane: string,
-  parts: WakeWordParts,
+  spoken: string,
   heard: string
 ): Promise<Outcome> {
   const started = Date.now()
@@ -198,7 +198,6 @@ async function route(
   const name = routerName(routerPane)
   const router = carSessions.get(routerPane)
   const client = router ? clientOf(hosts, router.hostId) : undefined
-  const spoken = parts.command
   if (!router?.chatSessionId) {
     return { ok: false, said: said.nothingSent(said.notChat(name), heard) }
   }
@@ -210,9 +209,7 @@ async function route(
     current = answered.closed === current ? null : current
     return answered
   }
-  const asked = waiting && started - waiting.at < WAITING_MS ? waiting : null
-  const earlier = asked?.words ?? null
-  const message = parts.message ?? asked?.message ?? null
+  const earlier = waiting && started - waiting.at < WAITING_MS ? waiting.words : null
   const marker = `[r-${started.toString(36)}]`
   const request = routerRequest({
     marker,
@@ -220,7 +217,6 @@ async function route(
     current,
     words: spoken,
     waiting: earlier,
-    hasMessage: message !== null,
     projects
   })
   if (request.sessions.size === 0 && request.projects.size === 0) {
@@ -238,34 +234,26 @@ async function route(
     return { ok: false, said: said.nothingSent(reason, earlier ?? heard) }
   }
   if (decision.action === 'ask') {
-    waiting = { words: earlier ?? spoken, message, at: Date.now() }
+    waiting = { words: earlier ?? spoken, at: Date.now() }
     return { ok: false, said: decision.question }
   }
   waiting = null
   if (decision.action === 'status') {
-    const kept = message === null ? '' : `${said.messageKept(message)} `
-    return { ok: true, said: `${kept}${routerStatus(candidates)}` }
+    return { ok: true, said: routerStatus(candidates) }
   }
   if (decision.action === 'new') {
-    const first = message ?? withoutTargetWords(earlier ?? spoken, decision.cut)
-    if (Date.now() - started > DELIVERY_DEADLINE_MS) {
-      return { ok: false, said: said.nothingSent(said.noAnswer(name), first) }
-    }
+    // Two steps (owner, 2026-12-13): the phone asks for the first message, and the next words,
+    // as said, start the session. The router never cuts a message out of a command.
     const project = request.projects.get(decision.project)!
-    const made = await startRouterSession(hosts, project, first, sleep, decision.title)
-    current = made.paneKey ?? current
-    return made
+    starting = { project, title: decision.title, at: Date.now() }
+    return { ok: true, said: firstMessageQuestion(project, decision.title) }
   }
   const paneKey = request.sessions.get(decision.session)!
   if (decision.action !== 'send' && decision.action !== 'select') {
     current = decision.action === 'close' ? current : paneKey
-    return actionThenMessage(hosts, paneKey, decision, message, (text) =>
-      deliver(hosts, paneKey, text, started, name)
-    )
+    return runSessionAction(hosts, paneKey, decision)
   }
-  const text =
-    message ??
-    (decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : '')
+  const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
   if (!text) {
     current = paneKey
     // The remotes (watch, Puck, headset) take the chosen session too, and the watch shows it
@@ -283,14 +271,19 @@ export async function routeFromVoice(
   routerPane: string,
   spoken: string
 ): Promise<void> {
-  // Words for the router may open with "Orka" too, and then close the command with it. An "Orka" in
-  // a project's name ("Orka Next") does not close it.
-  const names = [...projects.map(({ name }) => name), ...candidates.map(({ project }) => project)]
-  const parts = splitWakeWord(spoken, names) ?? { command: spoken, message: null }
+  // Words for the router may open with "Orka" too. Without it, they may be a new session's first
+  // message; "Orka" starts a new command instead.
+  const command = commandAfterWakeWord(spoken)
+  const next = command === null && recent(starting) ? starting : null
+  starting = null
+  const work = (): Promise<Outcome> =>
+    next
+      ? startWithFirstMessage(hosts, next, spoken)
+      : route(hosts, routerPane, command ?? spoken, spoken)
   const outcome =
-    !parts.command && parts.message === null
+    command === ''
       ? { ok: false, said: words().nothingAfterWord }
-      : await route(hosts, routerPane, parts, spoken).catch((error: unknown): Outcome => ({
+      : await work().catch((error: unknown): Outcome => ({
           ok: false,
           said: words().nothingSent(
             error instanceof Error ? error.message : words().unclear(routerName(routerPane)),
@@ -315,7 +308,7 @@ export async function replyByWord(
   const routerPane = routers.has(paneKey) ? paneKey : ([...routers][0] ?? null)
   const forRouter =
     routers.has(paneKey) ||
-    splitWakeWord(spoken) !== null ||
+    commandAfterWakeWord(spoken) !== null ||
     (routerPane !== null && awaitsAnswer())
   if (forRouter && routerPane) {
     // The session the headset's other words go to is the one the router calls current.
@@ -325,8 +318,9 @@ export async function replyByWord(
     logSpeechEvent('headset words: to the router')
     return routeFromVoice(hosts, requestId, routerPane, spoken)
   }
-  // The owner moved on: a question the router asked earlier no longer waits for these words.
+  // The owner moved on: a question the phone asked earlier no longer waits for these words.
   waiting = null
+  starting = null
   const said = words()
   const outcome = forRouter
     ? { ok: false, said: said.nothingSent(said.noRouter, spoken) }

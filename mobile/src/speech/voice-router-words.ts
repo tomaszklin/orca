@@ -17,7 +17,7 @@ const WORDS = {
     gone: 'Tej sesji już nie ma.',
     noRouter: 'Nie ma czatu SessionRouter na komputerze.',
     nothingAfterWord: 'Po słowie Orka nic nie usłyszałem.',
-    messageKept: (text: string) => `Wiadomości nie wysłałem: ${text}`
+    newCancelled: 'Dobrze, nie zakładam nowej sesji.'
   },
   en: {
     sent: (title: string, text: string) => `Sent to ${title}: ${text}`,
@@ -33,7 +33,7 @@ const WORDS = {
     gone: 'This session is gone.',
     noRouter: 'There is no SessionRouter chat on the computer.',
     nothingAfterWord: 'Nothing came after the word Orca.',
-    messageKept: (text: string) => `The message was not sent: ${text}`
+    newCancelled: 'OK, no new session.'
   }
 }
 
