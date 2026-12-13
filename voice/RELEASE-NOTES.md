@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 185 (2026-12-13)
+
+- Router sesji wie, na którym komputerze jest każda sesja i projekt. Możesz powiedzieć na przykład
+  „Orka, nowa sesja w Random na laptopie”.
+- Bez nazwy komputera router wybiera ten, na którym jest bieżąca sesja.
+
 ## Build 184 (2026-12-13)
 
 - Przytrzymanie słuchawek wysyła słowa do bieżącej sesji. Do routera idzie tylko to, co zaczniesz od
