@@ -40,7 +40,7 @@ pnpm build:unpack
 
 - Success = `dist/win-unpacked/Orca.exe` rebuilt now. Build or typecheck fails after the merge: fix it (it's usually a merge result), rebuild. Never restart Orca on a failed build.
 - Never launch `dist/` directly: it shares `%APPDATA%\orca` with the running Orca.
-- Other sessions often work in this checkout with uncommitted changes; a build here would ship them. Build from the clean worktree instead: `git worktree add --detach D:/Projects/OrcaNext-build <commit>` (or `git -C D:/Projects/OrcaNext-build checkout --detach <commit>`), build there, and pass `-Source D:\Projects\OrcaNext-build\dist\win-unpacked` (and `-PluginDir D:\Projects\OrcaNext-build\plugins\next-episode` when the plugin needs the new build) to the install script. Run generators there too: they read the whole tree.
+- Other sessions often work in this checkout with uncommitted changes; a build here would ship them. Build from the clean worktree instead: `git worktree add --detach D:/Projects/OrcaNext-build <commit>` (or `git -C D:/Projects/OrcaNext-build checkout --detach <commit>`), build there, and pass `-Source D:\Projects\OrcaNext-build\dist\win-unpacked` (and `-PluginDir D:\Projects\OrcaNext\plugins\next-episode` when the plugin needs the new build: its approval is bound to that folder, another folder needs a new approval) to the install script. Run generators there too: they read the whole tree.
 
 ## 4. Push
 
