@@ -167,7 +167,13 @@ export type VoiceNativeModule = {
   /** A reply spoken in the car; answered with `replyResult`. */
   addListener(
     event: 'onRemoteReply',
-    listener: (payload: { requestId: string; paneKey: string; text: string }) => void
+    /** `byWord`: headset words, which go to the router when they start with "Orka". */
+    listener: (payload: {
+      requestId: string
+      paneKey: string
+      text: string
+      byWord?: boolean
+    }) => void
   ): { remove(): void }
   /** "Orka zamknij sesję" in the car: close this chat, answered with `closeResult`. */
   addListener(

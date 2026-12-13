@@ -1,14 +1,15 @@
 import { carReplyWords, sendCarReply } from './car-replies'
 import { carMessages, carSessions, clientOf, startedChatId, type HostClient } from './car-sessions'
-import { readerLanguage } from './reader-words'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
 import { withoutTargetWords } from './voice-router-decision'
 import { startRouterSession } from './voice-router-new-session'
 import { routerRequest, type RouterCandidate, type RouterProject } from './voice-router-request'
 import { awaitDecision, sleep } from './voice-router-wait'
-import { answerAwaiting, runSessionAction } from './voice-router-session-actions'
+import { answerAwaiting, isAnswerAwaited, runSessionAction } from './voice-router-session-actions'
 import { routerStatus } from './voice-router-status'
+import { routerWords as words } from './voice-router-words'
+import { splitWakeWord, type WakeWordParts } from './voice-router-wake-word'
 
 // Orca Voice fork: the router (owner's design, 2026-11-29). A chat in the project named SessionRouter
 // picks the session the owner's words are for; the phone sends them there as the owner's own.
@@ -18,6 +19,11 @@ const ROUTER_PROJECTS = new Set(['sessionrouter', 'rozdzielacz', 'router'])
 // Past this the watch has already said nothing was sent (SessionHub's router timeout is 150 s).
 const DELIVERY_DEADLINE_MS = 120_000
 const WAITING_MS = 5 * 60_000
+// Words without "Orka" answer the router's question only this soon after it; later they go straight
+// to the current session.
+const ANSWER_WITHOUT_WORD_MS = 2 * 60_000
+// After these, a message said after the closing "Orka" goes to the same session.
+const ACTIONS_THEN_MESSAGE = new Set(['stop', 'effort', 'model'])
 
 type Outcome = { ok: boolean; said: string }
 type ListedSession = {
@@ -35,38 +41,7 @@ let routers: ReadonlySet<string> = new Set()
 let candidates: readonly RouterCandidate[] = []
 let projects: readonly RouterProject[] = []
 let current: string | null = null
-let waiting: { words: string; at: number } | null = null
-
-const WORDS = {
-  pl: {
-    sent: (title: string, text: string) => `Wysłałem do ${title}: ${text}`,
-    notSent: (title: string, reason: string, text: string) =>
-      `Nie wysłałem do ${title}. ${reason} Treść: ${text}`,
-    nothingSent: (reason: string, text: string) => `${reason} Nic nie wysłałem. Treść: ${text}`,
-    selected: (title: string) => `Bieżąca sesja: ${title}.`,
-    notChat: (router: string) => `${router} musi być czatem Orki.`,
-    offline: 'Komputer nie jest połączony.',
-    noSessions: 'Nie ma sesji, do których mogę wysłać.',
-    noAnswer: (router: string) => `${router} nie odpowiedział.`,
-    unclear: (router: string) => `${router} odpowiedział niejasno.`,
-    gone: 'Tej sesji już nie ma.'
-  },
-  en: {
-    sent: (title: string, text: string) => `Sent to ${title}: ${text}`,
-    notSent: (title: string, reason: string, text: string) =>
-      `Not sent to ${title}. ${reason} Text: ${text}`,
-    nothingSent: (reason: string, text: string) => `${reason} Nothing was sent. Text: ${text}`,
-    selected: (title: string) => `Current session: ${title}.`,
-    notChat: (router: string) => `${router} must be an Orca chat.`,
-    offline: 'The computer is not connected.',
-    noSessions: 'There are no sessions to send to.',
-    noAnswer: (router: string) => `${router} did not answer.`,
-    unclear: (router: string) => `${router}'s answer was unclear.`,
-    gone: 'This session is gone.'
-  }
-}
-
-const words = () => WORDS[readerLanguage() === 'pl' ? 'pl' : 'en']
+let waiting: { words: string; message: string | null; at: number } | null = null
 
 function plainName(name: string): string {
   return name
@@ -182,28 +157,57 @@ async function deliver(
   return { ok: true, said: said.sent(title, text) }
 }
 
+/** Whether the router asked a question, or the phone a yes or no, that the next words answer. */
+function awaitsAnswer(): boolean {
+  return isAnswerAwaited() || (waiting !== null && Date.now() - waiting.at < ANSWER_WITHOUT_WORD_MS)
+}
+
+/** The message said after the command, after an action that keeps the session, goes there too. */
+async function actionThenMessage(
+  hosts: readonly HostClient[],
+  paneKey: string,
+  decision: Parameters<typeof runSessionAction>[2],
+  message: string | null,
+  deliverIt: (text: string) => Promise<Outcome>
+): Promise<Outcome> {
+  const done = await runSessionAction(hosts, paneKey, decision)
+  if (message === null) {
+    return done
+  }
+  if (!done.ok || !ACTIONS_THEN_MESSAGE.has(decision.action)) {
+    return { ok: done.ok, said: `${words().messageKept(message)} ${done.said}` }
+  }
+  const sent = await deliverIt(message)
+  return { ok: sent.ok, said: `${done.said} ${sent.said}` }
+}
+
+/** `parts`: the words for the router, and a message said after a closing "Orka"; `heard`: all of it. */
 async function route(
   hosts: readonly HostClient[],
   routerPane: string,
-  spoken: string
+  parts: WakeWordParts,
+  heard: string
 ): Promise<Outcome> {
   const started = Date.now()
   const said = words()
   const name = routerName(routerPane)
   const router = carSessions.get(routerPane)
   const client = router ? clientOf(hosts, router.hostId) : undefined
+  const spoken = parts.command
   if (!router?.chatSessionId) {
-    return { ok: false, said: said.nothingSent(said.notChat(name), spoken) }
+    return { ok: false, said: said.nothingSent(said.notChat(name), heard) }
   }
   if (!client) {
-    return { ok: false, said: said.nothingSent(said.offline, spoken) }
+    return { ok: false, said: said.nothingSent(said.offline, heard) }
   }
   const answered = await answerAwaiting(hosts, spoken)
   if (answered) {
     current = answered.closed === current ? null : current
     return answered
   }
-  const earlier = waiting && started - waiting.at < WAITING_MS ? waiting.words : null
+  const asked = waiting && started - waiting.at < WAITING_MS ? waiting : null
+  const earlier = asked?.words ?? null
+  const message = parts.message ?? asked?.message ?? null
   const marker = `[r-${started.toString(36)}]`
   const request = routerRequest({
     marker,
@@ -211,32 +215,34 @@ async function route(
     current,
     words: spoken,
     waiting: earlier,
+    hasMessage: message !== null,
     projects
   })
   if (request.sessions.size === 0 && request.projects.size === 0) {
-    return { ok: false, said: said.nothingSent(said.noSessions, spoken) }
+    return { ok: false, said: said.nothingSent(said.noSessions, heard) }
   }
-  const asked = await sendCarReply(client, router, request.text)
-  if (asked.outcome !== 'sent') {
-    return { ok: false, said: said.nothingSent(`${name}: ${carReplyWords(asked)}`, spoken) }
+  const sentAsk = await sendCarReply(client, router, request.text)
+  if (sentAsk.outcome !== 'sent') {
+    return { ok: false, said: said.nothingSent(`${name}: ${carReplyWords(sentAsk)}`, heard) }
   }
   const ids = new Set(request.sessions.keys())
   const projectIds = new Set(request.projects.keys())
   const decision = await awaitDecision(client, router.chatSessionId, marker, ids, projectIds)
   if (decision === 'timeout' || decision === 'unclear') {
     const reason = decision === 'timeout' ? said.noAnswer(name) : said.unclear(name)
-    return { ok: false, said: said.nothingSent(reason, earlier ?? spoken) }
+    return { ok: false, said: said.nothingSent(reason, earlier ?? heard) }
   }
   if (decision.action === 'ask') {
-    waiting = { words: earlier ?? spoken, at: Date.now() }
+    waiting = { words: earlier ?? spoken, message, at: Date.now() }
     return { ok: false, said: decision.question }
   }
   waiting = null
   if (decision.action === 'status') {
-    return { ok: true, said: routerStatus(candidates) }
+    const kept = message === null ? '' : `${said.messageKept(message)} `
+    return { ok: true, said: `${kept}${routerStatus(candidates)}` }
   }
   if (decision.action === 'new') {
-    const first = withoutTargetWords(earlier ?? spoken, decision.cut)
+    const first = message ?? withoutTargetWords(earlier ?? spoken, decision.cut)
     if (Date.now() - started > DELIVERY_DEADLINE_MS) {
       return { ok: false, said: said.nothingSent(said.noAnswer(name), first) }
     }
@@ -248,9 +254,13 @@ async function route(
   const paneKey = request.sessions.get(decision.session)!
   if (decision.action !== 'send' && decision.action !== 'select') {
     current = decision.action === 'close' ? current : paneKey
-    return runSessionAction(hosts, paneKey, decision)
+    return actionThenMessage(hosts, paneKey, decision, message, (text) =>
+      deliver(hosts, paneKey, text, started, name)
+    )
   }
-  const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
+  const text =
+    message ??
+    (decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : '')
   if (!text) {
     current = paneKey
     // The remotes (watch, Puck, headset) take the chosen session too, and the watch shows it
@@ -268,13 +278,57 @@ export async function routeFromVoice(
   routerPane: string,
   spoken: string
 ): Promise<void> {
-  const outcome = await route(hosts, routerPane, spoken).catch((error: unknown): Outcome => ({
-    ok: false,
-    said: words().nothingSent(
-      error instanceof Error ? error.message : words().unclear(routerName(routerPane)),
-      spoken
-    )
-  }))
+  // Words for the router may open with "Orka" too, and then close the command with it.
+  const parts = splitWakeWord(spoken) ?? { command: spoken, message: null }
+  const outcome =
+    !parts.command && parts.message === null
+      ? { ok: false, said: words().nothingAfterWord }
+      : await route(hosts, routerPane, parts, spoken).catch((error: unknown): Outcome => ({
+          ok: false,
+          said: words().nothingSent(
+            error instanceof Error ? error.message : words().unclear(routerName(routerPane)),
+            spoken
+          )
+        }))
   logSpeechEvent(`router ${outcome.ok ? 'sent' : 'did not send'}: ${outcome.said}`)
+  voiceNativeModule()?.replyResult(requestId, outcome.ok, outcome.said)
+}
+
+/**
+ * Words from the headset (owner, 2026-12-13): those that start with "Orka" go to the router, any
+ * others straight to `paneKey`, the selected session. Words that answer the router's question, or
+ * the phone's "Powiedz tak", go to the router without "Orka". A selected router hears everything.
+ */
+export async function replyByWord(
+  hosts: readonly HostClient[],
+  requestId: string,
+  paneKey: string,
+  spoken: string
+): Promise<void> {
+  const routerPane = routers.has(paneKey) ? paneKey : ([...routers][0] ?? null)
+  const forRouter =
+    routers.has(paneKey) ||
+    splitWakeWord(spoken) !== null ||
+    (routerPane !== null && awaitsAnswer())
+  if (forRouter && routerPane) {
+    // The session the headset's other words go to is the one the router calls current.
+    if (!routers.has(paneKey) && carSessions.get(paneKey)) {
+      current = paneKey
+    }
+    logSpeechEvent('headset words: to the router')
+    return routeFromVoice(hosts, requestId, routerPane, spoken)
+  }
+  // The owner moved on: a question the router asked earlier no longer waits for these words.
+  waiting = null
+  const said = words()
+  const outcome = forRouter
+    ? { ok: false, said: said.nothingSent(said.noRouter, spoken) }
+    : await deliver(hosts, paneKey, spoken, Date.now(), 'SessionRouter').catch(
+        (error: unknown): Outcome => ({
+          ok: false,
+          said: said.notSent(titleOf(paneKey), error instanceof Error ? error.message : '', spoken)
+        })
+      )
+  logSpeechEvent(`headset words ${outcome.ok ? 'sent' : 'not sent'}: ${outcome.said}`)
   voiceNativeModule()?.replyResult(requestId, outcome.ok, outcome.said)
 }

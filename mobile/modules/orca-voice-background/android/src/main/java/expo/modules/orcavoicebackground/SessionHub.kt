@@ -222,15 +222,18 @@ object SessionHub {
     listener?.invoke("onCarLive", mapOf("paneKey" to paneKey, "announce" to announce))
   }
 
-  /** Main thread. `onResult` runs once: with JS's answer, or a failure when JS is gone or silent. */
-  fun reply(paneKey: String, text: String, onResult: (Boolean, String) -> Unit) {
+  /**
+   * Main thread. `onResult` runs once: with JS's answer, or a failure when JS is gone or silent.
+   * [byWord]: headset words, which JS sends to the router when they start with "Orka".
+   */
+  fun reply(paneKey: String, text: String, byWord: Boolean = false, onResult: (Boolean, String) -> Unit) {
     val send = listener ?: return onResult(false, CarWords.phoneAppGone)
     touched[paneKey] = System.currentTimeMillis()
     val id = "reply-${nextReply++}"
     replies[id] = onResult
-    val timeout = if (session(paneKey)?.router == true) ROUTER_REPLY_TIMEOUT_MS else REPLY_TIMEOUT_MS
+    val timeout = if (byWord || session(paneKey)?.router == true) ROUTER_REPLY_TIMEOUT_MS else REPLY_TIMEOUT_MS
     main.postDelayed({ replies.remove(id)?.invoke(false, CarWords.noAnswer) }, timeout)
-    send("onRemoteReply", mapOf("requestId" to id, "paneKey" to paneKey, "text" to text))
+    send("onRemoteReply", mapOf("requestId" to id, "paneKey" to paneKey, "text" to text, "byWord" to byWord))
   }
 
   fun replyResult(requestId: String, ok: Boolean, message: String) {

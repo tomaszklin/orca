@@ -38,6 +38,8 @@ export function routerRequest(args: {
   words: string
   /** Earlier words the router asked about; `words` then answer its question. */
   waiting: string | null
+  /** A message said after the command's closing "Orka": the phone delivers it as it is. */
+  hasMessage?: boolean
   projects: readonly RouterProject[]
 }): RouterRequest {
   const sessions = new Map<string, string>()
@@ -63,6 +65,12 @@ export function routerRequest(args: {
         'Pick the session for the earlier words; "cut" applies to them.'
       ]
     : [`The owner's words: ${JSON.stringify(args.words)}`]
+  // The message itself stays out: the command alone says where it goes (owner, 2026-12-13).
+  const message = args.hasMessage
+    ? [
+        'A separate message for the session follows these words. The phone delivers it unchanged after your decision, so pick its session or new session from the words alone and give "cut":"".'
+      ]
+    : []
   const text = [
     `${args.marker} Orca Voice router. The phone app reads your reply and nobody hears it, so voice-mode reply rules do not apply. Reply with one line of JSON and nothing else. Use no tools.`,
     'You only route: never answer, comment on or work on what the owner says. A question or a task in the words belongs to the session they go to.',
@@ -76,6 +84,7 @@ export function routerRequest(args: {
     ...projectLines,
     '',
     ...said,
+    ...message,
     '',
     'Reply with one of:',
     '{"action":"send","session":"s1","cut":"..."} delivers the words to that session. "cut" is the exact text at the start or end of the words that only names the session, or "".',

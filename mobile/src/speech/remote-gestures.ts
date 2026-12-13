@@ -41,8 +41,8 @@ export const GESTURE_COMMANDS: readonly Option<GestureCommand>[] = [
   { value: 'reply-selected', label: 'Reply to the selected session' },
   {
     value: 'reply-router',
-    label: 'Reply through the router',
-    sublabel: 'Or to the selected session'
+    label: 'Reply, or "Orka …" to the router',
+    sublabel: 'Words without "Orka" go to the selected session'
   },
   { value: 'nothing', label: 'Nothing' }
 ]

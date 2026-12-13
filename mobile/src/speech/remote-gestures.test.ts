@@ -31,6 +31,6 @@ describe('remote gestures', () => {
     for (const gesture of GESTURES) {
       expect(commands).toContain(gesture.default)
     }
-    expect(gestureCommandLabel('reply-router')).toBe('Reply through the router')
+    expect(gestureCommandLabel('reply-router')).toBe('Reply, or "Orka …" to the router')
   })
 })

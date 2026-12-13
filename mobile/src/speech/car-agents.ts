@@ -31,6 +31,7 @@ import {
   isRouterPane,
   isRouterProject,
   preferredRouters,
+  replyByWord,
   routeFromVoice,
   withRouters
 } from './voice-router'
@@ -283,12 +284,15 @@ export function useCarControls(autoRead: boolean): boolean {
           speakReply(`car-live@${Date.now()}`, liveWords(paneKey), 'interrupt')
         }
       }),
-      native.addListener('onRemoteReply', ({ requestId, paneKey, text }) => {
+      native.addListener('onRemoteReply', ({ requestId, paneKey, text, byWord }) => {
         const hosts = rpc.getAllClients()
-        void (isRouterPane(paneKey)
-          ? routeFromVoice(hosts, requestId, paneKey, text).then(() =>
-              publishCarData(lastRows, lastHosts)
-            )
+        const routed = byWord
+          ? replyByWord(hosts, requestId, paneKey, text)
+          : isRouterPane(paneKey)
+            ? routeFromVoice(hosts, requestId, paneKey, text)
+            : null
+        void (routed
+          ? routed.then(() => publishCarData(lastRows, lastHosts))
           : replyFromCar(hosts, requestId, paneKey, text))
       }),
       native.addListener('onRemoteClose', ({ requestId, paneKey }) => {

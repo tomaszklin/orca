@@ -138,9 +138,12 @@ sequenceDiagram
   VR->>HUB: say: Wysłałem do …
 ```
 
-Gdy celem jest router (przytrzymanie 3 s albo słuchawki), JS najpierw pyta czat SessionRouter. Wysyła
-mu listę sesji i słowa właściciela, czyta z czatu jego decyzję w JSON i dopiero wtedy wysyła słowa
-do wybranej sesji.
+Gdy celem jest router (przytrzymanie 3 s albo słowa ze słuchawek zaczęte od „Orka”), JS najpierw pyta
+czat SessionRouter. Wysyła mu listę sesji i słowa właściciela, czyta z czatu jego decyzję w JSON i
+dopiero wtedy wysyła słowa do wybranej sesji. Słuchawki nagrywają dla wybranej sesji z flagą `byWord`
+(od 2026-12-13): JS (`replyByWord`) wysyła słowa bez „Orka” prosto do niej, a te z „Orka” do routera.
+Następne „Orka” zamyka polecenie; reszta to wiadomość, którą telefon wysyła bez zmian
+(`voice-router-wake-word.ts`).
 
 ## Rdzeń pilotów (`RemoteHub`)
 

@@ -73,20 +73,27 @@ object VoiceReply {
   /** The session a reply goes to; null for the microphone test, which sends nothing. */
   private var target: SessionHub.Session? = null
 
+  /** The headset's words: JS sends them to the router when they start with "Orka" (owner, 2026-12-13). */
+  private var byWord = false
+
   val isBusy get() = busy && System.currentTimeMillis() - busySince < MAX_MS + 60_000
 
   /** True from the start tone until [stop]: the next press ends the recording. */
   var isRecording = false
     private set
 
-  /** [pushToTalk]: the Puck is held; letting it go ([release]) ends the reply, as [stop] does. */
+  /**
+   * [pushToTalk]: the Puck is held; letting it go ([release]) ends the reply, as [stop] does.
+   * [byWord]: words that start with "Orka" go to the router instead of [to].
+   */
   @Suppress("UNUSED_PARAMETER")
-  fun listen(context: Context, to: SessionHub.Session?, pushToTalk: Boolean = false) {
+  fun listen(context: Context, to: SessionHub.Session?, pushToTalk: Boolean = false, byWord: Boolean = false) {
     listenContext = context.applicationContext
     if (isBusy) return
     busy = true
     busySince = System.currentTimeMillis()
     target = to
+    this.byWord = byWord
     isRecording = true
     timedOut = false
     holdFocus(context)
@@ -178,6 +185,7 @@ object VoiceReply {
   fun toRouter(context: Context, to: SessionHub.Session) {
     if (!isRecording) return
     target = to
+    byWord = false
     RemoteHub.log(context, "Voice: words go to the router ${to.paneKey}")
     tone(ROUTER_TONE)
   }
@@ -386,17 +394,21 @@ object VoiceReply {
         ReplyCall.end()
       }, 500)
       val to = target
+      val routedByWord = byWord
       target = null
+      byWord = false
       // A moment for the headset to leave the call mode before speaking again.
       main.postDelayed({
         when {
-          text != null && to != null -> SessionHub.reply(to.paneKey, text) { ok, message ->
-            RemoteHub.log(context, "Reply to ${to.paneKey}: $ok $message")
+          text != null && to != null -> SessionHub.reply(to.paneKey, text, routedByWord) { ok, message ->
+            RemoteHub.log(context, "Reply to ${to.paneKey}${if (routedByWord) " (Orka decides)" else ""}: $ok $message")
             // The session just written to becomes the current one (owner, 2026-11-30).
             // Quiet: what was sent is said back now, and a restart of the watch's player holds it up.
-            if (ok) RemoteHub.follow(context, to.paneKey, "Odpowiedź", quiet = true)
+            // Words for the router may have gone elsewhere: the new message there moves the selection.
+            if (ok && !routedByWord) RemoteHub.follow(context, to.paneKey, "Odpowiedź", quiet = true)
             val said = when {
-              to.router -> message
+              // JS says where the words went and what was sent.
+              to.router || routedByWord -> message
               ok -> "Wysłałem do ${to.title}: $text"
               else -> "Nie wysłałem do ${to.title}. $message Treść: $text"
             }

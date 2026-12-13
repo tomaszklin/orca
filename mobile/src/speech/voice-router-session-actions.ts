@@ -106,6 +106,11 @@ async function answered(
   }
 }
 
+/** Whether "Close …?" or "Allow …?" still waits for the owner's yes or no. */
+export function isAnswerAwaited(): boolean {
+  return awaiting !== null && Date.now() - awaiting.at <= ANSWER_MS
+}
+
 /**
  * The owner's yes or no to "Close …?" or "Allow …?", decided on the phone without the router. Null
  * when nothing waits or the words are something else; what waited is dropped either way.

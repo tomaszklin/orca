@@ -1688,6 +1688,21 @@ przełączania sesji na zegarku czy Pucku.
   jest na liście metod telefonu), więc pierwsza wiadomość zaczyna się prośbą do czatu, żeby nadał
   sobie tę nazwę poleceniem `orca chat rename` i nie wspominał o tym. Próba z Sonnetem: `title`
   „Pogoda” i `cut` z tytułem, 7 s.
+- **Słowo „Orka” w słuchawkach (prośba właściciela, 2026-12-13):** przytrzymanie słuchawek nagrywa dla
+  bieżącej sesji, a do routera idą tylko słowa zaczęte od „Orka” (także „Orca”, „Orko”). Wcześniej
+  wszystko szło do routera, a gdy telefon go nie widział, po cichu do bieżącej sesji; tak 2026-12-13
+  prośba o nową sesję trafiła do ostatniego projektu. Następne „Orka” zamyka polecenie, jak komentarz
+  w kodzie, a reszta to wiadomość, wysłana bez zmian tam, gdzie wskaże router („Orka, nowa sesja w
+  Random, Orka, napisz wiersz”). Bez zamykającego „Orka” całość jest poleceniem, jak dotąd. Telefon
+  dzieli słowa sam (`voice-router-wake-word.ts`); router widzi tylko polecenie i wie, że wiadomość
+  będzie. Cudzysłowów nie trzeba: zamyka tylko pierwsze „Orka” po otwierającym, a każde dalsze należy
+  do wiadomości. Projekt o nazwie Orka w poleceniu: dwa razy z rzędu („w projekcie Orka, Orka, …”,
+  zamyka ostatnie) albo na samym końcu; odmiany („w Orce”, „do Orki”) niczego nie zamykają. Po `stop`,
+  `effort` i `model` wiadomość idzie do tej samej sesji; przy innych akcjach telefon mówi, że jej nie
+  wysłał. Odpowiedź na pytanie routera (do 2 minut) i „tak” albo „nie” przy zamykaniu i zgodach idą do
+  routera bez „Orka”. Bez czatu routera słowa z „Orka” nie idą nigdzie, telefon to mówi. Router bierze
+  wybraną sesję pilotów za bieżącą. Puck (3 s), zegarek z wybranym routerem i ekran routera w aucie
+  dalej wysyłają wszystko do routera, ale też rozumieją zamykające „Orka”.
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

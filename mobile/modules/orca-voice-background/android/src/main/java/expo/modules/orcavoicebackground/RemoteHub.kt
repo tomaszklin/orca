@@ -77,7 +77,10 @@ sealed interface ReplyTarget {
   /** The session the remotes act on ([RemoteHub.selected]). */
   data object Selected : ReplyTarget
 
-  /** The router chat when there is one, else the selected session. */
+  /**
+   * The selected session, or the router chat for words that start with "Orka" (owner, 2026-12-13;
+   * before, always the router when there was one). JS decides once the words are known.
+   */
   data object RouterOrSelected : ReplyTarget
 
   /** One session, such as the one the watch shows. */
@@ -253,14 +256,14 @@ object RemoteHub {
       is RemoteCommand.RecordReply -> {
         val target = when (val to = command.to) {
           ReplyTarget.Selected -> selected()
-          ReplyTarget.RouterOrSelected -> SessionHub.sessions.firstOrNull { it.router && it.canReply } ?: selected()
+          ReplyTarget.RouterOrSelected -> selected() ?: SessionHub.sessions.firstOrNull { it.router && it.canReply }
           is ReplyTarget.Session -> to.session
         }
         if (target == null) {
           say(context, NO_SESSION)
           return false
         }
-        VoiceReply.listen(context, target)
+        VoiceReply.listen(context, target, byWord = command.to == ReplyTarget.RouterOrSelected)
       }
       RemoteCommand.SendToRouter ->
         SessionHub.sessions.firstOrNull { it.router }?.let { VoiceReply.toRouter(context, it) }
@@ -295,7 +298,7 @@ object RemoteHub {
     is RemoteCommand.Select -> "Select(${if (command.by > 0) "+" else ""}${command.by})"
     is RemoteCommand.RecordReply -> when (val to = command.to) {
       ReplyTarget.Selected -> "RecordReply(selected)"
-      ReplyTarget.RouterOrSelected -> "RecordReply(router or selected)"
+      ReplyTarget.RouterOrSelected -> "RecordReply(selected, or router after Orka)"
       is ReplyTarget.Session -> "RecordReply(${to.session.paneKey})"
     }
     // Without the words or the callback: the log is for what was asked, not what was said.
