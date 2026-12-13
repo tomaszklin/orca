@@ -35,6 +35,7 @@ import { useBotNeedsYouCount, useBotNow } from '../../bots/use-bot-now'
 import { usePublishedBotsNeedsYou } from '../../bots/bot-needs-you-published'
 import { useBotGroupMembers } from '../../bots/use-bot-group-members'
 import { useCanViewTeammates } from '@/runtime/teammate-view/teammate-view-owner'
+import { useSourceControlPluginPanel } from '../source-control/panel/use-source-control-plugin-panel'
 
 export type RightSidebarActivityItems = {
   visibleItems: ActivityBarItem[]
@@ -96,9 +97,10 @@ export function useRightSidebarActivityItems({
   const pluginSystemEnabled = useAppStore((s) => s.settings?.pluginSystemEnabled === true)
   const pluginPanels = usePluginPanels()
   const visiblePluginPanels = useMemo(
-    () => (pluginSystemEnabled ? pluginPanels.filter((panel) => panel.placement !== 'chat') : []),
+    () => (pluginSystemEnabled ? pluginPanels.filter((panel) => !panel.placement) : []),
     [pluginPanels, pluginSystemEnabled]
   )
+  const hasSourceControlPlugin = useSourceControlPluginPanel() !== null
   const installedPlugins = usePluginPanelsStore((s) => s.plugins)
   const pluginFetchStatus = usePluginPanelsStore((s) => s.fetchStatus)
   const pluginPanelErrors = usePluginPanelsStore((s) => s.panelErrors)
@@ -166,7 +168,8 @@ export function useRightSidebarActivityItems({
           hasRemoteHost,
           isBot,
           isGroupHome,
-          hasChatWorkers
+          hasChatWorkers,
+          hasSourceControlPlugin
         }),
         (item) => activityItemStatus(item, checksStatus)
       ),
@@ -178,6 +181,7 @@ export function useRightSidebarActivityItems({
       isBot,
       isGroupHome,
       hasChatWorkers,
+      hasSourceControlPlugin,
       checksStatus
     ]
   )

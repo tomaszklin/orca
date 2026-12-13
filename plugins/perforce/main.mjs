@@ -9,8 +9,8 @@ const SYNC_MS = 5 * 60_000
 const TICK_MS = 15_000
 // Cards of workspaces that are not focused.
 const CARDS_MS = 5 * 60_000
-// CodeView draws at most 64 KiB.
-const DIFF_MAX = 60 * 1024
+// Host API `editor.openDiff` takes at most 10 MiB of text.
+const DIFF_BASE_MAX = 10 * 1024 * 1024
 const NEW_FILE = /add|branch|import/
 
 let orca
@@ -29,6 +29,7 @@ const cards = new Map()
 let cardsAt = 0
 let cardsBusy = false
 let decorateOffered = true
+let diffOffered = true
 
 function configName(dir) {
   return ['.p4config', process.env.P4CONFIG].find((name) => name && existsSync(join(dir, name)))
@@ -341,33 +342,30 @@ function openedFile(path) {
   return file
 }
 
-async function diff({ path }) {
-  const file = openedFile(path)
-  if (NEW_FILE.test(file.action)) {
-    return { text: null, note: 'New file: there is no depot revision to compare with.' }
-  }
-  if (file.action === 'delete') {
-    return { text: null, note: 'Opened for delete.' }
-  }
-  if (/binary|utf16/.test(file.type)) {
-    return { text: null, note: `${file.type} file: no text diff.` }
-  }
-  const text = await p4(focus, ['diff', '-du', `//${state.client}/${path}`], { json: false })
-  const body = text.trim()
-  if (!body || !/^@@/m.test(body)) {
-    return { text: null, note: 'No changes against the synced revision.' }
-  }
-  return body.length > DIFF_MAX
-    ? { text: body.slice(0, DIFF_MAX), note: 'The diff is cut at 60 KB.' }
-    : { text: body, note: null }
-}
-
-async function open({ path }) {
+/** Orca's own diff of an opened file against its synced revision; the file itself when Orca cannot. */
+async function show({ path }) {
   const file = openedFile(path)
   if (file.action.includes('delete')) {
     throw Object.assign(new Error('The file is opened for delete.'), { code: 'invalid_params' })
   }
-  await orca.host.call('editor.open', { workspaceId: focus.workspaceId, path })
+  const { workspaceId } = focus
+  if (diffOffered && !/binary|utf16/.test(file.type)) {
+    const original = NEW_FILE.test(file.action)
+      ? ''
+      : await p4(focus, ['print', '-q', `//${state.client}/${path}#have`], { json: false })
+    if (original.length <= DIFF_BASE_MAX) {
+      try {
+        await orca.host.call('editor.openDiff', { workspaceId, path, original })
+        return null
+      } catch (error) {
+        if (error.code !== 'unknown_method' && error.code !== 'not_permitted') {
+          throw error
+        }
+        diffOffered = false
+      }
+    }
+  }
+  await orca.host.call('editor.open', { workspaceId, path })
   return null
 }
 
@@ -417,8 +415,7 @@ export default async function activate(api) {
     await refresh(true)
     return snapshot()
   })
-  orca.panels.handle('perforce.diff', diff)
-  orca.panels.handle('perforce.open', open)
+  orca.panels.handle('perforce.show', show)
   orca.panels.handle('perforce.revertUnchanged', revertUnchanged)
 
   orca.events.on('workspace.changed', ({ context }) => onWorkspace(context))

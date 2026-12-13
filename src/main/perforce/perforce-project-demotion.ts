@@ -13,15 +13,16 @@ export async function demotePerforceGitProjects(
   store: Store,
   mainWindow: BrowserWindow | null
 ): Promise<void> {
-  const candidates = store
+  const local = store
     .getRepos()
     .filter(
       (repo) =>
         !isFolderRepo(repo) &&
         !getRepoRoutingConnectionId(repo) &&
-        getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID &&
-        isPerforceRoot(repo.path)
+        getRepoExecutionHostId(repo) === LOCAL_EXECUTION_HOST_ID
     )
+  const isRoot = await Promise.all(local.map((repo) => isPerforceRoot(repo.path)))
+  const candidates = local.filter((_, index) => isRoot[index])
   if (candidates.length === 0) {
     return
   }

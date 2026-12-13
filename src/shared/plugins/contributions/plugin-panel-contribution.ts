@@ -108,7 +108,7 @@ export type PluginPanelUi = (typeof PLUGIN_PANEL_UI_KINDS)[number]
 /** What happens to a panel page while it is hidden; an enum so a later mode is additive. */
 export const PLUGIN_PANEL_WHEN_HIDDEN = ['close', 'keep'] as const
 /** Where a panel shows; `chat` is the OrcaNext fork's bar above each agent chat's prompt. */
-export const PLUGIN_PANEL_PLACEMENTS = ['sidebar', 'chat'] as const
+export const PLUGIN_PANEL_PLACEMENTS = ['sidebar', 'chat', 'sourceControl'] as const
 export type PluginPanelPlacement = (typeof PLUGIN_PANEL_PLACEMENTS)[number]
 const COMPONENTS_PANEL_ENTRY = /\.(?:m?js|tsx?|mts|jsx)$/i
 
@@ -172,9 +172,9 @@ export const pluginPanelContributionSchema = z
       .optional()
       .meta(
         pluginFieldDoc(
-          'Where Orca shows the panel. `sidebar` (default) is a tab in the right sidebar. `chat` draws a `components` panel as a bar above the prompt of every agent chat (Claude, Codex and the other chat agents), one page per chat, and gives that chat to the module as `ctx.chat`: its session id, agent, status, context use and workspace. A `chat` panel has no sidebar tab.',
+          'Where Orca shows the panel. `sidebar` (default) is a tab in the right sidebar. `chat` draws a `components` panel as a bar above the prompt of every agent chat (Claude, Codex and the other chat agents), one page per chat, and gives that chat to the module as `ctx.chat`: its session id, agent, status, context use and workspace. A `chat` panel has no sidebar tab. `sourceControl` draws the panel in the Source Control tab of a workspace that is not a Git repository (a folder project, such as one under another version control system), where Orca otherwise has nothing to show; it has no tab of its own.',
           PLUGIN_PANEL_PLACEMENT_SINCE,
-          ['chat']
+          ['chat', 'sourceControl']
         )
       )
   })

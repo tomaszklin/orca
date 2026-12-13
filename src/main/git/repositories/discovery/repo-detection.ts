@@ -50,9 +50,6 @@ function* inspectGitRepoAccessCommands(path: string): GitRepoCommands<GitRepoAcc
   } catch {
     return { isRepo: false }
   }
-  if (isPerforceRoot(path)) {
-    return { isRepo: false }
-  }
 
   const probe = yield* probeGitRepo(path)
   return { isRepo: isGitRepoFromProbe(path, probe), ownershipError: probe.ownershipError }
@@ -128,9 +125,6 @@ function* inspectGitRepoForRegistrationCommands(
       return { isRepo: false, rootPath: path, mainRepoPath: null }
     }
   } catch {
-    return { isRepo: false, rootPath: path, mainRepoPath: null }
-  }
-  if (isPerforceRoot(path)) {
     return { isRepo: false, rootPath: path, mainRepoPath: null }
   }
   const probe = yield* probeGitRepo(path)
@@ -246,12 +240,18 @@ export function normalizeGitRepoRootForInputPath(inputPath: string, rootPath: st
   return process.platform === 'win32' ? normalizeRuntimePathSeparators(rootPath) : rootPath
 }
 
-export function inspectGitRepoAccessAsync(path: string): Promise<GitRepoAccess> {
-  return runGitRepoCommands(inspectGitRepoAccessCommands(path))
+export async function inspectGitRepoAccessAsync(path: string): Promise<GitRepoAccess> {
+  return (await isPerforceRoot(path))
+    ? { isRepo: false }
+    : runGitRepoCommands(inspectGitRepoAccessCommands(path))
 }
 
-export function inspectGitRepoForRegistrationAsync(path: string): Promise<GitRepoRegistrationInfo> {
-  return runGitRepoCommands(inspectGitRepoForRegistrationCommands(path))
+export async function inspectGitRepoForRegistrationAsync(
+  path: string
+): Promise<GitRepoRegistrationInfo> {
+  return (await isPerforceRoot(path))
+    ? { isRepo: false, rootPath: path, mainRepoPath: null }
+    : runGitRepoCommands(inspectGitRepoForRegistrationCommands(path))
 }
 
 export function getGitRepoRootAsync(path: string): Promise<string> {

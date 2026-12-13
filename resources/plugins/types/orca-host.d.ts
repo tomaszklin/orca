@@ -154,6 +154,12 @@ declare module 'orca/host' {
       result: { ok: true }
       surfaces: "worker"
     }
+    /** Opens Orca's diff of a workspace file against `original` in an editor tab, as for a Git file's working-tree changes: for a file under another version control system, `original` is its checked-out revision. The file's side stays editable and saves to disk. Desktop app only; after Orca restarts the tab cannot load until the plugin opens it again. Since host API 1.11. */
+    "editor.openDiff": {
+      params: { workspaceId: string; path: string; original: string }
+      result: { opened: true }
+      surfaces: "worker"
+    }
     /** Reads the current desktop appearance revision for a conditional update. Since host API 1.4. */
     "appearance.read": {
       params: Record<string, never> | undefined

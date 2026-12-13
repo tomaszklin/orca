@@ -20,8 +20,8 @@ export type PluginHostPanel = {
   /** The html panel's manifest set `whenHidden: "keep"`. Absent when it did not, and on older
    *  hosts, which close a hidden panel as before. */
   retainWhenHidden?: true
-  /** OrcaNext: drawn above each agent chat's prompt instead of as a sidebar tab. */
-  placement?: 'chat'
+  /** OrcaNext: drawn above each agent chat's prompt, or in a non-Git workspace's Source Control tab, instead of as a sidebar tab. */
+  placement?: 'chat' | 'sourceControl'
 }
 
 /** pending awaits consent; idle defers worker startup; errored exhausted retries or failed startup. */

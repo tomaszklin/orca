@@ -1,6 +1,7 @@
 import { PLUGIN_HOST_API } from '../../../../shared/plugins/workers/plugin-host-api'
 import { bind, type BoundPluginHostMethod } from './plugin-host-method-bind'
 import { PluginHostCallError } from './plugin-host-call-scope'
+import { pluginHostRenderer } from './plugin-host-runtime-call'
 
 /** OrcaNext fork: the line under a workspace's name in the sidebar, set by the calling plugin. */
 export type PluginWorkspaceDecorationServices = {
@@ -16,6 +17,14 @@ export const PLUGIN_WORKSPACE_DECORATION_HANDLERS = {
       }
       services.workspaceDecorations.update(pluginId, workspaceId, subtitle)
       return { ok: true as const }
+    }
+  ),
+  'editor.openDiff': bind(
+    PLUGIN_HOST_API['editor.openDiff'],
+    async ({ workspaceId, path, original }, { services, scope }) => {
+      scope.assertActive()
+      await pluginHostRenderer(services).openFile(workspaceId, path, original)
+      return { opened: true as const }
     }
   )
 } satisfies Record<string, BoundPluginHostMethod>

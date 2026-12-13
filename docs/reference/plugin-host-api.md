@@ -32,6 +32,7 @@ Methods whose capability is `none` need no capability but still need the plugin 
 | [`events.subscribe`](#eventssubscribe) | none | panel, editor | no | 1.2 | Delivers a workspace, agent or editor event to this panel as `orca.on(event)`; needs the event's read capability, when it has one. The frame APIs call it for you. |
 | [`statusBar.update`](#statusbarupdate) | none | worker | no | 1.2 | Changes one of the plugin's `contributes.statusBarItems` (named by `id`): fields given replace their current value, `visible: false` hides it. Desktop app only; lasts until Orca restarts, and is hidden while the plugin is disabled. A plugin with `main` and status bar items has its worker started when it is enabled and kept running while it stays enabled, so a worker can poll and update its items without an event or a hook. |
 | [`workspace.decorate`](#workspacedecorate) | `workspace:write` | worker | no | 1.11 | Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled. |
+| [`editor.openDiff`](#editoropendiff) | `workspace:write` | worker | no | 1.11 | Opens Orca's diff of a workspace file against `original` in an editor tab, as for a Git file's working-tree changes: for a file under another version control system, `original` is its checked-out revision. The file's side stays editable and saves to disk. Desktop app only; after Orca restarts the tab cannot load until the plugin opens it again. |
 | [`appearance.read`](#appearanceread) | `appearance:write` | worker | no | 1.4 | Reads the current desktop appearance revision for a conditional update. |
 | [`appearance.apply`](#appearanceapply) | `appearance:write` | worker | yes | 1.4 | Publishes owned app/editor and terminal colors and selects them in the desktop. Returns publication, not renderer acknowledgement. |
 | [`workspace.list`](#workspacelist) | `workspace:read` | worker | no | 1.3 | Lists every workspace, Git worktrees and folders, on every host Orca reaches; `includeStatus` (host API 1.7) adds each one's agent status. `hostId` is the host a row records (`local`, `ssh:…`, `runtime:…`), or null when it records none, as for a project-group folder on this machine. |
@@ -214,6 +215,14 @@ Sets the line under a workspace's name in the sidebar, where Orca shows its bran
 
 ```ts
 (params: { workspaceId: string; subtitle: string | null }) => { ok: true }
+```
+
+### `editor.openDiff`
+
+Opens Orca's diff of a workspace file against `original` in an editor tab, as for a Git file's working-tree changes: for a file under another version control system, `original` is its checked-out revision. The file's side stays editable and saves to disk. Desktop app only; after Orca restarts the tab cannot load until the plugin opens it again.
+
+```ts
+(params: { workspaceId: string; path: string; original: string }) => { opened: true }
 ```
 
 ### `appearance.read`

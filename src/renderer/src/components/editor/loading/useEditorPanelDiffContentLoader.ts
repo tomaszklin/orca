@@ -26,6 +26,7 @@ import {
 } from '../../../../../shared/git/diff/git-diff-encoding'
 import { findTaskFolderGitMemberForPath } from '../../../../../shared/project/task-folder/task-folder-git-member-path'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { readPluginBaseDiff } from './plugin-diff-base'
 
 const inFlightDiffReads = new Map<string, InFlightContentRead<DiffContent>>()
 
@@ -140,7 +141,8 @@ export function useEditorPanelDiffContentLoader({
             let pending = inFlightDiffReads.get(key)
             if (!pending) {
               const promise: Promise<DiffContent> =
-                effectiveDiffSource === 'commit'
+                readPluginBaseDiff(file, { target: fileTarget, connectionId }) ??
+                (effectiveDiffSource === 'commit'
                   ? commitCompare
                     ? getRuntimeGitCommitDiff(
                         {
@@ -196,7 +198,7 @@ export function useEditorPanelDiffContentLoader({
                         taskFolderMember
                           ? { ...readOptions, taskFolderWorktreeId: file.worktreeId }
                           : readOptions
-                      )
+                      ))
               pending = { externalEventGeneration: options?.externalEventGeneration, promise }
               inFlightDiffReads.set(key, pending)
               queueMicrotask(() => {

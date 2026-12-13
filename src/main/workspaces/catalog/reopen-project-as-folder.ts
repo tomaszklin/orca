@@ -21,7 +21,7 @@ export async function reopenProjectAsFolder(
   const { id, path } = repo
   const hostId = getRepoExecutionHostId(repo)
   const gitAbsent =
-    isPerforceRoot(path) ||
+    (await isPerforceRoot(path)) ||
     (await runAsWslUserAct(wslDistroForPath(path), () => hasConfirmedNoGitCheckoutAtRoot(path)))
   const current = store
     .getRepos()

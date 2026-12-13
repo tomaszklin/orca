@@ -1,10 +1,14 @@
-import { memo } from 'react'
+import { memo, Suspense } from 'react'
+import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { SourceControlPanelReady } from './panel-ready'
 import { TaskFolderUnifiedSourceControl } from './TaskFolderUnifiedSourceControl'
 import { useSourceControlPanelModel } from './use-panel-model'
 import { useTaskFolderSourceControlRoute } from './use-task-folder-source-control-route'
+import { useSourceControlPluginPanel } from './use-source-control-plugin-panel'
+
+const PluginPanel = lazy(() => import('../../plugin-panels/PluginPanel'))
 
 export const SourceControlPanel = memo(function SourceControlPanel() {
   const t = useTranslate()
@@ -20,6 +24,7 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
       ? { worktreeId: activeWorktree.id, hostId: activeWorktree.hostId }
       : null
   )
+  const pluginPanel = useSourceControlPluginPanel()
 
   if (!activeWorktree || !activeRepo || !worktreePath) {
     return (
@@ -43,6 +48,15 @@ export const SourceControlPanel = memo(function SourceControlPanel() {
             anchorCheckoutPath=""
             anchorContent={null}
           />
+        </div>
+      )
+    }
+    if (pluginPanel) {
+      return (
+        <div className="flex h-full min-h-0 flex-col overflow-hidden">
+          <Suspense fallback={null}>
+            <PluginPanel key={activeWorktree.id} tabKey={pluginPanel.tabKey} />
+          </Suspense>
         </div>
       )
     }

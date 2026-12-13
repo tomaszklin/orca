@@ -1,10 +1,9 @@
-// The Perforce panel: the focused workspace's client, stream and sync state, and its changelists with
-// their opened files. Pick a file to see its diff and open it in the editor.
+// The Perforce panel, drawn in Source Control: the focused workspace's client, stream and sync state,
+// and its changelists with their opened files. Pick a file to see Orca's diff of it.
 import {
   atom,
   Button,
   Callout,
-  CodeView,
   Collapsible,
   EmptyState,
   IconButton,
@@ -39,15 +38,13 @@ type Ready = {
 type Failed = { workspaceId: string; error: string; refreshedAt: number; loading?: undefined }
 type Loading = { workspaceId: string; loading: true; error?: undefined }
 type Snapshot = Ready | Failed | Loading | null
-type Diff = { text: string | null; note: string | null }
 
 declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginRequests {
     'perforce.state': { input: null; output: Snapshot }
     'perforce.refresh': { input: null; output: Snapshot }
-    'perforce.diff': { input: { path: string }; output: Diff }
-    'perforce.open': { input: { path: string }; output: null }
+    'perforce.show': { input: { path: string }; output: null }
     'perforce.revertUnchanged': { input: { change: string }; output: number }
   }
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
@@ -59,7 +56,6 @@ declare module 'orca' {
 const snapshot = atom<Snapshot>(null)
 const refreshing = atom(false)
 const selected = atom<string | null>(null)
-const diff = atom<Diff | { error: string } | 'loading' | null>(null)
 const notice = atom<{ tone: 'success' | 'danger'; text: string } | null>(null)
 
 const ACTION_ICON: Record<string, IconName> = {
@@ -88,7 +84,6 @@ function receive(next: Snapshot): void {
     !openedFiles(next).some((f) => f.path === path)
   ) {
     set(selected, null)
-    set(diff, null)
   }
 }
 
@@ -107,27 +102,13 @@ function refresh(): void {
     .then(receive)
     .catch(() => undefined)
     .finally(() => set(refreshing, false))
-  const path = read(selected)
-  if (path) {
-    select(path)
-  }
 }
 
 function select(path: string): void {
   set(selected, path)
-  set(diff, 'loading')
   void plugin
-    .request('perforce.diff', { path }, { timeoutMs: 60_000 })
-    .then((result) => {
-      if (read(selected) === path) {
-        set(diff, result)
-      }
-    })
-    .catch((error: Error) => {
-      if (read(selected) === path) {
-        set(diff, { error: error.message })
-      }
-    })
+    .request('perforce.show', { path }, { timeoutMs: 60_000 })
+    .catch((error: Error) => set(notice, { tone: 'danger', text: error.message }))
 }
 
 function revertUnchanged(change: string): void {
@@ -192,58 +173,6 @@ function ChangelistSection({ list, current }: { list: Changelist; current: strin
   )
 }
 
-function DiffView({ path, file }: { path: string; file: File | undefined }) {
-  const result = read(diff)
-  const canOpen = file !== undefined && !file.action.includes('delete')
-  return (
-    <Stack gap="xs">
-      <Row justify="between" align="center" gap="sm">
-        <Text size="sm" weight="medium" truncate>
-          {splitPath(path).name}
-        </Text>
-        <Row gap="xs">
-          {canOpen ? (
-            <Button
-              size="xs"
-              variant="outline"
-              icon="open-external"
-              onPress={() => void plugin.request('perforce.open', { path }).catch(() => undefined)}
-            >
-              Open
-            </Button>
-          ) : null}
-          <IconButton
-            icon="close"
-            label="Close the diff"
-            size="xs"
-            variant="ghost"
-            onPress={() => {
-              set(selected, null)
-              set(diff, null)
-            }}
-          />
-        </Row>
-      </Row>
-      {result === 'loading' || result === null ? (
-        <Skeleton shape="block" label="Reading the diff" />
-      ) : 'error' in result ? (
-        <Callout tone="danger">{result.error}</Callout>
-      ) : (
-        <Stack gap="xs">
-          {result.note ? (
-            <Text size="xs" muted>
-              {result.note}
-            </Text>
-          ) : null}
-          {result.text ? (
-            <CodeView code={result.text} language="diff" label={`Diff of ${path}`} maxHeight="lg" />
-          ) : null}
-        </Stack>
-      )}
-    </Stack>
-  )
-}
-
 function Header({ state }: { state: Ready }) {
   const { have, latest } = state.sync
   const behind = have !== null && latest !== null && latest > have
@@ -286,8 +215,8 @@ export default function Panel() {
     return (
       <EmptyState
         icon="layers"
-        title="Not a Perforce workspace"
-        description="This panel shows Perforce for a workspace whose folder holds a .p4config file."
+        title="No version control"
+        description="Source Control shows Perforce for a folder that holds a .p4config file."
       />
     )
   }
@@ -333,9 +262,6 @@ export default function Panel() {
           ))}
         </Stack>
       )}
-      {current ? (
-        <DiffView path={current} file={openedFiles(state).find((f) => f.path === current)} />
-      ) : null}
     </Stack>
   )
 }

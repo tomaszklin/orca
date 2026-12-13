@@ -11,6 +11,8 @@ type RightSidebarActivityVisibilityState = {
   isGroupHome?: boolean
   /** The focused native chat has started orchestration workers, which the Activity panel lists. */
   hasChatWorkers?: boolean
+  /** OrcaNext: a plugin draws a non-Git workspace's Source Control (`placement: "sourceControl"`). */
+  hasSourceControlPlugin?: boolean
 }
 
 export function getVisibleRightSidebarActivityItems(
@@ -21,7 +23,8 @@ export function getVisibleRightSidebarActivityItems(
     hasRemoteHost,
     isBot,
     isGroupHome = false,
-    hasChatWorkers = false
+    hasChatWorkers = false,
+    hasSourceControlPlugin = false
   }: RightSidebarActivityVisibilityState
 ): ActivityBarItem[] {
   if (isGroupHome) {
@@ -42,7 +45,9 @@ export function getVisibleRightSidebarActivityItems(
         ? hasChatWorkers
         : (!item.gitOnly ||
             !isFolder ||
-            (isFolderWorkspace && !isGroupHome && item.id === 'source-control')) &&
+            ((isFolderWorkspace || hasSourceControlPlugin) &&
+              !isGroupHome &&
+              item.id === 'source-control')) &&
           (!item.folderOnly || (isFolderWorkspace && !isGroupHome)) &&
           (!item.remoteHostOnly || hasRemoteHost))
   )

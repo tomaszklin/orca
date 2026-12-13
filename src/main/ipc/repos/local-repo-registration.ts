@@ -24,7 +24,7 @@ export async function addLocalRepoFromPath(
   displayName?: string,
   options?: { preserveExistingKind?: boolean }
 ): Promise<{ repo: Repo; alreadyExisted: boolean } | { error: string }> {
-  const repoKind = kind === 'folder' || isPerforceRoot(path) ? 'folder' : 'git'
+  const repoKind = kind === 'folder' || (await isPerforceRoot(path)) ? 'folder' : 'git'
   if (repoKind === 'git') {
     await awaitWindowsHostGitEnvironmentReady({ cwd: path })
   }

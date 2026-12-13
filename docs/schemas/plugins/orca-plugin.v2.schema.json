@@ -650,15 +650,17 @@
           ]
         },
         "placement": {
-          "description": "Where Orca shows the panel. `sidebar` (default) is a tab in the right sidebar. `chat` draws a `components` panel as a bar above the prompt of every agent chat (Claude, Codex and the other chat agents), one page per chat, and gives that chat to the module as `ctx.chat`: its session id, agent, status, context use and workspace. A `chat` panel has no sidebar tab.",
+          "description": "Where Orca shows the panel. `sidebar` (default) is a tab in the right sidebar. `chat` draws a `components` panel as a bar above the prompt of every agent chat (Claude, Codex and the other chat agents), one page per chat, and gives that chat to the module as `ctx.chat`: its session id, agent, status, context use and workspace. A `chat` panel has no sidebar tab. `sourceControl` draws the panel in the Source Control tab of a workspace that is not a Git repository (a folder project, such as one under another version control system), where Orca otherwise has nothing to show; it has no tab of its own.",
           "x-orca-since": "1.4.309",
           "examples": [
-            "chat"
+            "chat",
+            "sourceControl"
           ],
           "type": "string",
           "enum": [
             "sidebar",
-            "chat"
+            "chat",
+            "sourceControl"
           ]
         }
       },

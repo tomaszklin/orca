@@ -176,7 +176,7 @@ export function installRuntimeRepositoryCommandSurface(
     removeSparsePreset: sparse.remove.bind(sparse),
     addRepo: async (...args: Parameters<typeof registrations.add>) => {
       // OrcaNext: a Perforce workspace root is added as a folder project, never as Git.
-      if (args[1] !== 'folder' && isPerforceRoot(args[0])) {
+      if (args[1] !== 'folder' && (await isPerforceRoot(args[0]))) {
         args[1] = 'folder'
       }
       const { repo, created } = await registrations.add(...args)

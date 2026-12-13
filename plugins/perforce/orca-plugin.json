@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "perforce",
   "name": "Perforce",
-  "version": "0.1.0",
-  "description": "Perforce for projects whose folder holds a .p4config: the workspace, its stream and sync state, and the files opened in each changelist.",
+  "version": "0.2.0",
+  "description": "Perforce for projects whose folder holds a .p4config: the workspace, its stream and sync state, and the files opened in each changelist, in Source Control, with Orca's diff of each file.",
   "engines": {
     "orca": ">=1.4.309"
   },
@@ -17,7 +17,8 @@
         "title": "Perforce",
         "icon": "layers",
         "entry": "src/panel.tsx",
-        "ui": "components"
+        "ui": "components",
+        "placement": "sourceControl"
       }
     ],
     "commands": [

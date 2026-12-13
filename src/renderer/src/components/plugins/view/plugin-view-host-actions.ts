@@ -4,6 +4,7 @@ import type {
 } from '../../../../../shared/plugins/view/plugin-view-protocol'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
+import { setPluginDiffBase } from '@/components/editor/loading/plugin-diff-base'
 import { openBotHome, readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { activateAndRevealFolderWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
@@ -58,22 +59,28 @@ function resolveWorkspace(workspaceId: string): { id: string; root: string } | n
 export function openWorkspaceFile(
   request: Extract<PluginViewRequest, { kind: 'open-file' }>
 ): PluginViewReply {
-  const { requestId, worktreeId, relativePath } = request
+  const { requestId, worktreeId, relativePath, diffBase } = request
   const workspace = resolveWorkspace(worktreeId)
   if (!workspace) {
     return fail(requestId, 'workspace_not_found', `This window does not list ${worktreeId}.`)
   }
   const filePath = workspaceFilePath(workspace.root, relativePath)
-  useAppStore.getState().openFile(
-    {
-      filePath,
-      relativePath: relativePath.split(/[\\/]/).filter(Boolean).join('/'),
-      worktreeId: workspace.id,
-      language: detectLanguage(filePath),
-      mode: 'edit'
-    },
-    { preview: false }
-  )
+  const tabPath = relativePath.split(/[\\/]/).filter(Boolean).join('/')
+  const language = detectLanguage(filePath)
+  if (diffBase !== undefined) {
+    // Set first: opening the tab starts its read.
+    setPluginDiffBase(workspace.id, tabPath, diffBase)
+    useAppStore
+      .getState()
+      .openDiff(workspace.id, filePath, tabPath, language, false, { preview: false })
+    return { requestId, ok: true }
+  }
+  useAppStore
+    .getState()
+    .openFile(
+      { filePath, relativePath: tabPath, worktreeId: workspace.id, language, mode: 'edit' },
+      { preview: false }
+    )
   return { requestId, ok: true }
 }
 

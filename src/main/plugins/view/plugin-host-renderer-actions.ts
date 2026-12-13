@@ -6,9 +6,10 @@ import {
 import type { PluginCommandAliasActionId } from '../../../shared/plugins/contributions/plugin-command-actions'
 import { PluginHostCallError } from '../workers/host-api/plugin-host-call-scope'
 
-/** What a worker's `editor.open` and `commands.run` ask of Orca's window. */
+/** What a worker's `editor.open`, `editor.openDiff` and `commands.run` ask of Orca's window. */
 export type PluginHostRendererActions = {
-  openFile(worktreeId: string, relativePath: string): Promise<void>
+  /** With `diffBase`, Orca's diff of the file against that text. */
+  openFile(worktreeId: string, relativePath: string, diffBase?: string): Promise<void>
   runAction(action: PluginCommandAliasActionId): Promise<void>
   openFolderWorkspace(folderWorkspaceId: string): Promise<void>
 }
@@ -46,8 +47,13 @@ async function ask(body: PluginViewRequestBody): Promise<void> {
 export function getPluginHostRendererActions(): PluginHostRendererActions | null {
   return request
     ? {
-        openFile: (worktreeId, relativePath) =>
-          ask({ kind: 'open-file', worktreeId, relativePath }),
+        openFile: (worktreeId, relativePath, diffBase) =>
+          ask({
+            kind: 'open-file',
+            worktreeId,
+            relativePath,
+            ...(diffBase === undefined ? {} : { diffBase })
+          }),
         runAction: (action) => ask({ kind: 'run-action', action }),
         openFolderWorkspace: (folderWorkspaceId) =>
           ask({ kind: 'open-folder-workspace', folderWorkspaceId })

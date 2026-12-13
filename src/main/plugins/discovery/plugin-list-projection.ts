@@ -231,7 +231,9 @@ export async function buildPluginList(
           ...projectPluginPanelIcon(panel.icon),
           tabKey: pluginPanelTabKey(plugin.pluginKey, panel.id),
           ...projectPluginPanelRetention(panel),
-          ...(panel.placement === 'chat' ? { placement: 'chat' as const } : {})
+          ...(panel.placement && panel.placement !== 'sidebar'
+            ? { placement: panel.placement }
+            : {})
         })),
         customEditors: plugin.manifest.contributes.customEditors.map((editor, index) => ({
           id: editor.id,
