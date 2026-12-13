@@ -56,7 +56,7 @@ export type OrcaPanelContext = {
   panel: { id: string }
   /** OrcaNext: the agent chat of a `placement: "chat"` panel; null in the sidebar. */
   chat: OrcaAtom<PluginChatContext | null>
-  /** OrcaNext: shows `mark` before this chat's tab title (null clears it); a repeat sends nothing. */
+  /** OrcaNext: puts `mark` (an emoji) before this chat's name, null takes it off; a repeat sends nothing. */
   setChatMark: (mark: PluginChatMark | null) => void
 }
 export type OrcaPanelModule = { default?: unknown; setup?: unknown }

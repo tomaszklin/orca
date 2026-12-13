@@ -399,7 +399,7 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
   visibility: "ui.visibility",
   /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
   chat: "ui.chat",
-  /** guest → host, `{ document, mark }`: OrcaNext, the mark a chat panel puts before its chat's title. */
+  /** guest → host, `{ document, mark }`: OrcaNext, the mark (an emoji) a chat panel puts before its chat's name. */
   chatMark: "ui.chatMark",
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: "ui.persist",

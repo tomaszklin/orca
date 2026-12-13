@@ -72,11 +72,12 @@ declare module 'orca' {
     panel: { id: string }
     /** OrcaNext: the agent chat a `placement: "chat"` panel sits in; null in the sidebar. */
     chat: ReadonlyAtom<ChatContext | null>
-    /** OrcaNext: shows `mark` before this chat's tab title (null clears it); a repeat sends nothing. */
-    setChatMark(mark: ChatMark | null): void
+    /**
+     * OrcaNext: puts `mark` (up to 8 characters, e.g. an emoji) before this chat's name, so tabs,
+     * sidebars, phones and `orca agent list` show it; null takes it off. A repeat sends nothing.
+     */
+    setChatMark(mark: string | null): void
   }
-  /** OrcaNext: a mark before a chat's tab title, e.g. a session status the person picked. */
-  export type ChatMark = { icon: IconName; tone?: Tone; label: string }
   /** OrcaNext: one agent chat, as a `placement: "chat"` panel sees it. */
   export type ChatContext = {
     sessionId: string

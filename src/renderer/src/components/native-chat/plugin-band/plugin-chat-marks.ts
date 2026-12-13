@@ -1,56 +1,47 @@
-import { useSyncExternalStore } from 'react'
-import {
-  readPluginChatMark,
-  type PluginChatMark
-} from '../../../../../shared/plugins/declarative/plugin-chat-context'
-import { usePluginPanels } from '@/store/plugins/catalog/plugin-contribution-catalog'
+import { useEffect, useSyncExternalStore } from 'react'
+import type { PluginChatMark } from '../../../../../shared/plugins/declarative/plugin-chat-context'
+import { useAppStore } from '@/store/index'
+import { findRenamableUnifiedTab } from '@/store/terminals/tabs/presentation/renamable-unified-tab'
+import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structured-conversation-name'
 
 /**
- * OrcaNext: marks chat panels put before their chat's tab title, by session then plugin. Kept in
- * localStorage because a chat's bar runs only while the chat is shown, and its tab needs the mark always.
+ * OrcaNext: a chat plugin's mark (an emoji) rides in the chat's saved name, as `<mark> <name>`, so
+ * tabs, sidebars, phones and `orca agent list` all show it. The mark last written is kept per
+ * session (localStorage) so it can be taken off again, also after a restart.
  */
-type Marks = Record<string, Record<string, PluginChatMark>>
-
-const STORAGE_KEY = 'orcanext.pluginChatMarks'
+const STORAGE_KEY = 'orcanext.pluginChatNameMarks'
 const listeners = new Set<() => void>()
-let marks: Marks = load()
+// What each chat's plugin asks for now (this run), and what its name carries.
+const wanted = new Map<string, PluginChatMark | null>()
+let written: Record<string, PluginChatMark> = load()
 
-function load(): Marks {
-  const loaded: Marks = {}
+function load(): Record<string, PluginChatMark> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-    for (const [sessionId, byPlugin] of Object.entries(isRecord(parsed) ? parsed : {})) {
-      for (const [pluginKey, raw] of Object.entries(isRecord(byPlugin) ? byPlugin : {})) {
-        const mark = readPluginChatMark(raw)
-        if (mark) {
-          loaded[sessionId] = { ...loaded[sessionId], [pluginKey]: mark }
-        }
-      }
-    }
+    return typeof parsed === 'object' && parsed !== null
+      ? Object.fromEntries(
+          Object.entries(parsed).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string'
+          )
+        )
+      : {}
   } catch {
-    // Unreadable storage starts empty.
+    return {}
   }
-  return loaded
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null
-}
-
-export function setPluginChatMark(
-  sessionId: string,
-  pluginKey: string,
-  mark: PluginChatMark | null
-): void {
-  const { [pluginKey]: _previous, ...others } = marks[sessionId] ?? {}
-  const next = mark ? { ...others, [pluginKey]: mark } : others
-  const { [sessionId]: _session, ...sessions } = marks
-  marks = Object.keys(next).length > 0 ? { ...sessions, [sessionId]: next } : sessions
+function remember(sessionId: string, mark: PluginChatMark | null): void {
+  const { [sessionId]: _old, ...others } = written
+  written = mark ? { ...others, [sessionId]: mark } : others
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(marks))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(written))
   } catch {
-    // Full or blocked storage: the mark still shows until Orca restarts.
+    // Blocked storage: the mark still comes off during this run.
   }
+}
+
+export function setPluginChatMark(sessionId: string, mark: PluginChatMark | null): void {
+  wanted.set(sessionId, mark)
   for (const listener of listeners) {
     listener()
   }
@@ -61,18 +52,31 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-const NONE: PluginChatMark[] = []
+/** The name with `mark` in place of the mark it carried; null while there is nothing to change. */
+export function markedChatName(
+  name: string,
+  carried: PluginChatMark | undefined,
+  mark: PluginChatMark | null
+): string | null {
+  const base = carried && name.startsWith(`${carried} `) ? name.slice(carried.length + 1) : name
+  const next = mark ? `${mark} ${base}` : base
+  return next === name ? null : next
+}
 
-/** This chat's marks from plugins that still have a chat panel running. */
-export function usePluginChatMarks(sessionId: string | undefined): PluginChatMark[] {
-  const all = useSyncExternalStore(subscribe, () => marks)
-  const panels = usePluginPanels()
-  const session = sessionId ? all[sessionId] : undefined
-  if (!session) {
-    return NONE
-  }
-  const live = new Set(panels.filter((panel) => panel.placement === 'chat').map((p) => p.pluginKey))
-  return Object.entries(session)
-    .filter(([pluginKey]) => live.has(pluginKey))
-    .map(([, mark]) => mark)
+/** Keeps the shown chat's name carrying the mark its plugin asks for. */
+export function usePluginChatNameMark(sessionId: string, tabId: string): void {
+  const mark = useSyncExternalStore(subscribe, () => wanted.get(sessionId))
+  const tab = useAppStore((s) => findRenamableUnifiedTab(s.unifiedTabsByWorktree, tabId))
+  const name = useStructuredChatTabNaming(tab).name
+  useEffect(() => {
+    // Unnamed chats wait: Orca's own naming skips a chat that already has a name.
+    if (mark === undefined || name === null) {
+      return
+    }
+    const next = markedChatName(name, written[sessionId], mark)
+    remember(sessionId, mark)
+    if (next !== null) {
+      useAppStore.getState().setTabCustomTitle(tabId, next)
+    }
+  }, [mark, name, sessionId, tabId])
 }
