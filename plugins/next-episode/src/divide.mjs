@@ -1,13 +1,17 @@
-// Unreal Editor control for Divide workspaces, moved from the old next-episode-band plugin; drives the band's editor.ps1.
+// Divide workspaces: Unreal Editor control (the band's editor.ps1) and pending Perforce line counts (the p4-diff skill).
+// Drives the `UE` status bar item and answers the chat bar (`divide.state`, `divide.editor`).
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const EDITOR_SCRIPT = 'Tools/Agents/ClaudeMods/NextEpisodeBand/editor.ps1'
+const P4_DIFF_SCRIPT = 'Tools/Agents/Skills/p4-diff/scripts/p4_diff.py'
+const VENV_PYTHON = '.venv/Scripts/python.exe'
 // editor.ps1 walks the process table, so read it no more often than the band does.
 const TICK_MS = 5_000
 const EDITOR_MS = 15_000
 const PRESS_MS = 60_000
+const P4_MS = 60_000
 
 const EDITOR_VIEW = {
   off: {
@@ -38,6 +42,9 @@ let editor = null
 let editorAt = 0
 let fastUntil = 0
 let editorBusy = false
+let p4 = null
+let p4At = 0
+let p4Busy = false
 let timer
 
 function run(file, args, cwd, timeout) {
@@ -45,7 +52,7 @@ function run(file, args, cwd, timeout) {
     execFile(
       file,
       args,
-      { cwd, timeout, windowsHide: true, maxBuffer: 16 * 1024 * 1024 },
+      { cwd, timeout, windowsHide: true, maxBuffer: 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (!error) {
           return resolve(stdout)
@@ -76,19 +83,29 @@ function editorScript(action) {
   return run('powershell.exe', args, root, 60_000).then((out) => JSON.parse(out))
 }
 
-function show(view) {
+/** What the chat bar draws; null fields are not known (yet) or not a Divide workspace. */
+function snapshot() {
+  return { divide: root !== null, editor: root && editor ? editorView(editor) : null, p4 }
+}
+
+function notify() {
+  orca.panels.post('divide.state', snapshot())
+}
+
+function showEditor(view) {
   return orca.host
     .call('statusBar.update', { id: 'editor', visible: true, ...view })
     .catch((e) => orca.log(`statusBar editor: ${e.message}`))
 }
 
-function hide() {
+function hideEditor() {
   return orca.host.call('statusBar.update', { id: 'editor', visible: false }).catch(() => {})
 }
 
 function editorView(state) {
   if (state.State === 'unknown' || !EDITOR_VIEW[state.State]) {
     return {
+      state: 'unknown',
       text: 'UE ?',
       icon: 'warning',
       tone: 'danger',
@@ -97,6 +114,7 @@ function editorView(state) {
   }
   if (state.State === 'off' && state.BuildError) {
     return {
+      state: 'off',
       text: 'UE build failed',
       icon: 'error',
       tone: 'danger',
@@ -105,7 +123,13 @@ function editorView(state) {
   }
   const view = EDITOR_VIEW[state.State]
   if (state.State !== 'running') {
-    return { text: view.text, icon: view.icon, tone: view.tone, tooltip: view.tip }
+    return {
+      state: state.State,
+      text: view.text,
+      icon: view.icon,
+      tone: view.tone,
+      tooltip: view.tip
+    }
   }
   const mcp =
     state.Mcp === 'this'
@@ -114,6 +138,7 @@ function editorView(state) {
         ? ` Another process holds MCP port ${state.McpPort}.`
         : ' Its MCP server is not up yet.'
   return {
+    state: 'running',
     text: state.Mcp === 'this' ? 'UE · MCP' : view.text,
     icon: view.icon,
     tone: state.Mcp === 'other' ? 'warning' : view.tone,
@@ -134,9 +159,61 @@ async function refreshEditor() {
       return
     }
     editor = state
-    await show(editorView(state))
+    const { state: _, ...view } = editorView(state)
+    await showEditor(view)
+    notify()
   } finally {
     editorBusy = false
+  }
+}
+
+function p4Counts(data) {
+  let added = 0
+  let removed = 0
+  for (const patch of Object.values(data.patches)) {
+    for (const line of patch.split('\n')) {
+      if (line.startsWith('+')) {
+        added++
+      } else if (line.startsWith('-')) {
+        removed++
+      }
+    }
+  }
+  const files = data.changes.reduce((sum, change) => sum + change.files.length, 0)
+  const lists = data.changes
+    .filter((change) => change.files.length > 0)
+    .map((change) =>
+      `${change.change === 'default' ? 'default' : `CL ${change.change}`} (${change.files.length}) ${change.description.split('\n')[0].replace(/\.+$/, '')}`.trim()
+    )
+  return {
+    added,
+    removed,
+    files,
+    changelists: lists.length,
+    error: null,
+    tooltip: lists.join('; ')
+  }
+}
+
+async function refreshP4() {
+  if (p4Busy || !root) {
+    return
+  }
+  p4Busy = true
+  p4At = Date.now()
+  const at = root
+  try {
+    const python = existsSync(join(root, VENV_PYTHON)) ? join(root, VENV_PYTHON) : 'python'
+    const result = await run(python, [join(root, P4_DIFF_SCRIPT)], root, 120_000)
+      .then((out) => p4Counts(JSON.parse(out)))
+      .catch((e) => ({ added: 0, removed: 0, files: 0, changelists: 0, error: e.message }))
+    if (root !== at) {
+      return
+    }
+    p4 = result
+    notify()
+  } finally {
+    p4Busy = false
   }
 }
 
@@ -174,10 +251,13 @@ async function focus(context) {
   root = next
   editor = null
   editorAt = 0
+  p4 = null
+  p4At = 0
+  notify()
   if (!root) {
-    return hide()
+    return hideEditor()
   }
-  await refreshEditor()
+  await Promise.all([refreshEditor(), refreshP4()])
 }
 
 async function editorAction(action, done) {
@@ -191,38 +271,74 @@ async function editorAction(action, done) {
   return result.Ok ? done : `Unreal Editor: ${result.Error}`
 }
 
-export async function activateEditorControl(api) {
-  orca = api
-  await hide()
+function pressEditor() {
+  if (editor?.State === 'building') {
+    return editorAction('cancel', 'Build cancelled.')
+  }
+  if (editor?.State === 'off') {
+    return editorAction('launch', 'Building the editor; it starts after the build.')
+  }
+  fastUntil = Date.now() + PRESS_MS
+  void refreshEditor()
+  return editor ? `Unreal Editor is ${editor.State}. ${CLOSE_HINT}` : 'Reading the editor state.'
+}
 
-  orca.commands.register('editor.press', () => {
-    if (editor?.State === 'building') {
-      return editorAction('cancel', 'Build cancelled.')
+const EDITOR_ACTIONS = {
+  press: pressEditor,
+  close: () => editorAction('close', 'Asked the editor to close. It asks to save unsaved work.'),
+  force: () => editorAction('force', 'Editor process ended.')
+}
+
+export async function activateDivide(api) {
+  orca = api
+  await hideEditor()
+
+  orca.commands.register('editor.press', EDITOR_ACTIONS.press)
+  orca.commands.register('editor.close', EDITOR_ACTIONS.close)
+  orca.commands.register('editor.force', EDITOR_ACTIONS.force)
+
+  orca.panels.handle('divide.state', () => {
+    if (root && Date.now() - p4At >= P4_MS) {
+      void refreshP4()
     }
-    if (editor?.State === 'off') {
-      return editorAction('launch', 'Building the editor; it starts after the build.')
-    }
-    fastUntil = Date.now() + PRESS_MS
-    void refreshEditor()
-    return editor ? `Unreal Editor is ${editor.State}. ${CLOSE_HINT}` : 'Reading the editor state.'
+    return snapshot()
   })
-  orca.commands.register('editor.close', () =>
-    editorAction('close', 'Asked the editor to close. It asks to save unsaved work.')
-  )
-  orca.commands.register('editor.force', () => editorAction('force', 'Editor process ended.'))
+  orca.panels.handle('divide.editor', (input) => {
+    const action = EDITOR_ACTIONS[input?.action]
+    if (!action) {
+      throw Object.assign(new Error('unknown editor action'), { code: 'invalid_params' })
+    }
+    return action()
+  })
+  orca.panels.handle('divide.p4.refresh', () => {
+    void refreshP4()
+    return null
+  })
 
   orca.events.on('workspace.changed', ({ context }) => focus(context))
+  // A finished turn is when an agent has most likely opened or changed files.
+  orca.events.on('agent.status.changed', ({ state }) => {
+    if (state !== 'working') {
+      p4At = 0
+    }
+  })
 
   timer = setInterval(() => {
+    if (!root) {
+      return
+    }
     const now = Date.now()
-    if (root && now - editorAt >= (now < fastUntil ? TICK_MS : EDITOR_MS)) {
+    if (now - editorAt >= (now < fastUntil ? TICK_MS : EDITOR_MS)) {
       void refreshEditor()
+    }
+    if (now - p4At >= P4_MS) {
+      void refreshP4()
     }
   }, TICK_MS)
 
   await focus(await orca.host.call('workspace.readContext', {}).catch(() => null))
 }
 
-export function deactivateEditorControl() {
+export function deactivateDivide() {
   clearInterval(timer)
 }
