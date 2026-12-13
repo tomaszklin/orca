@@ -6,8 +6,6 @@ export type ClaudeMcpAppControls = {
   /** An MCP App's own tool call: Claude decides it as the model's call, and its result stays out
    *  of the model's context. `tool` is the qualified `mcp__server__tool` name. */
   callTool: (tool: string, args: Record<string, unknown>) => Promise<unknown>
-  /** A mods' UI request (`ui_render`, `ui_press`), answered by the CLI from the session's mods. */
-  pluginUi?: (body: { subtype: string } & Record<string, unknown>) => Promise<unknown>
 }
 
 type RunControl = <T>(
@@ -39,11 +37,6 @@ export function createClaudeMcpAppControls(
   missing: (subtype: string) => Promise<never>
 ): ClaudeMcpAppControls {
   return {
-    pluginUi: (body) =>
-      run(
-        body.subtype,
-        (query) => claudeQueryControlRequester(query)?.(body) ?? missing(body.subtype)
-      ),
     readResource: (name, uri) =>
       run(
         'mcp_read_resource',

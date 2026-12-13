@@ -1,5 +1,4 @@
 import { claudeFocusedPlugin, ClaudePluginInputError } from '../../sdk-transport/claude-plugin-ui'
-import { takeClaudePluginUiInvalidate } from '../plugin-ui/claude-plugin-ui'
 import type {
   ClaudeAcquisitionAttempt,
   ClaudeAcquireCallbacks,
@@ -22,9 +21,6 @@ export function claudePluginUiRecovery(
   current: () => ClaudeSession | null
 ): (message: Record<string, unknown>) => boolean {
   return (message) => {
-    if (takeClaudePluginUiInvalidate(sessionId, message)) {
-      return true
-    }
     const plugin = claudeFocusedPlugin(message)
     if (plugin === null) {
       return false

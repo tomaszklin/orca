@@ -6,13 +6,12 @@ import type { NativeChatComposerHandle } from '../../composer/native-chat-compos
 import { NativeChatInstallSlot } from '../../host-access/NativeChatInstallSlot'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import { NativeChatDockStandaloneJoinedCardSlot } from './native-chat-dock-joined-card'
-import { NativeChatPluginBand } from '../../plugin-band/NativeChatPluginBand'
 import { NativeChatPluginBars } from '../../plugin-band/NativeChatPluginBars'
 
 type ComposerProps = Parameters<typeof NativeChatComposer>[0]
 
 /** Bottom of a structured chat's dock: standalone joined card (when no joinable surface is shown),
- *  bot server outage recovery, agent install slot, Claude mods' band, and the chat composer. */
+ *  bot server outage recovery, agent install slot, plugin chat bars, and the chat composer. */
 export function NativeChatStructuredDockFooter({
   pane,
   paneKey,
@@ -51,13 +50,6 @@ export function NativeChatStructuredDockFooter({
         <BotServerOutageCard key={hostOutage.environmentId} outage={hostOutage} />
       ) : null}
       {composerShown && <NativeChatInstallSlot install={install} inCard={setupFailedInCard} />}
-      {composerShown && pane.agent === 'claude' && (
-        <NativeChatPluginBand
-          target={pane.target}
-          sessionId={pane.sessionId}
-          redrawKey={messages.length}
-        />
-      )}
       {composerShown && (
         <NativeChatPluginBars
           sessionId={pane.sessionId}
