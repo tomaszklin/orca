@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 187 (2026-12-13)
+
+- Słowo „Orka” tylko otwiera polecenie dla routera, drugie „Orka” niczego już nie zamyka.
+- Nowa sesja w dwóch krokach: „Orka, nowa sesja w projekcie …”, telefon pyta o pierwszą wiadomość, a
+  następne nagranie bez „Orka” zakłada sesję i ją wysyła. „Anuluj” rezygnuje.
+
 ## Build 186 (2026-12-13)
 
 - Nazwa projektu z „Orka”, na przykład „Orka Next”, nie zamyka już polecenia dla routera, więc
