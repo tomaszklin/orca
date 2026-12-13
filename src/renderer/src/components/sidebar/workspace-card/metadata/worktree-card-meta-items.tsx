@@ -7,13 +7,20 @@ import '../activity/worktree-card-empty-inputs'
 import { conflictOperationLabel } from './worktree-conflict-label'
 import { getDirectoryName } from '../controller/worktree-card-model'
 
-export function WorktreeCardFolderPath({ path }: { path: string }): React.JSX.Element {
+export function WorktreeCardFolderPath({
+  path,
+  label
+}: {
+  path: string
+  /** OrcaNext fork: a plugin's `workspace.decorate` line, shown in place of the folder name. */
+  label?: string
+}): React.JSX.Element {
   return (
     <span
       className="-my-0.5 min-w-0 truncate font-mono text-[11px] leading-3.75 text-muted-foreground"
       title={path}
     >
-      {getDirectoryName(path)}
+      {label ?? getDirectoryName(path)}
     </span>
   )
 }

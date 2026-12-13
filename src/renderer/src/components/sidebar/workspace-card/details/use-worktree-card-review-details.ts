@@ -4,6 +4,7 @@ import { getWorkspaceReferenceLinearWorkspaceId } from '../review/workspace-refe
 import { getWorktreeGitIdentityDisplay } from '../../../../../../shared/worktree/row-display/git-identity-display'
 import { useAppStoreKeyWhen } from '@/store/use-app-store-keys'
 import { issueCacheKey as getIssueCacheKey } from '@/store/github/cache/cache-identity'
+import { usePluginWorkspaceSubtitle } from '@/store/plugins/workspace-decorations/plugin-workspace-subtitles'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import {
   areTaskSourceContextsEqual,
@@ -48,7 +49,10 @@ export function useWorktreeCardReviewDetails({
     isFolder && (hasProjectGroups || hasPathIdentityEnabled) && worktree.path.trim().length > 0
       ? worktree.path
       : undefined
-  const identityDisplay = branchIdentityDisplay ?? folderPathIdentityDisplay
+  // OrcaNext fork: a plugin's `workspace.decorate` line takes the place of Orca's own.
+  const pluginSubtitle = usePluginWorkspaceSubtitle(worktree.id)
+  const ownIdentityDisplay = branchIdentityDisplay ?? folderPathIdentityDisplay
+  const identityDisplay = ownIdentityDisplay && pluginSubtitle ? pluginSubtitle : ownIdentityDisplay
   const showIdentityInNewCard = newCardStyle && hasPathIdentityEnabled && Boolean(identityDisplay)
   const folderMetaRowContent = newCardStyle
     ? hasPathIdentityEnabled && Boolean(folderPathIdentityDisplay)
@@ -144,6 +148,7 @@ export function useWorktreeCardReviewDetails({
     branchIdentityDisplay,
     folderPathIdentityDisplay,
     identityDisplay,
+    pluginSubtitle,
     showIdentityInNewCard,
     folderMetaRowContent,
     hostedReviewCacheKey,

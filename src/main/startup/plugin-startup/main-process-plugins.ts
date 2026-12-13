@@ -138,6 +138,7 @@ export async function initializeMainProcessPlugins(core: DesktopCore, store: Sto
     hostEntryPath: resolvePluginHostEntryPath(app.getAppPath(), app.isPackaged),
     getDesktopFrameServices: getPluginDesktopFrameServices,
     statusBar: new PluginStatusBarState(),
+    workspaceDecorations: new PluginStatusBarState(),
     appearance: createDesktopPluginAppearance(store, () => core.pluginService),
     editorTypography: bindPluginEditorTypography(store, () => core.pluginService),
     bundledPluginRoot

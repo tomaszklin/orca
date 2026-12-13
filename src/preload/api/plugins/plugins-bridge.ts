@@ -9,6 +9,7 @@ import type { PluginConsentRequest } from '../../../shared/plugins/approval/plug
 import type { PluginChangeEvent } from '../../../shared/plugins/events/plugin-change-event'
 import {
   PLUGIN_STATUS_BAR_CHANGED_CHANNEL,
+  PLUGIN_WORKSPACE_DECORATIONS_CHANGED_CHANNEL,
   type PluginStatusBarOverrides
 } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import {
@@ -132,6 +133,15 @@ export const pluginsApi = {
     }
   },
   statusBarState: () => ipcRenderer.invoke('plugins:statusBarState'),
+  workspaceDecorations: () => ipcRenderer.invoke('plugins:workspaceDecorations'),
+  onWorkspaceDecorationsChanged: (callback): (() => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, overrides: PluginStatusBarOverrides) =>
+      callback(overrides)
+    ipcRenderer.on(PLUGIN_WORKSPACE_DECORATIONS_CHANGED_CHANNEL, listener)
+    return () => {
+      ipcRenderer.removeListener(PLUGIN_WORKSPACE_DECORATIONS_CHANGED_CHANNEL, listener)
+    }
+  },
   editorSaveHook: (event) => ipcRenderer.invoke('plugins:editorSaveHook', event),
   onStatusBarChanged: (callback): (() => void) => {
     const listener = (_event: Electron.IpcRendererEvent, overrides: PluginStatusBarOverrides) =>

@@ -119,6 +119,11 @@ export function startLazyFolderRepoGitUpgradeWatch(
   setFolderRepoGitUpgradeWakeListener(() => {
     probeForCandidates()
   })
+  setTimeout(() => {
+    void import('../../../perforce/perforce-project-demotion').then((mod) =>
+      mod.demotePerforceGitProjects(store, activeContext?.mainWindow ?? null)
+    )
+  }, INITIAL_PROBE_DELAY_MS).unref?.()
   if (!pendingLoad) {
     // Avoid store reads on attach; defer the initial candidate check to match the eager poller.
     scheduleProbe(INITIAL_PROBE_DELAY_MS)

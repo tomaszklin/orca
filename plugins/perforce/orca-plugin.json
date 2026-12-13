@@ -1,0 +1,81 @@
+{
+  "manifestVersion": 2,
+  "id": "perforce",
+  "name": "Perforce",
+  "version": "0.1.0",
+  "description": "Perforce for projects whose folder holds a .p4config: the workspace, its stream and sync state, and the files opened in each changelist.",
+  "engines": {
+    "orca": ">=1.4.309"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "perforce",
+        "title": "Perforce",
+        "icon": "layers",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "refresh",
+        "title": "Perforce: Refresh",
+        "when": "workspace"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "p4",
+        "text": "P4",
+        "icon": "layers",
+        "tooltip": "Perforce",
+        "command": "refresh"
+      }
+    ],
+    "events": [
+      {
+        "on": "workspace.changed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
+    ],
+    "settings": [
+      {
+        "key": "p4Path",
+        "title": "p4 command",
+        "description": "The Perforce command line client: a name on PATH or a full path.",
+        "type": "string",
+        "default": "p4",
+        "maxLength": 1024
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Refresh every (seconds)",
+        "description": "How often opened files and changelists are read for the focused workspace.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 15,
+        "maximum": 3600
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ]
+}

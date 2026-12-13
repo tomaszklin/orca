@@ -15,6 +15,7 @@ import { prepareLocalWorktreeRootForRepo } from '../../workspaces/creation/workt
 import { describeWslUncAccessDenied } from '../../wsl/filesystem/wsl-unc-access-denied'
 import { createLocalProjectRecord } from '../../workspaces/catalog/local-project-record'
 import { reopenProjectAsFolder } from '../../workspaces/catalog/reopen-project-as-folder'
+import { isPerforceRoot } from '../../perforce/perforce-root'
 
 export async function addLocalRepoFromPath(
   store: Store,
@@ -23,7 +24,7 @@ export async function addLocalRepoFromPath(
   displayName?: string,
   options?: { preserveExistingKind?: boolean }
 ): Promise<{ repo: Repo; alreadyExisted: boolean } | { error: string }> {
-  const repoKind = kind === 'folder' ? 'folder' : 'git'
+  const repoKind = kind === 'folder' || isPerforceRoot(path) ? 'folder' : 'git'
   if (repoKind === 'git') {
     await awaitWindowsHostGitEnvironmentReady({ cwd: path })
   }

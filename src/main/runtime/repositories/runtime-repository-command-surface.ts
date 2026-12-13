@@ -20,6 +20,7 @@ import type { RuntimeRepositoryRegistrationController } from './runtime-reposito
 import type { RuntimeRepositorySettingsController } from './runtime-repository-settings-controller'
 import type { RuntimeRepositorySparsePresets } from './runtime-repository-sparse-presets'
 import type { RuntimeServerEnvironmentCommands } from '../files/server-browse/runtime-server-environment-commands'
+import { isPerforceRoot } from '../../perforce/perforce-root'
 
 export type RuntimeRepositoryCommandSurface = {
   listProjects: RuntimeProjectHostSetupController['listProjects']
@@ -174,6 +175,10 @@ export function installRuntimeRepositoryCommandSurface(
     saveSparsePreset: sparse.save.bind(sparse),
     removeSparsePreset: sparse.remove.bind(sparse),
     addRepo: async (...args: Parameters<typeof registrations.add>) => {
+      // OrcaNext: a Perforce workspace root is added as a folder project, never as Git.
+      if (args[1] !== 'folder' && isPerforceRoot(args[0])) {
+        args[1] = 'folder'
+      }
       const { repo, created } = await registrations.add(...args)
       void target.repositoryForkBackfill.enqueue([repo])
       // Plain Add project commits here; setup flows that can still roll back start this after linking.

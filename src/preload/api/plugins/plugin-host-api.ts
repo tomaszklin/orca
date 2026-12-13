@@ -287,6 +287,11 @@ export type PluginsApi = {
     text: string
   }) => Promise<EditorSaveHookDecision>
   onStatusBarChanged?: (callback: (overrides: PluginStatusBarOverrides) => void) => () => void
+  /** OrcaNext fork: what workers set with `workspace.decorate`, by plugin key then workspace id. */
+  workspaceDecorations?: () => Promise<PluginStatusBarOverrides>
+  onWorkspaceDecorationsChanged?: (
+    callback: (overrides: PluginStatusBarOverrides) => void
+  ) => () => void
 }
 
 export type PluginAutoUpdateEvent = {

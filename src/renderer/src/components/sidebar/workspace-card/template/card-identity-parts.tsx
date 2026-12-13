@@ -292,8 +292,8 @@ export const CARD_IDENTITY_PARTS = {
   IdentityLabel: part(['tooltip'], (props, _children, card) =>
     card.identityDisplay ? sidebarLabel(card.identityDisplay, props.tooltip) : null
   ),
-  FolderPath: part([], (_props, _children, { worktree }) => (
-    <WorktreeCardFolderPath path={worktree.path} />
+  FolderPath: part([], (_props, _children, { worktree, pluginSubtitle }) => (
+    <WorktreeCardFolderPath path={worktree.path} label={pluginSubtitle} />
   )),
   DetachedHead: part(['hasHoverDetails'], (props, _children, card) =>
     card.detachedHeadDisplay ? (

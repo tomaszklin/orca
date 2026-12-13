@@ -60,6 +60,7 @@ export function bindPluginHostServices(input: {
   /** The calling plugin's `contributes.settings`: defaults and value checks. */
   declaredSettings?: readonly PluginSettingContribution[]
   statusBar?: PluginStatusBarState | null
+  workspaceDecorations?: PluginStatusBarState | null
   appearance?: PluginAppearanceService | null
   editorTypography?: PluginEditorTypographySource | null
   /** Ids of the calling plugin's `contributes.statusBarItems`, and its install's revision. */
@@ -76,6 +77,9 @@ export function bindPluginHostServices(input: {
     panels: input.panels ?? null,
     statusBar: input.statusBar
       ? statusBarServices(input.statusBar, input.declaredStatusBarItemIds, input.statusBarRevision)
+      : null,
+    workspaceDecorations: input.workspaceDecorations
+      ? workspaceDecorationServices(input.workspaceDecorations, input.statusBarRevision)
       : null,
     runtimeRpc: delegate.callRuntime ?? null,
     renderer: input.renderer ?? null,
@@ -159,5 +163,21 @@ function statusBarServices(
       state.update(pluginKey, revision, itemId, patch)
       return true
     }
+  }
+}
+
+/** OrcaNext fork: a subtitle is a status bar override keyed by workspace id, its text the line. */
+function workspaceDecorationServices(
+  state: PluginStatusBarState,
+  revision = ''
+): NonNullable<PluginHostServices['workspaceDecorations']> {
+  return {
+    update: (pluginKey, workspaceId, subtitle) =>
+      state.update(
+        pluginKey,
+        revision,
+        workspaceId,
+        subtitle === null ? { visible: false } : { text: subtitle, visible: true }
+      )
   }
 }

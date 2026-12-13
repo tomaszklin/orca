@@ -33,6 +33,8 @@ export type PluginServiceOptions = {
   getDesktopFrameServices?: () => PluginDesktopFrameServices | null
   /** Desktop main only: what `statusBar.update` writes for the windows' status bars. */
   statusBar?: PluginStatusBarState
+  /** OrcaNext fork, desktop main only: what `workspace.decorate` writes for the sidebar's cards. */
+  workspaceDecorations?: PluginStatusBarState
   appearance?: PluginAppearanceService
   /** What `editor.readTypography` answers; absent where no profile settings are loaded. */
   editorTypography?: PluginEditorTypographySource

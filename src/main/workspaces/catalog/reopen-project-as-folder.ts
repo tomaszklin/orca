@@ -9,6 +9,7 @@ import { hasConfirmedNoGitCheckoutAtRoot } from '../../git/repositories/discover
 import { runAsWslUserAct, wslDistroForPath } from '../../wsl/filesystem/wsl-unc-access-gate'
 import { assertWslMoveRepoWritable } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
 import { runWorktreeChangeInvalidators } from '../../ipc/worktrees/listing/worktree-change-invalidators'
+import { isPerforceRoot } from '../../perforce/perforce-root'
 
 export async function reopenProjectAsFolder(
   store: Pick<Store, 'getRepo' | 'getRepos' | 'updateRepo'>,
@@ -19,9 +20,9 @@ export async function reopenProjectAsFolder(
   }
   const { id, path } = repo
   const hostId = getRepoExecutionHostId(repo)
-  const gitAbsent = await runAsWslUserAct(wslDistroForPath(path), () =>
-    hasConfirmedNoGitCheckoutAtRoot(path)
-  )
+  const gitAbsent =
+    isPerforceRoot(path) ||
+    (await runAsWslUserAct(wslDistroForPath(path), () => hasConfirmedNoGitCheckoutAtRoot(path)))
   const current = store
     .getRepos()
     .find((entry) => entry.id === id && getRepoExecutionHostId(entry) === hostId)

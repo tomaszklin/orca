@@ -7,6 +7,7 @@ import {
   toWindowsWslPath
 } from '../../../../shared/file-access/wsl-paths'
 import { scanGitMarkerSync } from './repo-git-marker-scan'
+import { isPerforceRoot } from '../../../perforce/perforce-root'
 import { resolveRealPathSync } from '../../../../shared/file-access/real-path-sync'
 import { extractExecError } from '../../command-runner/process-capture/exec-error'
 import { localGitRuntimeDistro } from '../../command-runner/host-routing/local-git-runtime-route'
@@ -47,6 +48,9 @@ function* inspectGitRepoAccessCommands(path: string): GitRepoCommands<GitRepoAcc
       return { isRepo: false }
     }
   } catch {
+    return { isRepo: false }
+  }
+  if (isPerforceRoot(path)) {
     return { isRepo: false }
   }
 
@@ -124,6 +128,9 @@ function* inspectGitRepoForRegistrationCommands(
       return { isRepo: false, rootPath: path, mainRepoPath: null }
     }
   } catch {
+    return { isRepo: false, rootPath: path, mainRepoPath: null }
+  }
+  if (isPerforceRoot(path)) {
     return { isRepo: false, rootPath: path, mainRepoPath: null }
   }
   const probe = yield* probeGitRepo(path)
