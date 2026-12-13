@@ -56,7 +56,8 @@ export function NativeChatPluginBars({
     return null
   }
   return (
-    <div className="flex flex-col">
+    // Same column as the composer and the transcript.
+    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col px-3 pb-1.5 sm:px-4">
       {bars.map((panel) => (
         <NativeChatPluginBar key={panel.tabKey} panel={panel} chat={chat} />
       ))}
