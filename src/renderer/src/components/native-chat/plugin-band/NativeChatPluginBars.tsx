@@ -56,11 +56,25 @@ export function NativeChatPluginBars({
     return null
   }
   return (
-    // Same column as the composer and the transcript.
-    <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col px-3 pb-1.5 sm:px-4">
+    <NativeChatPluginBarColumn>
       {bars.map((panel) => (
         <NativeChatPluginBar key={panel.tabKey} panel={panel} chat={chat} />
       ))}
+    </NativeChatPluginBarColumn>
+  )
+}
+
+/** The composer card's column: its gutter sits outside the column's max width, as the composer's does. */
+export function NativeChatPluginBarColumn({
+  children
+}: {
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <div className="px-3 pb-1.5 sm:px-4">
+      <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col">
+        {children}
+      </div>
     </div>
   )
 }

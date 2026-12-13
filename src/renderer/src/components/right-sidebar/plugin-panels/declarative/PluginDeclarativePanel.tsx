@@ -194,6 +194,7 @@ export function PluginDeclarativePanel({
         onOpenLink={onOpenLink}
         onLoadImage={loadImage}
         gestures={gestures}
+        flush={chat !== undefined}
       />
     </div>
   )

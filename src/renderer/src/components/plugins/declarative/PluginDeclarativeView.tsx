@@ -1,5 +1,6 @@
 import { useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -73,6 +74,8 @@ export type PluginDeclarativeViewProps = {
   onLoadImage?: (path: string) => Promise<string | null>
   /** Tracks where granting controls sit, so a press can be judged settled. */
   gestures?: PluginDeclarativeGestureGeometry
+  /** No padding of its own: the host lines the tree up with its neighbours. */
+  flush?: boolean
 }
 
 type RenderContext = {
@@ -340,7 +343,8 @@ export function PluginDeclarativeView({
   onEvent,
   onOpenLink,
   onLoadImage,
-  gestures
+  gestures,
+  flush = false
 }: PluginDeclarativeViewProps): React.JSX.Element {
   const services = useMemo<PluginDeclarativeHostServices>(
     () => ({ openLink: onOpenLink, loadImage: onLoadImage }),
@@ -357,7 +361,10 @@ export function PluginDeclarativeView({
       <PluginDeclarativeHostServicesContext.Provider value={services}>
         <div
           ref={containerRef}
-          className="scrollbar-sleek flex h-full min-h-0 flex-col overflow-y-auto p-3 text-sm text-foreground"
+          className={cn(
+            'scrollbar-sleek flex h-full min-h-0 flex-col overflow-y-auto text-sm text-foreground',
+            !flush && 'p-3'
+          )}
         >
           {tree ? (
             <PluginDeclarativeNodeView
