@@ -1,16 +1,17 @@
 ---
 name: orcanext-update
-description: Update OrcaNext (the user's private fork of stablyai/orca) from upstream - merge upstream main, build the Windows app, push to the private repo, and restart Orca on the new build. Use when the user says "zaktualizuj Orkę", "update Orki", "zrób update orki", "ściągnij nowości z oryginalnej Orki", "merge upstream", "update OrcaNext".
+description: Update OrcaNext (the user's own Orca, branch orcanext of their fork tomaszklin/orca) from upstream - merge upstream main, build the Windows app, push the orcanext branch, and restart Orca on the new build. Use when the user says "zaktualizuj Orkę", "update Orki", "zrób update orki", "ściągnij nowości z oryginalnej Orki", "merge upstream", "update OrcaNext".
 ---
 
 # Update OrcaNext from upstream
 
-Repo `D:\Projects\OrcaNext`. Remotes: `upstream` = stablyai/orca (fetch `main` only), `origin` = github.com/tomaszklin/OrcaNext (private). Branch `main`.
+Repo `D:\Projects\OrcaNext`, branch `orcanext`. Remotes: `upstream` = stablyai/orca (fetches only `main`), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
+The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself.
 Restarting Orca kills this agent session, so the restart is the very last step, after everything is reported.
 
 ## 1. Preflight
 
-- `git status --short` must be clean and the branch `main`. Uncommitted fork work: ask the user whether to commit it first; never stash or discard it silently.
+- `git status --short` must be clean and the branch `orcanext`. Uncommitted fork work: ask the user whether to commit it first; never stash or discard it silently.
 
 ## 2. Merge upstream
 
@@ -40,7 +41,7 @@ pnpm build:unpack
 
 ## 4. Push
 
-`git push origin main`
+`git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin` (pushes only `orcanext`; the gh helper avoids a Git Credential Manager popup)
 
 ## 5. Report, then restart (last step)
 
