@@ -1,3 +1,4 @@
+import { upstreamUpdatesBlocked } from './updater-status'
 import { app } from 'electron'
 import {
   beginMacUpdateDownload,
@@ -25,6 +26,10 @@ export abstract class UpdaterDownloadInstall extends UpdaterRequiredRestart {
     trigger: UpdateInstallTrigger,
     isCurrentTeamRestart?: () => boolean
   ): void {
+    if (upstreamUpdatesBlocked()) {
+      this.sendToMainWindow('updater:quitAndInstallAborted')
+      return
+    }
     if (
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||
@@ -181,6 +186,9 @@ export abstract class UpdaterDownloadInstall extends UpdaterRequiredRestart {
   }
 
   protected downloadUpdate(automatic = false): void {
+    if (upstreamUpdatesBlocked()) {
+      return
+    }
     if (
       this.localBuildSelectionInProgress ||
       this.pinnedBuildSelectionInProgress ||

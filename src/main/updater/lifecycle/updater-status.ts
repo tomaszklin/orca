@@ -8,14 +8,18 @@ import { isTeamUpdatesDisabled, requiredMinimumVersion } from '../releases/updat
 import { UpdaterState as BaseUpdaterState } from './updater-state'
 import { isMacInstallerReady } from '../mac-install/updater-mac-install'
 
+/** OrcaNext fork: an upstream release installer would overwrite the fork; the orcanext-update skill updates it. */
+export function upstreamUpdatesBlocked(): boolean {
+  return process.env.ORCA_ALLOW_UPSTREAM_UPDATES !== '1'
+}
+
 export abstract class UpdaterStatus extends BaseUpdaterState {
   protected isTeamUpdatesDisabled(): boolean {
     return isTeamUpdatesDisabled(this.getTeamUpdatePolicy?.(), app.getVersion())
   }
 
   protected getEffectiveAutomaticUpdateMode(): AutomaticUpdateMode {
-    // OrcaNext fork: upstream release installers would overwrite the fork; the orca-update skill updates it.
-    if (process.env.ORCA_ALLOW_UPSTREAM_UPDATES !== '1') {
+    if (upstreamUpdatesBlocked()) {
       return 'off'
     }
     const team = this.getTeamUpdatePolicy?.()
