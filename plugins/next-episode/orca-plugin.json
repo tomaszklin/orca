@@ -2,13 +2,14 @@
   "manifestVersion": 2,
   "id": "next-episode",
   "name": "Next Episode",
-  "version": "0.1.0",
-  "description": "Next Episode: our additions to Orca.",
+  "version": "0.2.0",
+  "description": "Next Episode: our additions to Orca. Unreal Editor control for Divide workspaces.",
   "engines": {
-    "orca": ">=1.4.246"
+    "orca": ">=1.4.248"
   },
-  "execution": "sandboxed-ui",
+  "execution": "trusted-worker",
   "pluginApi": 1,
+  "main": "main.mjs",
   "contributes": {
     "panels": [
       {
@@ -18,6 +19,30 @@
         "entry": "src/panel.tsx",
         "ui": "components"
       }
-    ]
-  }
+    ],
+    "commands": [
+      {
+        "id": "editor.press",
+        "title": "Divide: Launch Unreal Editor or cancel its build",
+        "when": "workspace"
+      },
+      { "id": "editor.close", "title": "Divide: Close Unreal Editor", "when": "workspace" },
+      {
+        "id": "editor.force",
+        "title": "Divide: Force-quit Unreal Editor (unsaved work is lost)",
+        "when": "workspace"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "editor",
+        "text": "UE",
+        "icon": "play",
+        "tooltip": "Unreal Editor",
+        "command": "editor.press"
+      }
+    ],
+    "events": [{ "on": "workspace.changed" }]
+  },
+  "capabilities": [{ "kind": "workspace:read" }]
 }
