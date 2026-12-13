@@ -13,7 +13,23 @@ const bar: PluginDeclarativeNode = {
       type: 'Row',
       props: { gap: 'md', align: 'center' },
       children: [
-        { type: 'Badge', props: { tone: 'accent' }, children: ['Working'] },
+        {
+          type: 'Row',
+          props: { gap: 'none', align: 'center' },
+          children: [
+            { type: 'Badge', props: { tone: 'accent' }, children: ['Working'] },
+            {
+              type: 'IconButton',
+              props: {
+                icon: 'expand',
+                label: 'Change the session status',
+                size: 'xs',
+                variant: 'ghost'
+              },
+              children: []
+            }
+          ]
+        },
         {
           type: 'Row',
           props: { gap: 'sm', align: 'center' },
@@ -49,12 +65,37 @@ const bar: PluginDeclarativeNode = {
   ]
 }
 
-function scene(width: number) {
+const statusButton = (label: string, icon: string, solid = false): PluginDeclarativeNode => ({
+  type: 'Button',
+  props: { size: 'xs', variant: solid ? 'solid' : 'ghost', icon },
+  children: [label]
+})
+
+// The status menu open over the bar, Hold picked.
+const picking: PluginDeclarativeNode = {
+  type: 'Stack',
+  props: { gap: 'xs' },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: 'xs', wrap: true },
+      children: [
+        statusButton('Working', 'zap'),
+        statusButton('Hold', 'pause', true),
+        statusButton('Closed', 'stop'),
+        statusButton('Dropped', 'close')
+      ]
+    },
+    bar
+  ]
+}
+
+function scene(width: number, tree = bar) {
   return defineFixture({
     render: () => (
       <div style={{ width }} className="bg-chat-pane">
         <NativeChatPluginBarColumn>
-          <PluginDeclarativeView flush tree={bar} onEvent={() => {}} />
+          <PluginDeclarativeView flush tree={tree} onEvent={() => {}} />
         </NativeChatPluginBarColumn>
         <RealComposer />
       </div>
@@ -65,3 +106,4 @@ function scene(width: number) {
 export const narrow = scene(390)
 export const medium = scene(720)
 export const wide = scene(1100)
+export const statusMenu = scene(720, picking)

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "next-episode",
   "name": "Next Episode",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Next Episode: our additions to Orca. A bar above every agent chat prompt (status, context, Perforce, Unreal Editor) and Unreal Editor control for Divide workspaces.",
   "engines": {
     "orca": ">=1.4.309"
