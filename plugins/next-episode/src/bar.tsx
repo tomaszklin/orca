@@ -1,20 +1,7 @@
 // The bar above every agent chat's prompt (`placement: "chat"`, an OrcaNext fork feature): this chat's
 // status (the agent's, or one the user picks) and context fill, and in Divide workspaces the pending
 // Perforce changes and the Unreal Editor.
-import {
-  atom,
-  Badge,
-  Box,
-  Button,
-  IconButton,
-  plugin,
-  Progress,
-  read,
-  Row,
-  set,
-  Stack,
-  Text
-} from 'orca'
+import { atom, Box, Button, plugin, Progress, read, Row, Select, set, Text } from 'orca'
 import type { Atom, IconName, ReadonlyAtom } from 'orca'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
@@ -70,7 +57,6 @@ const divide = atom<Divide>({ divide: false, editor: null, p4: null })
 let chat: ReadonlyAtom<Chat | null> | null = null
 // One guest per chat, so one kept pick per session.
 let pick: Atom<Pick | null> = atom<Pick | null>(null)
-const menuOpen = atom(false)
 let lastAgentStatus: Chat['status'] | undefined
 
 export function setup(ctx: {
@@ -106,36 +92,28 @@ function endPickOnNewTurn(status: Chat['status']): void {
   }
 }
 
-function choose(next: Pick | null): void {
-  set(pick, next)
-  set(menuOpen, false)
+function isPick(value: string): value is Pick {
+  return (PICKS as string[]).includes(value)
 }
 
-function StatusMenu({ agentStatus, picked }: { agentStatus: string; picked: Pick | null }) {
+// The agent's own status (`agent`) comes first, so a wrong pick can go back.
+function StatusPicker({ agentStatus, picked }: { agentStatus: string; picked: Pick | null }) {
   return (
-    <Row gap="xs" wrap>
-      {/* The agent's own status comes first, so a wrong pick can go back. */}
-      <Button
-        size="xs"
-        variant={picked ? 'ghost' : 'solid'}
-        icon={STATUS[agentStatus].icon}
-        tooltip="Back to the status the agent sets"
-        onPress={() => choose(null)}
-      >
-        {STATUS[agentStatus].label}
-      </Button>
-      {PICKS.map((option) => (
-        <Button
-          key={option}
-          size="xs"
-          variant={picked === option ? 'solid' : 'ghost'}
-          icon={STATUS[option].icon}
-          onPress={() => choose(option)}
-        >
-          {STATUS[option].label}
-        </Button>
-      ))}
-    </Row>
+    <Select
+      label="Session status"
+      appearance="badge"
+      tone={STATUS[picked ?? agentStatus].tone}
+      value={picked ?? 'agent'}
+      options={[
+        { value: 'agent', label: STATUS[agentStatus].label, icon: STATUS[agentStatus].icon },
+        ...PICKS.map((option) => ({
+          value: option,
+          label: STATUS[option].label,
+          icon: STATUS[option].icon
+        }))
+      ]}
+      onChange={(value) => set(pick, isPick(value) ? value : null)}
+    />
   )
 }
 
@@ -145,71 +123,57 @@ export default function Bar() {
   endPickOnNewTurn(current?.status ?? null)
   const agentStatus = current?.status ?? 'done'
   const picked = read(pick)
-  const status = STATUS[picked ?? agentStatus]
-  const open = read(menuOpen)
   const percent = current?.context?.percentage
   return (
-    <Stack gap="xs">
-      {open ? <StatusMenu agentStatus={agentStatus} picked={picked} /> : null}
-      <Row justify="between" gap="sm">
-        <Row gap="md" align="center">
-          <Row gap="none" align="center">
-            <Badge tone={status.tone}>{status.label}</Badge>
-            <IconButton
-              icon={open ? 'collapse' : 'expand'}
-              label="Change the session status"
-              size="xs"
-              variant="ghost"
-              onPress={() => set(menuOpen, !open)}
-            />
+    <Row justify="between" gap="sm">
+      <Row gap="md" align="center">
+        <StatusPicker agentStatus={agentStatus} picked={picked} />
+        {percent === undefined ? null : (
+          <Row gap="sm" align="center">
+            <Box width={72} direction="column">
+              <Progress
+                label="Context used"
+                labelHidden
+                value={Math.min(100, Math.max(0, percent))}
+              />
+            </Box>
+            <Text size="xs" tone={contextTone(percent)}>
+              {`${current?.context?.estimated ? '~' : ''}${percent}%`}
+            </Text>
           </Row>
-          {percent === undefined ? null : (
-            <Row gap="sm" align="center">
-              <Box width={72} direction="column">
-                <Progress
-                  label="Context used"
-                  labelHidden
-                  value={Math.min(100, Math.max(0, percent))}
-                />
-              </Box>
-              <Text size="xs" tone={contextTone(percent)}>
-                {`${current?.context?.estimated ? '~' : ''}${percent}%`}
-              </Text>
-            </Row>
-          )}
-        </Row>
-        {inDivide ? (
-          <Row gap="sm">
-            {p4 && (p4.error || p4.files > 0) ? (
-              <Button
-                variant="ghost"
-                size="xs"
-                tone={p4.error ? 'danger' : 'neutral'}
-                tooltip={
-                  p4.error
-                    ? `Perforce: ${p4.error}`
-                    : `Perforce: ${p4.files} open file(s) in ${p4.changelists} changelist(s). ${p4.tooltip ?? ''} Click to refresh.`
-                }
-                onPress={() => plugin.request('divide.p4.refresh', null)}
-              >
-                {p4.error ? 'P4 !' : `± +${p4.added} -${p4.removed}`}
-              </Button>
-            ) : null}
-            {editor ? (
-              <Button
-                variant="outline"
-                size="xs"
-                icon={editor.icon}
-                tone={editor.tone}
-                tooltip={editor.tooltip}
-                onPress={() => plugin.request('divide.editor', { action: 'press' })}
-              >
-                {editor.text}
-              </Button>
-            ) : null}
-          </Row>
-        ) : null}
+        )}
       </Row>
-    </Stack>
+      {inDivide ? (
+        <Row gap="sm">
+          {p4 && (p4.error || p4.files > 0) ? (
+            <Button
+              variant="ghost"
+              size="xs"
+              tone={p4.error ? 'danger' : 'neutral'}
+              tooltip={
+                p4.error
+                  ? `Perforce: ${p4.error}`
+                  : `Perforce: ${p4.files} open file(s) in ${p4.changelists} changelist(s). ${p4.tooltip ?? ''} Click to refresh.`
+              }
+              onPress={() => plugin.request('divide.p4.refresh', null)}
+            >
+              {p4.error ? 'P4 !' : `± +${p4.added} -${p4.removed}`}
+            </Button>
+          ) : null}
+          {editor ? (
+            <Button
+              variant="outline"
+              size="xs"
+              icon={editor.icon}
+              tone={editor.tone}
+              tooltip={editor.tooltip}
+              onPress={() => plugin.request('divide.editor', { action: 'press' })}
+            >
+              {editor.text}
+            </Button>
+          ) : null}
+        </Row>
+      ) : null}
+    </Row>
   )
 }

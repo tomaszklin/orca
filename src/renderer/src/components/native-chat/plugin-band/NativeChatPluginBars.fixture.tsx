@@ -14,21 +14,21 @@ const bar: PluginDeclarativeNode = {
       props: { gap: 'md', align: 'center' },
       children: [
         {
-          type: 'Row',
-          props: { gap: 'none', align: 'center' },
-          children: [
-            { type: 'Badge', props: { tone: 'accent' }, children: ['Working'] },
-            {
-              type: 'IconButton',
-              props: {
-                icon: 'expand',
-                label: 'Change the session status',
-                size: 'xs',
-                variant: 'ghost'
-              },
-              children: []
-            }
-          ]
+          type: 'Select',
+          props: {
+            label: 'Session status',
+            appearance: 'badge',
+            tone: 'warning',
+            value: 'hold',
+            onChange: { $callback: 'status' },
+            options: [
+              { value: 'agent', label: 'Working', icon: 'zap' },
+              { value: 'hold', label: 'Hold', icon: 'pause' },
+              { value: 'closed', label: 'Closed', icon: 'stop' },
+              { value: 'dropped', label: 'Dropped', icon: 'close' }
+            ]
+          },
+          children: []
         },
         {
           type: 'Row',
@@ -65,45 +65,31 @@ const bar: PluginDeclarativeNode = {
   ]
 }
 
-const statusButton = (label: string, icon: string, solid = false): PluginDeclarativeNode => ({
-  type: 'Button',
-  props: { size: 'xs', variant: solid ? 'solid' : 'ghost', icon },
-  children: [label]
-})
-
-// The status menu open over the bar, Hold picked.
-const picking: PluginDeclarativeNode = {
-  type: 'Stack',
-  props: { gap: 'xs' },
-  children: [
-    {
-      type: 'Row',
-      props: { gap: 'xs', wrap: true },
-      children: [
-        statusButton('Working', 'zap'),
-        statusButton('Hold', 'pause', true),
-        statusButton('Closed', 'stop'),
-        statusButton('Dropped', 'close')
-      ]
-    },
-    bar
-  ]
+// Radix opens a Select on a mouse pointerdown.
+async function openStatus(frame: HTMLElement): Promise<void> {
+  frame
+    .querySelector('[aria-label="Session status"]')
+    ?.dispatchEvent(
+      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+    )
+  await new Promise((resolve) => setTimeout(resolve, 300))
 }
 
-function scene(width: number, tree = bar) {
+function scene(width: number, interact?: (frame: HTMLElement) => Promise<void>) {
   return defineFixture({
     render: () => (
       <div style={{ width }} className="bg-chat-pane">
         <NativeChatPluginBarColumn>
-          <PluginDeclarativeView flush tree={tree} onEvent={() => {}} />
+          <PluginDeclarativeView flush tree={bar} onEvent={() => {}} />
         </NativeChatPluginBarColumn>
         <RealComposer />
       </div>
-    )
+    ),
+    interact
   })
 }
 
 export const narrow = scene(390)
 export const medium = scene(720)
 export const wide = scene(1100)
-export const statusMenu = scene(720, picking)
+export const statusMenu = scene(720, openStatus)

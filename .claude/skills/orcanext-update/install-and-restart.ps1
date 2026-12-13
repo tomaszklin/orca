@@ -1,6 +1,10 @@
 # Swaps the installed Orca for the OrcaNext build in dist\win-unpacked and relaunches it.
 # Run detached (scheduled task): it kills Orca, and with it the agent that started it.
-param([string]$Source = (Join-Path $PSScriptRoot '..\..\..\dist\win-unpacked'))
+# -PluginDir: a plugin folder to reinstall once the new Orca runs, for a plugin that needs the new build.
+param(
+  [string]$Source = (Join-Path $PSScriptRoot '..\..\..\dist\win-unpacked'),
+  [string]$PluginDir
+)
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\orca'
 $prev = "$target.prev"
@@ -52,5 +56,15 @@ try {
   Remove-Item Env:ORCA_BACKGROUND_LAUNCH -ErrorAction SilentlyContinue
   # Through Explorer: started from here, Orca would keep this headless console (and the task) alive.
   Start-Process explorer.exe -ArgumentList ('"' + (Join-Path $target 'Orca.exe') + '"')
+  if ($PluginDir) {
+    # Same access keeps its approval; anything else stays on the old version until the user approves.
+    for ($i = 0; $i -lt 36; $i++) {
+      Start-Sleep -Seconds 5
+      # try: under 'Stop', any stderr line from the CLI would end the script here.
+      $out = try { & $cli plugin install $PluginDir --json 2>$null | Out-String } catch { '' }
+      if ($out -match '"ok":\s*true') { Write-Host "Plugin installed: $PluginDir"; break }
+      if ($out -match 'approval_required|approval_stale') { Write-Host "Plugin needs approval, left as it was: $PluginDir"; break }
+    }
+  }
   Stop-Transcript | Out-Null
 }

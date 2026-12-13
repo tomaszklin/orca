@@ -156,9 +156,12 @@ declare module 'orca' {
     value?: string
     defaultValue?: string
     placeholder?: string
-    options: readonly { value: string; label: string; disabled?: boolean }[]
+    options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName }[]
     disabled?: boolean
     onChange?: (value: string) => void
+    /** OrcaNext: `badge` draws the chosen option as a toned Badge that opens the list. */
+    appearance?: 'field' | 'badge'
+    tone?: Tone
   }
   export type SeparatorProps = Leaf & { orientation?: 'horizontal' | 'vertical' }
   export type ProgressProps = Leaf & { label: string; labelHidden?: boolean; value?: number }

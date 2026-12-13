@@ -145,10 +145,23 @@ const selectProps = lazyZodSchema(() =>
       defaultValue: label.optional(),
       placeholder: label.optional(),
       options: z
-        .array(z.object({ value: requiredLabel, label: requiredLabel, disabled: flag }).strict())
+        .array(
+          z
+            .object({
+              value: requiredLabel,
+              label: requiredLabel,
+              disabled: flag,
+              // OrcaNext: shown before the label, in the list and in a badge trigger.
+              icon: icon.optional()
+            })
+            .strict()
+        )
         .max(LIMITS.maxSelectOptions),
       disabled: flag,
       onChange: callback,
+      // OrcaNext: `badge` draws the trigger as a toned Badge, e.g. a status that opens its choices.
+      appearance: z.enum(['field', 'badge']).optional(),
+      tone,
       ...editAck
     })
     .strict()

@@ -28,7 +28,7 @@ Everything a components panel (`"ui": "components"`) imports comes from `orca`. 
 - `ListItem` (children: any): `title?: string; description?: string; icon?: IconName; current?: boolean; disabled?: boolean; onPress?: Press`
 - `Input` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; type?: 'text' | 'search' | 'password'; maxLength?: number; invalid?: boolean; disabled?: boolean; onChange?: (value: string) => void; onSubmit?: (value: string) => void`
 - `Switch` (children: none): `label: string; checked?: boolean; defaultChecked?: boolean; disabled?: boolean; onChange?: (checked: boolean) => void`
-- `Select` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; options: readonly { value: string; label: string; disabled?: boolean }[]; disabled?: boolean; onChange?: (value: string) => void`
+- `Select` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName }[]; disabled?: boolean; onChange?: (value: string) => void; appearance?: 'field' | 'badge'; tone?: Tone`
 - `Separator` (children: none): `orientation?: 'horizontal' | 'vertical'`
 - `Progress` (children: none): `label: string; labelHidden?: boolean; value?: number`
 - `Spinner` (children: none): `label: string; labelHidden?: boolean`

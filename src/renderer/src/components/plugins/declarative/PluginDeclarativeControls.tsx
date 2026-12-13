@@ -1,4 +1,6 @@
 import { useId } from 'react'
+import { ChevronDownIcon } from 'lucide-react'
+import * as SelectPrimitive from 'radix-ui/select'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -12,6 +14,8 @@ import { Switch } from '@/components/ui/switch'
 import type { PluginDeclarativeProps } from '../../../../../shared/plugins/declarative/plugin-declarative-catalog'
 import type { PluginDeclarativeEventArg } from '../../../../../shared/plugins/declarative/plugin-declarative-messages'
 import { usePluginDeclarativeHostValue } from './plugin-declarative-host-value'
+import { PluginDeclarativeBadge } from './PluginDeclarativeDisplay'
+import { PluginDeclarativeIconGlyph } from './plugin-declarative-icons'
 
 /** A press on one of Orca's own controls, which may grant the panel one user gesture. */
 export type PluginDeclarativePress = {
@@ -146,6 +150,35 @@ export function PluginDeclarativeSelect({
     callback: props.onChange?.$callback,
     send: sendValue(emit)
   })
+  const items = props.options.map((option) => (
+    <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+      {option.icon ? <PluginDeclarativeIconGlyph name={option.icon} /> : null}
+      {option.label}
+    </SelectItem>
+  ))
+  if (props.appearance === 'badge') {
+    // OrcaNext: the chosen option as a toned Badge that opens the list, e.g. a status picker.
+    const chosen = props.options.find((option) => option.value === value)
+    return (
+      <Select value={value} onValueChange={change} disabled={props.disabled || readOnly}>
+        <SelectPrimitive.Trigger asChild aria-label={props.label}>
+          <button
+            type="button"
+            className="w-fit rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
+          >
+            <PluginDeclarativeBadge tone={props.tone}>
+              {chosen?.icon ? <PluginDeclarativeIconGlyph name={chosen.icon} /> : null}
+              {chosen?.label ?? props.placeholder ?? props.label}
+              <ChevronDownIcon aria-hidden className="opacity-60" />
+            </PluginDeclarativeBadge>
+          </button>
+        </SelectPrimitive.Trigger>
+        <SelectContent position="popper" align="start">
+          {items}
+        </SelectContent>
+      </Select>
+    )
+  }
   return (
     <LabelledField id={id} label={props.label} hidden={props.labelHidden}>
       <Select value={value} onValueChange={change} disabled={props.disabled || readOnly}>
@@ -157,13 +190,7 @@ export function PluginDeclarativeSelect({
         >
           <SelectValue placeholder={props.placeholder} />
         </SelectTrigger>
-        <SelectContent>
-          {props.options.map((option) => (
-            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
+        <SelectContent>{items}</SelectContent>
       </Select>
     </LabelledField>
   )

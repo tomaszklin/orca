@@ -913,28 +913,32 @@ function isCallable(value) {
 }
 
 // src/shared/plugins/declarative/plugin-chat-context.ts
-var STATUSES = /* @__PURE__ */ new Set(["working", "blocked", "waiting", "done"]);
+function isRecord(value) {
+  return typeof value === "object" && value !== null;
+}
+function finite(value) {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+function isStatus(value) {
+  return value === "working" || value === "blocked" || value === "waiting" || value === "done";
+}
 function readPluginChatContext(raw) {
-  if (typeof raw !== "object" || raw === null) {
+  if (!isRecord(raw) || typeof raw.sessionId !== "string" || typeof raw.agent !== "string") {
     return null;
   }
-  const chat = raw;
-  if (typeof chat.sessionId !== "string" || typeof chat.agent !== "string") {
-    return null;
-  }
-  const context = chat.context;
-  const count = (value) => Number.isFinite(value) ? value : null;
+  const context = isRecord(raw.context) ? raw.context : null;
+  const percentage = context ? finite(context.percentage) : null;
   return {
-    sessionId: chat.sessionId,
-    agent: chat.agent,
-    status: STATUSES.has(chat.status) ? chat.status : null,
-    context: context && Number.isFinite(context.percentage) ? {
-      usedTokens: count(context.usedTokens),
-      windowTokens: count(context.windowTokens),
-      percentage: context.percentage,
+    sessionId: raw.sessionId,
+    agent: raw.agent,
+    status: isStatus(raw.status) ? raw.status : null,
+    context: context && percentage !== null ? {
+      usedTokens: finite(context.usedTokens),
+      windowTokens: finite(context.windowTokens),
+      percentage,
       estimated: context.estimated === true
     } : null,
-    workspaceId: typeof chat.workspaceId === "string" ? chat.workspaceId : null
+    workspaceId: typeof raw.workspaceId === "string" ? raw.workspaceId : null
   };
 }
 
