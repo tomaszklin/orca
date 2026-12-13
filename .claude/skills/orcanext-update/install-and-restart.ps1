@@ -5,6 +5,22 @@ $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\orca'
 $prev = "$target.prev"
 Start-Transcript (Join-Path $env:LOCALAPPDATA 'OrcaNext-update.log') -Append | Out-Null
+
+# The user's rule: never interrupt a working agent. Install only once no session (this agent's included)
+# has been working for two minutes in a row; outside the try so waiting can never relaunch Orca.
+$cli = Join-Path $target 'resources\bin\orca.exe'
+$idleSince = $null
+Write-Host "$(Get-Date -Format s) waiting until no agent session is working"
+while (Get-Process | Where-Object { $_.Path -like "$target\*" }) {
+  $working = $null
+  try { $working = @((& $cli agent list --state working --json | ConvertFrom-Json).result.agents).Count } catch {}
+  if ($working -ne 0) { $idleSince = $null }
+  elseif (-not $idleSince) { $idleSince = Get-Date }
+  elseif (((Get-Date) - $idleSince).TotalSeconds -ge 120) { break }
+  Start-Sleep -Seconds 30
+}
+Write-Host "$(Get-Date -Format s) no agent working, installing"
+
 try {
   $Source = (Resolve-Path $Source).Path
   if (-not (Test-Path "$Source\Orca.exe")) { throw "No build at $Source" }

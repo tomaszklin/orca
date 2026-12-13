@@ -7,7 +7,7 @@ description: Update OrcaNext (the user's own Orca, branch orcanext of their fork
 
 Repo `D:\Projects\OrcaNext`, branch `orcanext`. Remotes: `upstream` = stablyai/orca (fetches only `main`), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
 The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself.
-Restarting Orca kills this agent session, so the restart is the very last step, after everything is reported.
+Restarting Orca kills every agent session, this one included, so the restart is the very last step, after everything is reported. The user's rule: never restart while any other session works; the install script waits for that itself.
 
 ## 1. Preflight
 
@@ -45,7 +45,7 @@ pnpm build:unpack
 
 ## 5. Report, then restart (last step)
 
-Tell the user in a few sentences: how many upstream commits came in, the notable ones, conflicts resolved, build version, and that Orca restarts now. Then (PowerShell):
+Tell the user in a few sentences: how many upstream commits came in, the notable ones, conflicts resolved, build version, and that Orca restarts once no agent session is working. Then (PowerShell):
 
 ```powershell
 $ps1 = (Resolve-Path .claude/skills/orcanext-update/install-and-restart.ps1).Path
@@ -54,7 +54,7 @@ Register-ScheduledTask -TaskName 'OrcaNext-update' -Action $action -Force | Out-
 Start-ScheduledTask -TaskName 'OrcaNext-update'
 ```
 
-The script (scheduled task, outside Orca's process tree) kills Orca, moves `%LOCALAPPDATA%\Programs\orca` to `orca.prev`, copies the new build in, rolls back on failure, and always relaunches Orca. Log: `%LOCALAPPDATA%\OrcaNext-update.log`.
+The script (scheduled task, outside Orca's process tree) first waits until `orca agent list --state working` has been empty for two minutes (this agent counts too, so end the turn after starting it), then kills Orca, moves `%LOCALAPPDATA%\Programs\orca` to `orca.prev`, copies the new build in, rolls back on failure, and always relaunches Orca. Log: `%LOCALAPPDATA%\OrcaNext-update.log`. Don't rebuild `dist/` while the task is still waiting: it copies whatever is there when the agents go quiet. Don't rebuild `dist/` while the task is still waiting: it copies whatever is there when the agents go quiet.
 
 ## Rollback (new build broken)
 
