@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 2,
+  "id": "next-episode",
+  "name": "Next Episode",
+  "version": "0.1.0",
+  "description": "Next Episode: our additions to Orca.",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "execution": "sandboxed-ui",
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "next-episode",
+        "title": "Next Episode",
+        "icon": "rocket",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ]
+  }
+}
