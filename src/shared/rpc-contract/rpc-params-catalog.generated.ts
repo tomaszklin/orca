@@ -1104,6 +1104,10 @@ import {
   ToolCallerParams,
   UnsubscribeParams
 } from './structured-agent-session/structured-agent-session-params'
+import {
+  AgentSessionPluginUiRequestParams,
+  AgentSessionPluginUiSubscribeParams
+} from './structured-agent-session/structured-agent-session-plugin-ui-params'
 import { RespondToQuestionParams } from './structured-agent-session/structured-agent-session-question-params'
 import {
   QueuedMessageEditHoldParams,
@@ -1368,6 +1372,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.mcpAppSetModelContext': AgentSessionMcpAppModelContextParams,
   'agentSession.modelCatalog': ModelCatalogParams,
   'agentSession.options': OptionsParams,
+  'agentSession.pluginUiRequest': AgentSessionPluginUiRequestParams,
+  'agentSession.pluginUiSubscribe': AgentSessionPluginUiSubscribeParams,
   'agentSession.queuedMessageDelete': QueuedMessageActionParams,
   'agentSession.queuedMessageEditHold': QueuedMessageEditHoldParams,
   'agentSession.queuedMessageMove': QueuedMessageMoveParams,

@@ -1,0 +1,66 @@
+{
+  "manifestVersion": 2,
+  "execution": "sandboxed-ui",
+  "id": "settings-demo",
+  "name": "Settings Demo",
+  "version": "0.1.0",
+  "description": "Every kind of plugin setting, shown live in a sidebar panel.",
+  "engines": { "orca": ">=1.4.246" },
+  "pluginApi": 1,
+  "contributes": {
+    "panels": [
+      {
+        "id": "settings",
+        "title": "Settings Demo",
+        "icon": "gauge",
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "greeting",
+        "title": "Powitanie",
+        "description": "Zwykły tekst w jednej linii.",
+        "type": "string",
+        "default": "Cześć!",
+        "maxLength": 60,
+        "placeholder": "Np. Dzień dobry"
+      },
+      {
+        "key": "notes",
+        "title": "Notatki",
+        "description": "Tekst w wielu liniach.",
+        "type": "string",
+        "multiline": true,
+        "default": "Pierwsza linia\nDruga linia"
+      },
+      {
+        "key": "refreshSeconds",
+        "title": "Odświeżanie (sekundy)",
+        "description": "Liczba całkowita z minimum i maksimum.",
+        "type": "integer",
+        "default": 60,
+        "minimum": 5,
+        "maximum": 3600
+      },
+      {
+        "key": "compact",
+        "title": "Tryb kompaktowy",
+        "description": "Przełącznik. Panel też może go zmieniać.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "tone",
+        "title": "Kolor odznaki",
+        "description": "Lista rozwijana z gotowymi opcjami.",
+        "type": "string",
+        "enum": ["neutral", "accent", "success", "warning", "danger"],
+        "enumLabels": ["Neutralny", "Akcent", "Zielony", "Pomarańczowy", "Czerwony"],
+        "default": "accent"
+      }
+    ]
+  },
+  "capabilities": [{ "kind": "settings:own" }]
+}

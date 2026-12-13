@@ -183,6 +183,13 @@ export type StructuredAgentSessionMcpApps = {
   readResource(sessionId: string, read: { server: string; uri: string }): Promise<unknown>
 }
 
+/** Mods' UI (the band above the prompt) drawn by the running agent; never starts one. */
+export type StructuredAgentSessionPluginUi = {
+  request(sessionId: string, body: { subtype: string } & Record<string, unknown>): Promise<unknown>
+  /** Calls `listener` with each `ui_invalidate` frame's instances; returns the unsubscribe. */
+  subscribe(sessionId: string, listener: (instances: unknown) => void): () => void
+}
+
 export type StructuredAgentSessionAdapter = AdapterControls & {
   readAccountUsage?(record: AgentSessionRecord, signal: AbortSignal): Promise<CodexAccountUsageRead>
   /** The `/mcp` panel's read or action on the chat's MCP servers; never enters the mutation queue. */
@@ -192,6 +199,7 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   ): Promise<AgentSessionMcpResult>
   /** An MCP App's requests, answered by the running agent that ran its tool; never starts one. */
   mcpApps?: StructuredAgentSessionMcpApps
+  pluginUi?: StructuredAgentSessionPluginUi
   /** Records the person's approval of one action the agent's automatic review denied; the retry is
    *  still reviewed. False: no running agent to record it. */
   approveAutoReviewDenial?(input: {

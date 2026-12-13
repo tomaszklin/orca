@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "next-episode-band",
+  "name": "Next Episode Band",
+  "version": "0.1.0",
+  "description": "Divide workspaces: pending Perforce line counts and Unreal Editor control in the status bar.",
+  "engines": { "orca": ">=1.4.248" },
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "commands": [
+      {
+        "id": "editor.press",
+        "title": "Divide: Launch Unreal Editor or cancel its build",
+        "when": "workspace"
+      },
+      { "id": "editor.close", "title": "Divide: Close Unreal Editor", "when": "workspace" },
+      {
+        "id": "editor.force",
+        "title": "Divide: Force-quit Unreal Editor (unsaved work is lost)",
+        "when": "workspace"
+      },
+      { "id": "p4.refresh", "title": "Divide: Refresh Perforce counts", "when": "workspace" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "p4",
+        "text": "P4",
+        "icon": "layers",
+        "tooltip": "Perforce",
+        "command": "p4.refresh"
+      },
+      {
+        "id": "editor",
+        "text": "UE",
+        "icon": "play",
+        "tooltip": "Unreal Editor",
+        "command": "editor.press"
+      }
+    ],
+    "events": [{ "on": "workspace.changed" }, { "on": "agent.status.changed" }]
+  },
+  "capabilities": [{ "kind": "workspace:read" }, { "kind": "agent:read" }]
+}

@@ -204,3 +204,5 @@ export function claudeRelayOpenWorkOf(sessions: ReadonlyMap<string, ClaudeSessio
     return session ? claudeRelayOpenWork(session, rootTurnRunning) : null
   }
 }
+
+export { createClaudePluginUi } from '../plugin-ui/claude-plugin-ui'
