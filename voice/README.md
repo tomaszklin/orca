@@ -1703,6 +1703,14 @@ przełączania sesji na zegarku czy Pucku.
   routera bez „Orka”. Bez czatu routera słowa z „Orka” nie idą nigdzie, telefon to mówi. Router bierze
   wybraną sesję pilotów za bieżącą. Puck (3 s), zegarek z wybranym routerem i ekran routera w aucie
   dalej wysyłają wszystko do routera, ale też rozumieją zamykające „Orka”.
+- **Nazwy komputerów (prośba właściciela, 2026-12-13):** lista sesji i projektów dla routera ma
+  kolumnę z nazwą komputera (z profili hostów na telefonie), bo ten sam projekt bywa na dwóch
+  komputerach. Decyduje komputer, który właściciel nazwie („nowa sesja w Random na laptopie”). Bez
+  nazwy router bierze ten, na którym jest bieżąca sesja, a pyta tylko, gdy tam takiego projektu nie
+  ma. Router działa z sesjami każdego komputera, z którym telefon jest połączony, ale sam czat
+  SessionRouter jest na domowym komputerze: bez połączenia z nim routera nie ma. Próba z Sonnetem:
+  4 z 4 dobrze (komputer nazwany, bez nazwy przy bieżącej sesji na każdym z dwóch komputerów, nazwa
+  jednoznaczna).
 - Czekanie działa przy zgaszonym ekranie. Zegary JS wtedy stoją, więc odpytywanie historii czatu
   idzie przez natywny `sleep` (`OrcaVoiceBackgroundModule.kt`).
 - **Na komputerze:** folder `SessionRouter` (od 2026-11-29; pierwszy, `Rozdzielacz`, jest w Orce

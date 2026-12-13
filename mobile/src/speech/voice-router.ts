@@ -28,6 +28,7 @@ const ACTIONS_THEN_MESSAGE = new Set(['stop', 'effort', 'model'])
 type Outcome = { ok: boolean; said: string }
 type ListedSession = {
   paneKey: string
+  hostId: string
   project: string
   title: string
   snippet: string | null
@@ -93,10 +94,13 @@ function routerName(routerPane: string): string {
 export function withRouters<T extends ListedSession>(
   rows: readonly T[],
   prompts: ReadonlyMap<string, string | null>,
-  listedProjects: readonly { hostId: string; name: string; worktreeId: string | null }[]
+  listedProjects: readonly { hostId: string; name: string; worktreeId: string | null }[],
+  computerOf: (hostId: string) => string | null = () => null
 ): (T & { router: boolean })[] {
   projects = listedProjects.flatMap(({ hostId, name, worktreeId }) =>
-    worktreeId && !isRouterProject(name) ? [{ hostId, name, worktreeId }] : []
+    worktreeId && !isRouterProject(name)
+      ? [{ hostId, name, worktreeId, computer: computerOf(hostId) }]
+      : []
   )
   // A chat started here goes by a temporary key until the host lists it under its own.
   const started = current ? startedChatId(current) : null
@@ -110,8 +114,9 @@ export function withRouters<T extends ListedSession>(
   const others = rows.filter((row) => !routers.has(row.paneKey))
   candidates = others
     .filter((row) => row.canReply)
-    .map(({ paneKey, project, title, snippet, state }) => ({
+    .map(({ paneKey, hostId, project, title, snippet, state }) => ({
       paneKey,
+      computer: computerOf(hostId),
       project,
       title,
       state,

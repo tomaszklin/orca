@@ -3,6 +3,8 @@
 /** A session the owner may mean, as the car lists it. */
 export type RouterCandidate = {
   paneKey: string
+  /** The name of the computer it runs on, as the phone calls it. */
+  computer: string | null
   project: string
   title: string
   /** working, blocked (waits for a permission), waiting (for the owner) or done. */
@@ -13,7 +15,13 @@ export type RouterCandidate = {
 }
 
 /** A project the router can start a new session in. */
-export type RouterProject = { hostId: string; name: string; worktreeId: string }
+export type RouterProject = {
+  hostId: string
+  name: string
+  worktreeId: string
+  /** The name of the computer it is on, as the phone calls it. */
+  computer: string | null
+}
 
 export type RouterRequest = {
   text: string
@@ -49,14 +57,16 @@ export function routerRequest(args: {
     const asked = candidate.asked ? oneLine(candidate.asked, ASKED_LENGTH) : '-'
     const topic = candidate.topic ? oneLine(candidate.topic, TOPIC_LENGTH) : '-'
     const state = candidate.state ?? '-'
-    return `${id} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${state} | ${asked} | ${topic}`
+    const computer = candidate.computer ? oneLine(candidate.computer, 30) : '-'
+    return `${id} | ${computer} | ${oneLine(candidate.project, 40)} | ${oneLine(candidate.title, 80)} | ${state} | ${asked} | ${topic}`
   })
   const current = [...sessions].find(([, paneKey]) => paneKey === args.current)?.[0] ?? 'none'
   const projects = new Map<string, RouterProject>()
   const projectLines = args.projects.slice(0, MAX_PROJECTS).map((project, index) => {
     const id = `p${index + 1}`
     projects.set(id, project)
-    return `${id} | ${oneLine(project.name, 40)}`
+    const computer = project.computer ? oneLine(project.computer, 30) : '-'
+    return `${id} | ${computer} | ${oneLine(project.name, 40)}`
   })
   const said = args.waiting
     ? [
@@ -76,11 +86,13 @@ export function routerRequest(args: {
     'You only route: never answer, comment on or work on what the owner says. A question or a task in the words belongs to the session they go to.',
     '',
     'The owner spoke to one of these sessions, naming it by its project, title or topic, often loosely. Speech recognition can garble names.',
-    "id | project | title | state | the owner's latest message there | the session's latest message",
+    // Two computers may have a project of the same name (owner, 2026-12-13).
+    'The sessions and projects run on several computers. When a name fits on more than one computer, the computer the owner names decides; if the owner names none, pick the one on the same computer as the current session (whatever its project), and ask which computer only when that computer has none of them.',
+    "id | computer | project | title | state | the owner's latest message there | the session's latest message",
     ...lines,
     `Current session: ${current}`,
     '',
-    'Projects, for a new session:',
+    'Projects, for a new session (id | computer | project):',
     ...projectLines,
     '',
     ...said,
