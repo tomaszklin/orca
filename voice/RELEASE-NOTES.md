@@ -4,6 +4,14 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 184 (2026-12-13)
+
+- Przytrzymanie słuchawek wysyła słowa do bieżącej sesji. Do routera idzie tylko to, co zaczniesz od
+  „Orka”.
+- Drugie „Orka” zamyka polecenie, a dalsze słowa to wiadomość, np. „Orka, nowa sesja w Random, Orka,
+  napisz wiersz”. Bez drugiego „Orka” całość jest poleceniem.
+- Odpowiedź na pytanie routera oraz „tak” albo „nie” mówisz bez „Orka”.
+
 ## Build 183 (2026-12-11)
 
 - Przy dodawaniu do czatu jest teraz „Camera”, pod „Photos”: od razu robisz zdjęcie aparatem i
