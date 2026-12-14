@@ -56,7 +56,9 @@ export function useWorktreeCardReviewDetails({
   const pluginSubtitle = usePluginWorkspaceSubtitle(worktree.id)
   const pluginNameHidden = usePluginWorkspaceNameHidden(worktree.id)
   const ownIdentityDisplay = branchIdentityDisplay ?? folderPathIdentityDisplay
-  const identityDisplay = ownIdentityDisplay && pluginSubtitle ? pluginSubtitle : ownIdentityDisplay
+  // A line that stands in for a hidden name shows whether or not Orca's own line is on.
+  const identityDisplay =
+    pluginSubtitle && (ownIdentityDisplay || pluginNameHidden) ? pluginSubtitle : ownIdentityDisplay
   const showIdentityInNewCard = newCardStyle && hasPathIdentityEnabled && Boolean(identityDisplay)
   const folderMetaRowContent = newCardStyle
     ? hasPathIdentityEnabled && Boolean(folderPathIdentityDisplay)
