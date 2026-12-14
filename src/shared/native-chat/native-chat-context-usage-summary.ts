@@ -13,9 +13,9 @@ export type NativeChatContextUsageSummary = {
 }
 
 /** Past this the window is filling up, so the ring turns yellow as a heads-up. */
-const WARNING_PERCENTAGE = 75
+const WARNING_PERCENTAGE = 70
 /** Past this the window is nearly spent, so the ring turns red to say so. */
-const CRITICAL_PERCENTAGE = 90
+const CRITICAL_PERCENTAGE = 85
 
 /** What a ring draws: its fill clamped to 0-100, the yellow and red states, and the token counts as shown. */
 export function contextUsageRingReadout(usage: NativeChatContextUsageSummary): {
