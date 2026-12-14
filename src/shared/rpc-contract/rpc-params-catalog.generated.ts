@@ -1123,6 +1123,7 @@ import {
   EarlierOperationsParams,
   SendRecordedParams
 } from './structured-agent-session/structured-agent-session-send-recorded-params'
+import { SleepParams } from './structured-agent-session/structured-agent-session-sleep-params'
 import {
   LiveTextShownParams,
   SubscribeParams
@@ -1418,6 +1419,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.setTargetSelection': SetTargetSelectionParams,
   'agentSession.signInEnv': OptionsParams,
   'agentSession.skipAsyncQuestions': SkipAsyncQuestionsParams,
+  'agentSession.sleep': SleepParams,
   'agentSession.sleepWorkspace': SleepWorkspaceParams,
   'agentSession.subscribe': SubscribeParams,
   'agentSession.subscribeAvailability': AvailabilityParams,

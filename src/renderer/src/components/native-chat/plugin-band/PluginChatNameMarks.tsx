@@ -1,69 +1,58 @@
 import { useEffect, useMemo } from 'react'
 import type { Tab } from '../../../../../shared/workspace-layout/tab-groups/tab-types'
-import { chatPaneKey } from '../../../../../shared/agent-session/view/chat-pane-address'
-import type { PluginChatStatusMarks } from '../../../../../shared/plugins/declarative/plugin-chat-context'
 import { useAppStore } from '@/store/index'
+import { ownWorkspaceValues } from '@/lib/workspace/ownership/own-workspace-entries'
 import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structured-conversation-name'
-import { markedChatName, notePluginChatMarkWritten, usePluginChatMarks } from './plugin-chat-marks'
+import {
+  forgetPluginChatMark,
+  markedChatName,
+  useWrittenPluginChatMarks
+} from './plugin-chat-marks'
 
-function stateKey(state: string | null): keyof PluginChatStatusMarks | null {
-  if (state === 'working' || state === 'done') {
-    return state
-  }
-  return state === 'blocked' || state === 'waiting' ? 'waiting' : null
+/** OrcaNext: takes the old plugin emoji marks off open chats' names; renders nothing once done. */
+export function PluginChatNameMarks(): React.JSX.Element | null {
+  const written = useWrittenPluginChatMarks()
+  return Object.keys(written).length > 0 ? <OpenChatNameMarkCleanups written={written} /> : null
 }
 
-/** OrcaNext: keeps every open chat's name carrying its plugin mark; mounted once per window. */
-export function PluginChatNameMarks(): React.JSX.Element | null {
-  const marks = usePluginChatMarks()
+function OpenChatNameMarkCleanups({
+  written
+}: {
+  written: Record<string, string>
+}): React.JSX.Element {
+  // oxlint-disable-next-line app-store-performance/no-whole-hot-map-selector -- a one-off cleanup over every open chat, mounted only while marks remain
   const tabsByWorktree = useAppStore((s) => s.unifiedTabsByWorktree)
   const chats = useMemo(() => {
     const bySession = new Map<string, Tab>()
-    for (const tabs of Object.values(tabsByWorktree)) {
+    for (const tabs of ownWorkspaceValues(tabsByWorktree)) {
       for (const tab of tabs) {
-        if (tab.contentType === 'agent-session' && !bySession.has(tab.entityId)) {
+        if (tab.contentType === 'agent-session' && written[tab.entityId] !== undefined) {
           bySession.set(tab.entityId, tab)
         }
       }
     }
     return [...bySession.values()]
-  }, [tabsByWorktree])
-  const idle =
-    !marks.status && Object.keys(marks.own).length === 0 && Object.keys(marks.written).length === 0
-  if (idle) {
-    return null
-  }
+  }, [tabsByWorktree, written])
   return (
     <>
       {chats.map((tab) => (
-        <ChatNameMark key={tab.entityId} tab={tab} />
+        <ChatNameMarkCleanup key={tab.entityId} tab={tab} mark={written[tab.entityId]} />
       ))}
     </>
   )
 }
 
-function ChatNameMark({ tab }: { tab: Tab }): null {
-  const sessionId = tab.entityId
-  const state = useAppStore(
-    (s) => s.agentStatusByPaneKey.get(chatPaneKey(sessionId))?.state ?? null
-  )
-  const { status, own, written } = usePluginChatMarks()
+function ChatNameMarkCleanup({ tab, mark }: { tab: Tab; mark: string }): null {
   const name = useStructuredChatTabNaming(tab).name
-  const key = stateKey(state)
-  // The chat's own mark, else its state's; undefined (state unknown, e.g. just after a restart)
-  // leaves the name as it is.
-  const mark = own[sessionId] ?? (status ? (key ? (status[key] ?? null) : undefined) : null)
-  const carried = written[sessionId]
   useEffect(() => {
-    // Unnamed chats wait: Orca's own naming skips a chat that already has a name.
-    if (name === null || mark === undefined) {
+    if (name === null) {
       return
     }
-    const next = markedChatName(name, carried, mark)
-    notePluginChatMarkWritten(sessionId, mark)
+    const next = markedChatName(name, mark, null)
+    forgetPluginChatMark(tab.entityId)
     if (next !== null) {
       useAppStore.getState().setTabCustomTitle(tab.id, next)
     }
-  }, [carried, mark, name, sessionId, tab.id])
+  }, [mark, name, tab.entityId, tab.id])
   return null
 }

@@ -1,4 +1,5 @@
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
+import { ChatOnHoldIcon } from '../../native-chat/hold/ChatOnHoldIcon'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { cn } from '@/lib/class-names'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
@@ -22,6 +23,8 @@ type TerminalTabLeadingIconProps = {
   progress?: number
   /** Shown in place of the agent's icon: a bot's tabs show the bot's picture. */
   identity?: React.ReactNode
+  /** OrcaNext: a chat on hold shows the moon in place of its state. */
+  onHold?: boolean
 }
 
 type TerminalTabAgentIdentityIconProps = {
@@ -53,7 +56,8 @@ export function TerminalTabLeadingIcon({
   showUnreadActivity,
   isActive,
   progress,
-  identity
+  identity,
+  onHold = false
 }: TerminalTabLeadingIconProps): React.JSX.Element {
   const t = useTranslate()
   const identityIcon = identity ? (
@@ -63,6 +67,14 @@ export function TerminalTabLeadingIcon({
   ) : agent ? (
     <TerminalTabAgentIdentityIcon agent={agent} isActive={isActive} />
   ) : null
+  if (onHold) {
+    return (
+      <span className="mr-1 inline-flex shrink-0 items-center gap-1">
+        <ChatOnHoldIcon size="md" />
+        {identityIcon}
+      </span>
+    )
+  }
   if (showUnreadActivity) {
     return (
       <span

@@ -1,86 +1,41 @@
 import { useSyncExternalStore } from 'react'
-import type {
-  PluginChatMark,
-  PluginChatStatusMarks
-} from '../../../../../shared/plugins/declarative/plugin-chat-context'
 
 /**
- * OrcaNext: the marks (emoji) chat plugins put before chat names, as `<mark> <name>`: one per agent
- * state for every chat, and a chat's own mark over it. Kept in localStorage, since a chat's bar runs
- * only while the chat is shown and its name must follow it all the time. `written` is the mark each
- * name carries now, so it can be taken off again.
+ * OrcaNext: chat plugins once put an emoji mark before chat names (`<mark> <name>`); this keeps the
+ * mark each name still carries (localStorage) until Orca takes it off. Remove once it is empty
+ * everywhere.
  */
-type Marks = {
-  status: PluginChatStatusMarks | null
-  own: Record<string, PluginChatMark>
-  written: Record<string, PluginChatMark>
-}
-
 const STORAGE_KEY = 'orcanext.pluginChatNameMarks.v2'
 const listeners = new Set<() => void>()
-let marks: Marks = load()
+let written: Record<string, string> = load()
 
-function strings(value: unknown): Record<string, string> {
-  return typeof value === 'object' && value !== null
-    ? Object.fromEntries(
-        Object.entries(value).filter(
-          (entry): entry is [string, string] => typeof entry[1] === 'string'
-        )
-      )
-    : {}
-}
-
-function load(): Marks {
+function load(): Record<string, string> {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}')
-    const record = typeof parsed === 'object' && parsed !== null ? parsed : {}
-    const status = 'status' in record && record.status ? strings(record.status) : null
-    return {
-      status,
-      own: strings('own' in record ? record.own : null),
-      written: strings('written' in record ? record.written : null)
-    }
+    const record = typeof parsed === 'object' && parsed !== null && 'written' in parsed
+    const marks: unknown = record ? parsed.written : null
+    return typeof marks === 'object' && marks !== null
+      ? Object.fromEntries(
+          Object.entries(marks).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string'
+          )
+        )
+      : {}
   } catch {
-    return { status: null, own: {}, written: {} }
+    return {}
   }
 }
 
-function change(next: Marks): void {
-  marks = next
+export function forgetPluginChatMark(sessionId: string): void {
+  const { [sessionId]: _taken, ...others } = written
+  written = others
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(marks))
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ written }))
   } catch {
-    // Blocked storage: marks still apply during this run.
+    // Blocked storage: the mark is still off this name.
   }
   for (const listener of listeners) {
     listener()
-  }
-}
-
-function withEntry(
-  map: Record<string, PluginChatMark>,
-  key: string,
-  value: PluginChatMark | null
-): Record<string, PluginChatMark> {
-  const { [key]: _old, ...others } = map
-  return value ? { ...others, [key]: value } : others
-}
-
-export function setPluginChatMark(sessionId: string, mark: PluginChatMark | null): void {
-  if ((marks.own[sessionId] ?? null) !== mark) {
-    change({ ...marks, own: withEntry(marks.own, sessionId, mark) })
-  }
-}
-
-export function setPluginChatStatusMarks(status: PluginChatStatusMarks | null): void {
-  if (JSON.stringify(marks.status) !== JSON.stringify(status)) {
-    change({ ...marks, status })
-  }
-}
-
-export function notePluginChatMarkWritten(sessionId: string, mark: PluginChatMark | null): void {
-  if ((marks.written[sessionId] ?? null) !== mark) {
-    change({ ...marks, written: withEntry(marks.written, sessionId, mark) })
   }
 }
 
@@ -89,15 +44,15 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
-export function usePluginChatMarks(): Marks {
-  return useSyncExternalStore(subscribe, () => marks)
+export function useWrittenPluginChatMarks(): Record<string, string> {
+  return useSyncExternalStore(subscribe, () => written)
 }
 
 /** The name with `mark` in place of the mark it carried; null while there is nothing to change. */
 export function markedChatName(
   name: string,
-  carried: PluginChatMark | undefined,
-  mark: PluginChatMark | null
+  carried: string | undefined,
+  mark: string | null
 ): string | null {
   const base = carried && name.startsWith(`${carried} `) ? name.slice(carried.length + 1) : name
   const next = mark ? `${mark} ${base}` : base

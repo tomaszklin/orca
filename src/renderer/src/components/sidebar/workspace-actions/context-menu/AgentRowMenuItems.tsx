@@ -12,6 +12,7 @@ import { useAppStore } from '@/store/index'
 import { useTranslate } from '@/i18n/use-translate'
 import { CopyTabIdMenuItem } from '@/components/tab-bar/pane-actions/CopyTabIdMenuItem'
 import { NativeChatCliForkMenuItems } from '@/components/tab-bar/session-actions/NativeChatCliForkMenuItems'
+import { ChatHoldMenuItem } from '@/components/native-chat/hold/ChatHoldMenuItem'
 import { resolveAgentRowMenuTab, type AgentRowMenuTarget } from './agent-row-menu-target'
 
 export function AgentRowAwareMenuContent({
@@ -103,6 +104,13 @@ function AgentRowMenuItems({
         <CopyTabIdMenuItem
           reference={tab.reference}
           label={t('components.sidebar.agentRowMenu.copyId', 'Copy ID')}
+        />
+      ) : null}
+      {tab?.localChat ? (
+        <ChatHoldMenuItem
+          tabId={tab.localChat.tab.id}
+          sessionId={tab.localChat.nativeChat.sessionId}
+          menuKind="dropdown"
         />
       ) : null}
       {tab?.localChat ? (

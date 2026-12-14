@@ -1,16 +1,10 @@
 // The bar above every agent chat's prompt (`placement: "chat"`, an OrcaNext fork feature): this chat's
-// status (the agent's, or one the user picks) and context fill, and in Divide workspaces the Unreal
-// Editor.
-import { atom, Box, Button, plugin, Progress, read, Row, Select, set, Text } from 'orca'
-import type { Atom, ReadonlyAtom } from 'orca'
+// context fill, and in Divide workspaces the Unreal Editor. Orca itself shows the chat's state.
+import { atom, Box, Button, plugin, Progress, read, Row, set, Text } from 'orca'
+import type { ReadonlyAtom } from 'orca'
 
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
-type Chat = {
-  sessionId: string
-  agent: string
-  status: 'working' | 'blocked' | 'waiting' | 'done' | null
-  context: { percentage: number; estimated: boolean } | null
-}
+type Chat = { context: { percentage: number } | null }
 type Divide = {
   divide: boolean
   editor: {
@@ -34,51 +28,18 @@ declare module 'orca' {
   }
 }
 
-// The user's statuses, as in a bug workflow: the agent sets Working / Waiting / Ready, you set these.
-type Pick = 'hold' | 'closed' | 'dropped'
-const PICKS: Pick[] = ['hold', 'closed', 'dropped']
-// The Claude band's marks: colour emoji, so they keep their colour in a chat's name too.
-// The emoji carries the colour, so the badge stays neutral (a toned badge adds its own dot).
-const STATUS: Record<string, { label: string; mark: string }> = {
-  working: { label: 'Working', mark: '⚡' },
-  blocked: { label: 'Waiting', mark: '❓' },
-  waiting: { label: 'Waiting', mark: '❓' },
-  done: { label: 'Ready', mark: '🟢' },
-  hold: { label: 'Hold', mark: '⏸️' },
-  closed: { label: 'Closed', mark: '⚫' },
-  dropped: { label: 'Dropped', mark: '⛔' }
-}
 // Same levels as the Claude band: yellow from 70%, red from 90%.
 const WARN = 70
 const ALARM = 90
 
 const divide = atom<Divide>({ divide: false, editor: null })
 let chat: ReadonlyAtom<Chat | null> | null = null
-// One guest per chat, so one kept pick per session.
-let pick: Atom<Pick | null> = atom<Pick | null>(null)
-let lastAgentStatus: Chat['status'] | undefined
-let idleSince = 0
-// A pick's mark goes into the chat's name over its state's.
-let setChatMark: (mark: string | null) => void = () => undefined
 
 export function setup(ctx: {
   chat?: ReadonlyAtom<Chat | null>
-  setChatMark?: (mark: string | null) => void
-  setChatStatusMarks?: (marks: { working?: string; waiting?: string; done?: string }) => void
   subscriptions: { dispose(): void }[]
 }) {
   chat = ctx.chat ?? null
-  setChatMark = ctx.setChatMark ?? setChatMark
-  // Every chat's name carries its agent's state (the Claude band's marks); a pick goes over it.
-  ctx.setChatStatusMarks?.({
-    working: STATUS.working.mark,
-    waiting: STATUS.waiting.mark,
-    done: STATUS.done.mark
-  })
-  const sessionId = chat ? read(chat)?.sessionId : undefined
-  if (sessionId) {
-    pick = atom<Pick | null>(`status:${sessionId}`, null, { persist: 'plugin' })
-  }
   ctx.subscriptions.push(plugin.on('divide.state', (state) => set(divide, state)))
   void plugin
     .request('divide.state', null)
@@ -90,64 +51,14 @@ function contextTone(percent: number): Tone {
   return percent >= ALARM ? 'danger' : percent >= WARN ? 'warning' : 'neutral'
 }
 
-// A new turn (your next message) ends a pick, as a reopened bug does; a pick made during a turn
-// outlives that turn. ponytail: a turn is working after 5 s or more of not working, so a short dip
-// between steps is not one; and it is seen only while this chat's bar is drawn. Move to the worker
-// once native chats reach agent.status.changed.
-function endPickOnNewTurn(status: Chat['status']): void {
-  const now = Date.now()
-  if (status !== 'working' && (lastAgentStatus === 'working' || lastAgentStatus === undefined)) {
-    idleSince = now
-  }
-  const newTurn =
-    status === 'working' &&
-    lastAgentStatus !== undefined &&
-    lastAgentStatus !== 'working' &&
-    now - idleSince >= 5000
-  lastAgentStatus = status
-  if (newTurn && read(pick)) {
-    // Never write while drawing.
-    void Promise.resolve().then(() => set(pick, null))
-  }
-}
-
-function labelOf(status: string): string {
-  return `${STATUS[status].mark} ${STATUS[status].label}`
-}
-
-function isPick(value: string): value is Pick {
-  return (PICKS as string[]).includes(value)
-}
-
-// The agent's own status (`agent`) comes first, so a wrong pick can go back.
-function StatusPicker({ agentStatus, picked }: { agentStatus: string; picked: Pick | null }) {
-  return (
-    <Select
-      label="Session status"
-      appearance="badge"
-      value={picked ?? 'agent'}
-      options={[
-        { value: 'agent', label: labelOf(agentStatus) },
-        ...PICKS.map((option) => ({ value: option, label: labelOf(option) }))
-      ]}
-      onChange={(value) => set(pick, isPick(value) ? value : null)}
-    />
-  )
-}
-
 export default function Bar() {
   const current = chat ? read(chat) : null
   const { divide: inDivide, editor } = read(divide)
-  endPickOnNewTurn(current?.status ?? null)
-  const agentStatus = current?.status ?? 'done'
-  const picked = read(pick)
-  setChatMark(picked ? STATUS[picked].mark : null)
   const percentage = current?.context?.percentage
   const percent = percentage === undefined ? undefined : Math.round(percentage)
   return (
     <Row justify="between" gap="sm">
       <Row gap="md" align="center">
-        <StatusPicker agentStatus={agentStatus} picked={picked} />
         {percent === undefined ? null : (
           <Row gap="sm" align="center">
             <Box width={72} direction="column">

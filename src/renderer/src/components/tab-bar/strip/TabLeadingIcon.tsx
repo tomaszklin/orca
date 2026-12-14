@@ -21,6 +21,8 @@ export type TabLeadingIconSpec =
       showUnreadActivity: boolean
       progress?: number
       identity?: React.ReactNode
+      /** OrcaNext: a chat on hold shows the moon in place of its state. */
+      onHold?: boolean
     }
   | {
       kind: 'browser'
@@ -74,6 +76,7 @@ export function TabLeadingIcon({
         isActive={isActive}
         progress={spec.progress}
         identity={spec.identity}
+        onHold={spec.onHold}
       />
     )
   }
