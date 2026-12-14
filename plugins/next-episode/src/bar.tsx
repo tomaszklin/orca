@@ -13,7 +13,12 @@ type Chat = {
 }
 type Divide = {
   divide: boolean
-  editor: { text: string; icon: 'play'; tone: Tone; tooltip: string } | null
+  editor: {
+    svg?: string
+    muted: boolean
+    tooltip: string
+    menu: { value: string; label: string; svg: string }[]
+  } | null
   p4: {
     added: number
     removed: number
@@ -28,7 +33,8 @@ declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginRequests {
     'divide.state': { input: null; output: Divide }
-    'divide.editor': { input: { action: 'press' | 'close' | 'force' }; output: string }
+    // press, launch, cancel, close or force; the worker checks it.
+    'divide.editor': { input: { action: string }; output: string }
     'divide.p4.refresh': { input: null; output: null }
   }
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
@@ -177,14 +183,16 @@ export default function Bar() {
           ) : null}
           {editor ? (
             <Button
-              variant="outline"
+              variant="ghost"
               size="xs"
-              icon={editor.icon}
-              tone={editor.tone}
+              svg={editor.svg}
+              muted={editor.muted}
               tooltip={editor.tooltip}
+              menu={editor.menu.length > 0 ? editor.menu : undefined}
               onPress={() => plugin.request('divide.editor', { action: 'press' })}
+              onSelect={(action) => plugin.request('divide.editor', { action })}
             >
-              {editor.text}
+              Editor
             </Button>
           ) : null}
         </Row>

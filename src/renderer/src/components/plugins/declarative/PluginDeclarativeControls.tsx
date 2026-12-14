@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { ChevronDownIcon } from 'lucide-react'
 import * as SelectPrimitive from 'radix-ui/select'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
@@ -193,5 +194,54 @@ export function PluginDeclarativeSelect({
         <SelectContent>{items}</SelectContent>
       </Select>
     </LabelledField>
+  )
+}
+
+/** OrcaNext: plugin SVG markup as an image, so its scripts and links never run or load. */
+export function PluginDeclarativeSvg({
+  svg,
+  className
+}: {
+  svg: string
+  className: string
+}): React.JSX.Element {
+  return (
+    <img
+      alt=""
+      aria-hidden
+      draggable={false}
+      className={className}
+      src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+    />
+  )
+}
+
+/** OrcaNext: a Button's `menu`, opened by its press; a picked item calls `onSelect` with its value. */
+export function PluginDeclarativeButtonMenu({
+  props,
+  emit,
+  children
+}: {
+  props: PluginDeclarativeProps<'Button'>
+  emit: PluginDeclarativeEmit
+  /** The trigger, already a DropdownMenuTrigger. */
+  children: React.ReactNode
+}): React.JSX.Element {
+  const onSelect = props.onSelect?.$callback
+  return (
+    <DropdownMenu>
+      {children}
+      <DropdownMenuContent side="top" align="start">
+        {props.menu?.map((item) => (
+          <DropdownMenuItem
+            key={item.value}
+            onSelect={onSelect ? () => emit(onSelect, [item.value]) : undefined}
+          >
+            {item.svg ? <PluginDeclarativeSvg svg={item.svg} className="size-3.5" /> : null}
+            {item.label}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

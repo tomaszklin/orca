@@ -5,6 +5,14 @@ import { RealComposer } from '../tools/tasks/dock/worker-dock-stack-fixture'
 import { NativeChatPluginBarColumn } from './NativeChatPluginBars'
 
 // Dev-only: a plugin chat bar (Next Episode's) above the real composer; their edges must line up.
+// The editor logo stands in for the engine's (read from the workspace at run time): a dot in a turning arc.
+const logo =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="18" fill="#888" opacity="0.6"/>' +
+  '<g><animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="1.1s" repeatCount="indefinite"/>' +
+  '<circle cx="50" cy="50" r="44" fill="none" stroke="#378add" stroke-width="8" stroke-dasharray="190 99" stroke-linecap="round"/></g></svg>'
+const forceMark =
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#e5484d"/>' +
+  '<path d="M36 36L64 64M64 36L36 64" stroke="#fff" stroke-width="9" stroke-linecap="round"/></svg>'
 const bar: PluginDeclarativeNode = {
   type: 'Row',
   props: { justify: 'between', gap: 'sm' },
@@ -57,7 +65,14 @@ const bar: PluginDeclarativeNode = {
         { type: 'Button', props: { variant: 'ghost', size: 'xs' }, children: ['± +120 -8'] },
         {
           type: 'Button',
-          props: { variant: 'outline', size: 'xs', icon: 'play' },
+          props: {
+            variant: 'ghost',
+            size: 'xs',
+            svg: logo,
+            tooltip: 'Unreal Editor: loading.',
+            menu: [{ value: 'force', label: 'Force Close', svg: forceMark }],
+            onSelect: { $callback: 'editor' }
+          },
           children: ['Editor']
         }
       ]
@@ -65,15 +80,18 @@ const bar: PluginDeclarativeNode = {
   ]
 }
 
-// Radix opens a Select on a mouse pointerdown.
-async function openStatus(frame: HTMLElement): Promise<void> {
-  frame
-    .querySelector('[aria-label="Session status"]')
-    ?.dispatchEvent(
-      new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
-    )
+// Radix opens a Select or a DropdownMenu on a mouse pointerdown.
+async function openOn(target: Element | null | undefined): Promise<void> {
+  target?.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+  )
   await new Promise((resolve) => setTimeout(resolve, 300))
 }
+
+const openStatus = (frame: HTMLElement) =>
+  openOn(frame.querySelector('[aria-label="Session status"]'))
+const openEditor = (frame: HTMLElement) =>
+  openOn([...frame.querySelectorAll('button')].find((button) => button.textContent === 'Editor'))
 
 function scene(width: number, interact?: (frame: HTMLElement) => Promise<void>) {
   return defineFixture({
@@ -93,3 +111,4 @@ export const narrow = scene(390)
 export const medium = scene(720)
 export const wide = scene(1100)
 export const statusMenu = scene(720, openStatus)
+export const editorMenu = scene(720, openEditor)

@@ -13,6 +13,7 @@ import {
   label,
   requiredLabel,
   size,
+  svgMarkup,
   text,
   tone,
   variant
@@ -71,7 +72,19 @@ const buttonProps = lazyZodSchema(() =>
       icon: icon.optional(),
       tooltip: label.optional(),
       disabled: flag,
-      onPress: callback
+      onPress: callback,
+      // OrcaNext: an SVG in place of `icon`, dim text, and a menu the press opens instead of onPress.
+      svg: svgMarkup.optional(),
+      muted: flag,
+      menu: z
+        .array(
+          z
+            .object({ value: requiredLabel, label: requiredLabel, svg: svgMarkup.optional() })
+            .strict()
+        )
+        .max(LIMITS.maxSelectOptions)
+        .optional(),
+      onSelect: callback
     })
     .strict()
 )

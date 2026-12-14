@@ -10,9 +10,12 @@ import type {
   PluginDeclarativeProps
 } from '../../../../../shared/plugins/declarative/plugin-declarative-catalog'
 import type { PluginLinkClick } from '../../../../../shared/plugins/view/plugin-view-protocol'
+import { DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import {
+  PluginDeclarativeButtonMenu,
   PluginDeclarativeInput,
   PluginDeclarativeSelect,
+  PluginDeclarativeSvg,
   PluginDeclarativeSwitch,
   type PluginDeclarativeEmit,
   type PluginDeclarativePress
@@ -48,6 +51,7 @@ type ButtonVariant =
   | 'secondary'
   | 'outline'
   | 'ghost'
+  | 'ghost-muted'
   | 'destructive'
   | 'destructive-chip'
 
@@ -186,28 +190,42 @@ function PluginDeclarativeNodeView({
       }
       return <h2 className="text-base font-semibold text-foreground">{children}</h2>
     case 'Button': {
+      const hasMenu = (node.props.menu?.length ?? 0) > 0
+      const variant = buttonVariant(node.props)
       const button = (
         <Button
           type="button"
-          variant={buttonVariant(node.props)}
+          variant={variant === 'ghost' && node.props.muted ? 'ghost-muted' : variant}
           size={BUTTON_SIZE[node.props.size ?? 'sm']}
           disabled={node.props.disabled}
-          ref={trackPress(node.props.onPress)}
-          onClick={press('Button', node.props.onPress)}
+          ref={hasMenu ? undefined : trackPress(node.props.onPress)}
+          onClick={hasMenu ? undefined : press('Button', node.props.onPress)}
         >
-          {node.props.icon ? <PluginDeclarativeIconGlyph name={node.props.icon} /> : null}
+          {node.props.svg ? (
+            <PluginDeclarativeSvg svg={node.props.svg} className="size-4" />
+          ) : node.props.icon ? (
+            <PluginDeclarativeIconGlyph name={node.props.icon} />
+          ) : null}
           {children}
         </Button>
       )
-      return node.props.tooltip ? (
+      const trigger = hasMenu ? <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger> : button
+      const shown = node.props.tooltip ? (
         <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
+          <TooltipTrigger asChild>{trigger}</TooltipTrigger>
           <TooltipContent side="top" sideOffset={4}>
             {node.props.tooltip}
           </TooltipContent>
         </Tooltip>
       ) : (
-        button
+        trigger
+      )
+      return hasMenu ? (
+        <PluginDeclarativeButtonMenu props={node.props} emit={emit}>
+          {shown}
+        </PluginDeclarativeButtonMenu>
+      ) : (
+        shown
       )
     }
     case 'IconButton':

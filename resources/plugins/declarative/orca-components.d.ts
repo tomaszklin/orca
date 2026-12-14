@@ -101,6 +101,13 @@ declare module 'orca' {
     tooltip?: string
     disabled?: boolean
     onPress?: Press
+    /** OrcaNext: SVG markup (starting `<svg`, at most 16 KiB) drawn as an image in place of `icon`. */
+    svg?: string
+    /** OrcaNext: dim text on a ghost button, e.g. for something that is off. */
+    muted?: boolean
+    /** OrcaNext: a press opens this menu instead of calling `onPress`; a pick calls `onSelect`. */
+    menu?: readonly { value: string; label: string; svg?: string }[]
+    onSelect?: (value: string) => void
   }
   export type IconButtonProps = Leaf & {
     icon: IconName

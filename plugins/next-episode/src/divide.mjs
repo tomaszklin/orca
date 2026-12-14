@@ -2,11 +2,14 @@
 // Drives the `UE` status bar item and answers the chat bar (`divide.state`, `divide.editor`).
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 const EDITOR_SCRIPT = 'Tools/Agents/ClaudeMods/NextEpisodeBand/editor.ps1'
 const P4_DIFF_SCRIPT = 'Tools/Agents/Skills/p4-diff/scripts/p4_diff.py'
 const VENV_PYTHON = '.venv/Scripts/python.exe'
+// The engine's logo, read from the workspace (as the Claude band did), so the plugin ships no Epic art.
+const ENGINE_LOGO = 'Engine/Content/Slate/Starship/Common/unreal-circle-thin.svg'
 // editor.ps1 walks the process table, so read it no more often than the band does.
 const TICK_MS = 5_000
 const EDITOR_MS = 15_000
@@ -32,13 +35,17 @@ const EDITOR_VIEW = {
     tone: 'accent',
     tip: 'Unreal Editor is loading.'
   },
-  running: { text: 'UE running', icon: 'check', tone: 'success', tip: 'Unreal Editor is running.' }
+  running: { text: 'UE running', icon: 'check', tone: 'success', tip: 'Unreal Editor is running.' },
+  closing: { text: 'UE closing', icon: 'stop', tone: 'neutral', tip: 'Unreal Editor is closing.' }
 }
 const CLOSE_HINT = 'Close it from the command palette: Divide: Close Unreal Editor.'
 
 let orca
 let root = null
 let editor = null
+let logo = null
+// While the launch script runs its build runner has no record yet, so a read must not say off.
+let launching = false
 let editorAt = 0
 let fastUntil = 0
 let editorBusy = false
@@ -85,7 +92,86 @@ function editorScript(action) {
 
 /** What the chat bar draws; null fields are not known (yet) or not a Divide workspace. */
 function snapshot() {
-  return { divide: root !== null, editor: root && editor ? editorView(editor) : null, p4 }
+  return { divide: root !== null, editor: root && editor ? chatEditor(editor) : null, p4 }
+}
+
+// The chat bar's control, drawn as the Claude band drew it: the engine's U in a ring whose colour and
+// motion tell the state (dim off, amber arc building, blue arc loading, white running, green with MCP),
+// then a dim or bright "Editor" whose menu holds what the state allows.
+const ring = (color, width, extra = '') =>
+  `<circle cx="50" cy="50" r="${48 - width / 2}" fill="none" stroke="${color}" stroke-width="${width}"${extra}/>`
+const turningArc = (color) =>
+  '<g><animateTransform attributeName="transform" type="rotate" from="0 50 50" to="360 50 50" dur="1.1s" repeatCount="indefinite"/>' +
+  `${ring(color, 8, ' stroke-dasharray="190 99" stroke-linecap="round"')}</g>`
+const DIM_RING = ring('#888', 5, ' opacity="0.45"')
+const RINGS = {
+  off: DIM_RING,
+  building: turningArc('#f0a020'),
+  loading: turningArc('#378add'),
+  running: ring('#fff', 5),
+  mcp: ring('#3fd13f', 7),
+  closing: DIM_RING,
+  unknown: DIM_RING
+}
+const CROSS =
+  '<path d="M36 36L64 64M64 36L36 64" stroke="#fff" stroke-width="9" stroke-linecap="round"/>'
+const mark = (color, sign) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="${color}"/>${sign}</svg>`
+const MENU = {
+  launch: { label: 'Launch', svg: mark('#3fd13f', '<path d="M40 30L70 50L40 70Z" fill="#fff"/>') },
+  cancel: {
+    label: 'Cancel Build',
+    svg: mark('#f0a020', '<rect x="34" y="34" width="32" height="32" rx="4" fill="#fff"/>')
+  },
+  close: { label: 'Close', svg: mark('#5f5e5a', CROSS) },
+  force: { label: 'Force Close', svg: mark('#e5484d', CROSS) }
+}
+// Off has one thing to do, so its press launches with no menu.
+const MENU_BY_STATE = {
+  off: [],
+  building: ['cancel'],
+  loading: ['force'],
+  running: ['close', 'force'],
+  closing: ['force'],
+  unknown: ['launch', 'force']
+}
+const CHAT_TIPS = {
+  off: 'off. Click to build and launch it.',
+  building: 'building; it starts after the build.',
+  loading: 'loading.',
+  running: 'running.',
+  closing: 'closing.',
+  unknown: 'no state.'
+}
+
+function editorLogo(state) {
+  if (!logo) {
+    return undefined
+  }
+  const up = state === 'running' || state === 'mcp'
+  const head = logo.slice(0, logo.indexOf('>') + 1)
+  // Only the U: the engine's thin circle gives way to the ring of the state.
+  const u = logo
+    .slice(head.length)
+    .replace(/<\/svg>\s*$/, '')
+    .replace(/<circle[^>]*\/>/g, '')
+  const paint = up ? u : u.replace(/"white"/g, '"#888"')
+  const opacity = up ? '1' : state === 'building' || state === 'loading' ? '0.6' : '0.45'
+  return `${head}<g opacity="${opacity}">${paint}</g>${RINGS[state]}</svg>`
+}
+
+function chatEditor(raw) {
+  const state = EDITOR_VIEW[raw.State] ? raw.State : 'unknown'
+  const mcp = state === 'running' && raw.Mcp === 'this'
+  const failed =
+    state === 'off' && raw.BuildError ? ` The last build failed: ${raw.BuildError}` : ''
+  const why = state === 'unknown' && raw.Error ? ` ${raw.Error}` : ''
+  return {
+    svg: editorLogo(mcp ? 'mcp' : state),
+    muted: !['running', 'loading', 'building'].includes(state),
+    tooltip: `Unreal Editor: ${CHAT_TIPS[state]}${mcp ? ' Its MCP server is up.' : ''}${failed}${why}`,
+    menu: MENU_BY_STATE[state].map((value) => ({ value, ...MENU[value] }))
+  }
 }
 
 function notify() {
@@ -158,6 +244,20 @@ async function refreshEditor() {
     if (root !== at) {
       return
     }
+    // No main window means still loading or already closing; only the reading before tells which.
+    if (
+      state.State === 'loading' &&
+      editor?.Pid === state.Pid &&
+      (editor.State === 'running' || editor.State === 'closing')
+    ) {
+      state.State = 'closing'
+    }
+    if (state.State === 'off' && launching) {
+      state.State = 'building'
+    }
+    logo ??= await readFile(join(at, ENGINE_LOGO), 'utf8')
+      .then((text) => (text.includes('<svg') ? text.slice(text.indexOf('<svg')) : null))
+      .catch(() => null)
     editor = state
     const { state: _, ...view } = editorView(state)
     await showEditor(view)
@@ -250,6 +350,7 @@ async function focus(context) {
   }
   root = next
   editor = null
+  logo = null
   editorAt = 0
   p4 = null
   p4At = 0
@@ -265,7 +366,14 @@ async function editorAction(action, done) {
     return 'No Divide workspace is focused.'
   }
   fastUntil = Date.now() + PRESS_MS
-  const result = await editorScript(action).catch((e) => ({ Ok: false, Error: e.message }))
+  launching = action === 'launch'
+  if (launching && editor) {
+    editor = { ...editor, State: 'building', BuildError: null }
+    notify()
+  }
+  const result = await editorScript(action)
+    .catch((e) => ({ Ok: false, Error: e.message }))
+    .finally(() => (launching = false))
   editorAt = 0
   void refreshEditor()
   return result.Ok ? done : `Unreal Editor: ${result.Error}`
@@ -285,6 +393,8 @@ function pressEditor() {
 
 const EDITOR_ACTIONS = {
   press: pressEditor,
+  launch: () => editorAction('launch', 'Building the editor; it starts after the build.'),
+  cancel: () => editorAction('cancel', 'Build cancelled.'),
   close: () => editorAction('close', 'Asked the editor to close. It asks to save unsaved work.'),
   force: () => editorAction('force', 'Editor process ended.')
 }
@@ -304,7 +414,9 @@ export async function activateDivide(api) {
     return snapshot()
   })
   orca.panels.handle('divide.editor', (input) => {
-    const action = EDITOR_ACTIONS[input?.action]
+    const action = Object.hasOwn(EDITOR_ACTIONS, input?.action)
+      ? EDITOR_ACTIONS[input.action]
+      : null
     if (!action) {
       throw Object.assign(new Error('unknown editor action'), { code: 'invalid_params' })
     }

@@ -39,6 +39,13 @@ export const tone = lazyZodSchema(() => z.enum(PLUGIN_DECLARATIVE_TONES).optiona
 export const size = lazyZodSchema(() => z.enum(['xs', 'sm', 'md']).optional())
 export const variant = lazyZodSchema(() => z.enum(['solid', 'outline', 'ghost']).optional())
 export const flag = lazyZodSchema(() => z.boolean().optional())
+/** OrcaNext: SVG markup Orca draws as an image, so nothing in it runs or loads. */
+export const svgMarkup = lazyZodSchema(() =>
+  z
+    .string()
+    .max(16_384)
+    .regex(/^<svg[\s>]/)
+)
 export const text = lazyZodSchema(() => z.string().max(LIMITS.maxTextLength))
 /** A fixed-height scroll area for long content, so it does not push the rest of the panel away. */
 export const maxHeight = lazyZodSchema(() => z.enum(['sm', 'md', 'lg', 'none']).optional())
