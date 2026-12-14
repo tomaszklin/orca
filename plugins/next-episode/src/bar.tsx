@@ -1,6 +1,6 @@
 // The bar above every agent chat's prompt (`placement: "chat"`, an OrcaNext fork feature): this chat's
-// status (the agent's, or one the user picks) and context fill, and in Divide workspaces the pending
-// Perforce changes and the Unreal Editor.
+// status (the agent's, or one the user picks) and context fill, and in Divide workspaces the Unreal
+// Editor.
 import { atom, Box, Button, plugin, Progress, read, Row, Select, set, Text } from 'orca'
 import type { Atom, ReadonlyAtom } from 'orca'
 
@@ -19,14 +19,6 @@ type Divide = {
     tooltip: string
     menu: { value: string; label: string; svg: string }[]
   } | null
-  p4: {
-    added: number
-    removed: number
-    files: number
-    changelists: number
-    error: string | null
-    tooltip?: string
-  } | null
 }
 
 declare module 'orca' {
@@ -35,7 +27,6 @@ declare module 'orca' {
     'divide.state': { input: null; output: Divide }
     // press, launch, cancel, close or force; the worker checks it.
     'divide.editor': { input: { action: string }; output: string }
-    'divide.p4.refresh': { input: null; output: null }
   }
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginPanelEvents {
@@ -61,7 +52,7 @@ const STATUS: Record<string, { label: string; mark: string }> = {
 const WARN = 70
 const ALARM = 90
 
-const divide = atom<Divide>({ divide: false, editor: null, p4: null })
+const divide = atom<Divide>({ divide: false, editor: null })
 let chat: ReadonlyAtom<Chat | null> | null = null
 // One guest per chat, so one kept pick per session.
 let pick: Atom<Pick | null> = atom<Pick | null>(null)
@@ -146,7 +137,7 @@ function StatusPicker({ agentStatus, picked }: { agentStatus: string; picked: Pi
 
 export default function Bar() {
   const current = chat ? read(chat) : null
-  const { divide: inDivide, editor, p4 } = read(divide)
+  const { divide: inDivide, editor } = read(divide)
   endPickOnNewTurn(current?.status ?? null)
   const agentStatus = current?.status ?? 'done'
   const picked = read(pick)
@@ -174,21 +165,6 @@ export default function Bar() {
       </Row>
       {inDivide ? (
         <Row gap="sm">
-          {p4 && (p4.error || p4.files > 0) ? (
-            <Button
-              variant="ghost"
-              size="xs"
-              tone={p4.error ? 'danger' : 'neutral'}
-              tooltip={
-                p4.error
-                  ? `Perforce: ${p4.error}`
-                  : `Perforce: ${p4.files} open file(s) in ${p4.changelists} changelist(s). ${p4.tooltip ?? ''} Click to refresh.`
-              }
-              onPress={() => plugin.request('divide.p4.refresh', null)}
-            >
-              {p4.error ? 'P4 !' : `± +${p4.added} -${p4.removed}`}
-            </Button>
-          ) : null}
           {editor ? (
             <Button
               variant="ghost"

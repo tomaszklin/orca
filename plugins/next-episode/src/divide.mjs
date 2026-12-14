@@ -1,4 +1,4 @@
-// Divide workspaces: Unreal Editor control (the band's editor.ps1) and pending Perforce line counts (the p4-diff skill).
+// Divide workspaces: Unreal Editor control (the band's editor.ps1).
 // Drives the `UE` status bar item and answers the chat bar (`divide.state`, `divide.editor`).
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -6,15 +6,12 @@ import { readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 const EDITOR_SCRIPT = 'Tools/Agents/ClaudeMods/NextEpisodeBand/editor.ps1'
-const P4_DIFF_SCRIPT = 'Tools/Agents/Skills/p4-diff/scripts/p4_diff.py'
-const VENV_PYTHON = '.venv/Scripts/python.exe'
 // The engine's logo, read from the workspace (as the Claude band did), so the plugin ships no Epic art.
 const ENGINE_LOGO = 'Engine/Content/Slate/Starship/Common/unreal-circle-thin.svg'
 // editor.ps1 walks the process table, so read it no more often than the band does.
 const TICK_MS = 5_000
 const EDITOR_MS = 15_000
 const PRESS_MS = 60_000
-const P4_MS = 60_000
 
 const EDITOR_VIEW = {
   off: {
@@ -49,9 +46,6 @@ let launching = false
 let editorAt = 0
 let fastUntil = 0
 let editorBusy = false
-let p4 = null
-let p4At = 0
-let p4Busy = false
 let timer
 
 function run(file, args, cwd, timeout) {
@@ -92,7 +86,7 @@ function editorScript(action) {
 
 /** What the chat bar draws; null fields are not known (yet) or not a Divide workspace. */
 function snapshot() {
-  return { divide: root !== null, editor: root && editor ? chatEditor(editor) : null, p4 }
+  return { divide: root !== null, editor: root && editor ? chatEditor(editor) : null }
 }
 
 // The chat bar's control, drawn as the Claude band drew it: the engine's U in a ring whose colour and
@@ -267,56 +261,6 @@ async function refreshEditor() {
   }
 }
 
-function p4Counts(data) {
-  let added = 0
-  let removed = 0
-  for (const patch of Object.values(data.patches)) {
-    for (const line of patch.split('\n')) {
-      if (line.startsWith('+')) {
-        added++
-      } else if (line.startsWith('-')) {
-        removed++
-      }
-    }
-  }
-  const files = data.changes.reduce((sum, change) => sum + change.files.length, 0)
-  const lists = data.changes
-    .filter((change) => change.files.length > 0)
-    .map((change) =>
-      `${change.change === 'default' ? 'default' : `CL ${change.change}`} (${change.files.length}) ${change.description.split('\n')[0].replace(/\.+$/, '')}`.trim()
-    )
-  return {
-    added,
-    removed,
-    files,
-    changelists: lists.length,
-    error: null,
-    tooltip: lists.join('; ')
-  }
-}
-
-async function refreshP4() {
-  if (p4Busy || !root) {
-    return
-  }
-  p4Busy = true
-  p4At = Date.now()
-  const at = root
-  try {
-    const python = existsSync(join(root, VENV_PYTHON)) ? join(root, VENV_PYTHON) : 'python'
-    const result = await run(python, [join(root, P4_DIFF_SCRIPT)], root, 120_000)
-      .then((out) => p4Counts(JSON.parse(out)))
-      .catch((e) => ({ added: 0, removed: 0, files: 0, changelists: 0, error: e.message }))
-    if (root !== at) {
-      return
-    }
-    p4 = result
-    notify()
-  } finally {
-    p4Busy = false
-  }
-}
-
 function isLocal(workspace) {
   return (
     (!workspace.hostId || workspace.hostId === 'local') &&
@@ -352,13 +296,11 @@ async function focus(context) {
   editor = null
   logo = null
   editorAt = 0
-  p4 = null
-  p4At = 0
   notify()
   if (!root) {
     return hideEditor()
   }
-  await Promise.all([refreshEditor(), refreshP4()])
+  await refreshEditor()
 }
 
 async function editorAction(action, done) {
@@ -407,12 +349,7 @@ export async function activateDivide(api) {
   orca.commands.register('editor.close', EDITOR_ACTIONS.close)
   orca.commands.register('editor.force', EDITOR_ACTIONS.force)
 
-  orca.panels.handle('divide.state', () => {
-    if (root && Date.now() - p4At >= P4_MS) {
-      void refreshP4()
-    }
-    return snapshot()
-  })
+  orca.panels.handle('divide.state', snapshot)
   orca.panels.handle('divide.editor', (input) => {
     const action = Object.hasOwn(EDITOR_ACTIONS, input?.action)
       ? EDITOR_ACTIONS[input.action]
@@ -422,18 +359,8 @@ export async function activateDivide(api) {
     }
     return action()
   })
-  orca.panels.handle('divide.p4.refresh', () => {
-    void refreshP4()
-    return null
-  })
 
   orca.events.on('workspace.changed', ({ context }) => focus(context))
-  // A finished turn is when an agent has most likely opened or changed files.
-  orca.events.on('agent.status.changed', ({ state }) => {
-    if (state !== 'working') {
-      p4At = 0
-    }
-  })
 
   timer = setInterval(() => {
     if (!root) {
@@ -442,9 +369,6 @@ export async function activateDivide(api) {
     const now = Date.now()
     if (now - editorAt >= (now < fastUntil ? TICK_MS : EDITOR_MS)) {
       void refreshEditor()
-    }
-    if (now - p4At >= P4_MS) {
-      void refreshP4()
     }
   }, TICK_MS)
 
