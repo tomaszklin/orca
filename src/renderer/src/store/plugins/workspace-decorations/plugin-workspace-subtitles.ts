@@ -25,16 +25,26 @@ function watchPluginWorkspaceSubtitles(): void {
     .catch(() => undefined)
 }
 
-/** The line a plugin set under this workspace's name, if any. Main drops disabled plugins' lines. */
-export function usePluginWorkspaceSubtitle(workspaceId: string): string | undefined {
+/** The line a plugin set under this workspace's name (`text`), or the card title it set with it
+ *  (`tooltip`), if any. Main drops disabled plugins' lines. */
+function usePluginWorkspaceDecoration(
+  workspaceId: string,
+  field: 'text' | 'tooltip'
+): string | undefined {
   useEffect(watchPluginWorkspaceSubtitles, [])
   return usePluginWorkspaceSubtitleStore((state) => {
     for (const items of Object.values(state.overrides)) {
       const item = items[workspaceId]
       if (item && item.visible !== false && item.text) {
-        return item.text
+        return item[field] || undefined
       }
     }
     return undefined
   })
 }
+
+export const usePluginWorkspaceSubtitle = (workspaceId: string): string | undefined =>
+  usePluginWorkspaceDecoration(workspaceId, 'text')
+
+export const usePluginWorkspaceTitle = (workspaceId: string): string | undefined =>
+  usePluginWorkspaceDecoration(workspaceId, 'tooltip')

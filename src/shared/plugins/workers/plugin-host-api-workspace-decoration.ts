@@ -15,7 +15,9 @@ export const PLUGIN_DIFF_ORIGINAL_MAX_LENGTH = 10 * 1024 * 1024
 const workspaceDecorateParams = lazyZodSchema(() =>
   z.strictObject({
     workspaceId: pluginWorkspaceIdSchema,
-    subtitle: z.string().max(PLUGIN_WORKSPACE_SUBTITLE_MAX_LENGTH).nullable()
+    subtitle: z.string().max(PLUGIN_WORKSPACE_SUBTITLE_MAX_LENGTH).nullable(),
+    /** Replaces the workspace's name on its card while the subtitle shows, unless the person named it. */
+    title: z.string().min(1).max(PLUGIN_WORKSPACE_SUBTITLE_MAX_LENGTH).nullable().optional()
   })
 )
 const workspaceDecorateResult = lazyZodSchema(() => z.object({ ok: z.literal(true) }))
@@ -38,7 +40,7 @@ const editorOpenDiffResult = lazyZodSchema(() => z.object({ opened: z.literal(tr
 export const PLUGIN_WORKSPACE_DECORATION_API = {
   'workspace.decorate': spec({
     summary:
-      "Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled.",
+      "Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. `title` also replaces the name on the card, unless the person named the workspace themselves. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled.",
     since: 11,
     scope: 'any-workspace',
     capability: 'workspace:write',

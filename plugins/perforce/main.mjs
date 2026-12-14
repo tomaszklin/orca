@@ -29,7 +29,7 @@ let busy = null
 let timer
 /** Sync state by workspace folder: { at, value }. */
 const syncCache = new Map()
-/** The subtitle each Perforce workspace's card shows, by workspace id. */
+/** What each Perforce workspace's card shows (`card()` as JSON), by workspace id. */
 const cards = new Map()
 let cardsAt = 0
 let cardsBusy = false
@@ -198,14 +198,15 @@ function publish() {
   orca.panels.post('perforce.state', snapshot())
   void showStatus().catch((e) => orca.log(`statusBar: ${e.message}`))
   if (focus && state && !state.loading) {
-    void decorate(focus.workspaceId, subtitle(state))
+    void decorate(focus.workspaceId, card(state))
   }
 }
 
-/** The card line: `//divide/main · CL 12249 → 12345 · 9 open` (→ the newest CL when behind). */
-function subtitle(read) {
+/** The card: the stream as its title, `CL 12249 → 12345 · 9 open` under it (→ the newest CL when
+ *  behind). The title replaces the folder name, which the project row above already shows. */
+function card(read) {
   if (read.error) {
-    return `P4: ${read.error}`.slice(0, 200)
+    return { subtitle: `P4: ${read.error}`.slice(0, 200), title: null }
   }
   const { have, latest } = read.sync
   const synced =
@@ -214,23 +215,27 @@ function subtitle(read) {
       : latest !== null && latest > have
         ? `CL ${have} → ${latest}`
         : `CL ${have}`
-  return [read.stream ?? read.client, synced, read.files > 0 ? `${read.files} open` : null]
-    .filter(Boolean)
-    .join(' · ')
-    .slice(0, 200)
+  return {
+    subtitle: [synced, read.files > 0 ? `${read.files} open` : null].filter(Boolean).join(' · '),
+    title: (read.stream ?? read.client).slice(0, 200)
+  }
 }
 
 /** `workspace.decorate` is an OrcaNext fork method: other Orca builds keep their own card line. */
-async function decorate(workspaceId, line) {
-  if (!decorateOffered || cards.get(workspaceId) === line) {
+async function decorate(workspaceId, next) {
+  const key = JSON.stringify(next)
+  if (!decorateOffered || cards.get(workspaceId) === key) {
     return
   }
   try {
-    await orca.host.call('workspace.decorate', { workspaceId, subtitle: line })
-    if (line === null) {
+    await orca.host.call(
+      'workspace.decorate',
+      next ? { workspaceId, ...next } : { workspaceId, subtitle: null }
+    )
+    if (next === null) {
       cards.delete(workspaceId)
     } else {
-      cards.set(workspaceId, line)
+      cards.set(workspaceId, key)
     }
   } catch (error) {
     decorateOffered = error.code !== 'unknown_method' && error.code !== 'not_permitted'
@@ -259,7 +264,7 @@ async function decorateCards() {
       }
       const at = { workspaceId: workspace.id, root: workspace.path, config }
       const next = await read(at, false).catch((error) => ({ error: explain(error) }))
-      await decorate(workspace.id, subtitle(next))
+      await decorate(workspace.id, card(next))
     }
     for (const workspaceId of cards.keys()) {
       if (!seen.has(workspaceId)) {

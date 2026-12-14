@@ -166,18 +166,21 @@ function statusBarServices(
   }
 }
 
-/** OrcaNext fork: a subtitle is a status bar override keyed by workspace id, its text the line. */
+/** OrcaNext fork: a subtitle is a status bar override keyed by workspace id, its text the line and
+ *  its tooltip the card title. */
 function workspaceDecorationServices(
   state: PluginStatusBarState,
   revision = ''
 ): NonNullable<PluginHostServices['workspaceDecorations']> {
   return {
-    update: (pluginKey, workspaceId, subtitle) =>
+    update: (pluginKey, workspaceId, subtitle, title) =>
       state.update(
         pluginKey,
         revision,
         workspaceId,
-        subtitle === null ? { visible: false } : { text: subtitle, visible: true }
+        subtitle === null
+          ? { visible: false }
+          : { text: subtitle, tooltip: title ?? undefined, visible: true }
       )
   }
 }
