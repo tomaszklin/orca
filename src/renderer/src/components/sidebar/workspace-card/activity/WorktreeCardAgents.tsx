@@ -32,15 +32,14 @@ type Props = {
   worktreeId: string
   /** The card's host; local and remote copies can share a workspace ID, so activation must name it. */
   executionHostId?: ExecutionHostId
-  /** Fold compact agents behind the mark stack in the details row. */
-  newCardStyle?: boolean
+  grouping?: 'summary' | 'marks' | 'none'
   className?: string
 }
 
 export default React.memo(function WorktreeCardAgents({
   worktreeId,
   executionHostId,
-  newCardStyle = false,
+  grouping = 'summary',
   className
 }: Props) {
   const allRoots = useAgentPresentation(
@@ -52,7 +51,7 @@ export default React.memo(function WorktreeCardAgents({
     <WorktreeCardAgentsGate
       worktreeId={worktreeId}
       executionHostId={executionHostId}
-      newCardStyle={newCardStyle}
+      grouping={grouping}
       roots={roots}
       hostFiltered={roots !== allRoots}
       className={className}
@@ -65,7 +64,7 @@ const getAppStoreState = (): ReturnType<typeof useAppStore.getState> => useAppSt
 function WorktreeCardAgentsGate({
   worktreeId,
   executionHostId,
-  newCardStyle = false,
+  grouping,
   roots,
   hostFiltered,
   className
@@ -73,21 +72,24 @@ function WorktreeCardAgentsGate({
   const display = useWorktreeAgentDisplay()
   const compact = display.agentActivityDisplayMode === 'compact'
   const expansion = useWorktreeAgentExpansionState(worktreeId, executionHostId)
-  const pickingSendTarget = useIsWorktreePickingSendTarget(worktreeId, newCardStyle && compact)
+  const pickingSendTarget = useIsWorktreePickingSendTarget(
+    worktreeId,
+    grouping === 'marks' && compact
+  )
   const foldedInNewStyle =
-    newCardStyle && compact && !pickingSendTarget && !expansion.compactRootListExpanded
+    grouping === 'marks' && compact && !pickingSendTarget && !expansion.compactRootListExpanded
   const rootRef = useRef<HTMLDivElement | null>(null)
   const previousExpanded = useRef(expansion.compactRootListExpanded)
   useLayoutEffect(() => {
     const wasExpanded = previousExpanded.current
     previousExpanded.current = expansion.compactRootListExpanded
-    if (!wasExpanded && expansion.compactRootListExpanded && compact) {
+    if (grouping !== 'none' && !wasExpanded && expansion.compactRootListExpanded && compact) {
       // Defer reveal one frame to avoid synchronous sidebar layout during the opening animation.
       const handle = requestAnimationFrame(() => revealCompactAgentCard(rootRef.current))
       return () => cancelAnimationFrame(handle)
     }
     return undefined
-  }, [compact, expansion.compactRootListExpanded])
+  }, [compact, expansion.compactRootListExpanded, grouping])
   if (foldedInNewStyle) {
     return null
   }
@@ -95,7 +97,7 @@ function WorktreeCardAgentsGate({
     <WorktreeCardAgentsBody
       worktreeId={worktreeId}
       executionHostId={executionHostId}
-      newCardStyle={newCardStyle}
+      grouping={grouping}
       display={display}
       expansion={expansion}
       rootRef={rootRef}
@@ -109,7 +111,7 @@ function WorktreeCardAgentsGate({
 function WorktreeCardAgentsBody({
   worktreeId,
   executionHostId,
-  newCardStyle = false,
+  grouping,
   display,
   expansion,
   rootRef,
@@ -167,7 +169,7 @@ function WorktreeCardAgentsBody({
       now
     ]
   )
-  const summary = !newCardStyle && compact && roots.length > 1 && !targets
+  const summary = grouping === 'summary' && compact && roots.length > 1 && !targets
   return (
     <div
       ref={rootRef}

@@ -37,6 +37,7 @@ export function useWorktreeCardSecondaryDetails({
   showAutomation,
   showCli,
   showBot = true,
+  projectSessions,
   showComment,
   showPorts,
   issueDisplay,
@@ -91,6 +92,7 @@ export function useWorktreeCardSecondaryDetails({
   )
   const canFoldInV2 =
     newCardStyleV2 &&
+    !projectSessions &&
     showInlineAgentList &&
     agentActivityDisplayMode === 'compact' &&
     inlineAgentRows.length > 0

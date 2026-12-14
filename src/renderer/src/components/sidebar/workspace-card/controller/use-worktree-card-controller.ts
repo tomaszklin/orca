@@ -159,6 +159,12 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     showDeleteQuickAction
   })
 
+  const projectSessions =
+    review.pluginNameHidden &&
+    props.hideRepoBadge === true &&
+    !props.inPinnedSection &&
+    !compactLine &&
+    !isWindowMarker
   const secondary = useWorktreeCardSecondaryDetails({
     worktree,
     repo,
@@ -172,6 +178,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     // A line under its bot: the bot's avatar and its worker's CLI mark only repeat the section.
     showCli: showCli && !compactLine,
     showBot: !compactLine,
+    projectSessions,
     showComment,
     showPorts,
     issueDisplay: linked.issueDisplay,
@@ -200,6 +207,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     isActiveSurface: effectiveIsActiveSurface,
     ...foundation,
     ...review,
+    projectSessions,
     ...linked,
     setTitleRenaming,
     detailsHoverControl,

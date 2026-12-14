@@ -365,9 +365,7 @@ export function renderWorktreeSectionHeaderRow(
             </div>
 
             {isPinnedHeader ? null : (
-              <ProjectHeaderActions>
-                {collapseAffordance}
-
+              <ProjectHeaderActions repo={row.repo} collapseAffordance={collapseAffordance}>
                 {isProjectGroupHeader && !row.repo && projectGroupIdForHeader ? (
                   <ProjectGroupHeaderMenu
                     groupId={projectGroupIdForHeader}

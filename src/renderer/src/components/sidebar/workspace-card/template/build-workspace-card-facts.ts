@@ -58,7 +58,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
       kind: card.isFolder ? 'folder' : 'git',
       path: worktree.path,
       branch: card.branch,
-      identity: card.identityDisplay ?? null,
+      identity: (card.projectSessions ? card.pluginSubtitle : card.identityDisplay) ?? null,
       isMain: worktree.isMainWorktree,
       isSparse: worktree.isSparse === true,
       detachedHead: card.detachedHeadDisplay !== null,
@@ -71,7 +71,7 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
         worktree.firstAgentMessageRenameError.length > 0,
       removalError: worktree.removalError || null,
       comment: worktree.comment,
-      nameHidden: card.pluginNameHidden
+      nameHidden: card.projectSessions
     },
     repo: repo ? { id: repo.id, name: repo.displayName, ssh: Boolean(repo.connectionId) } : null,
     host: {

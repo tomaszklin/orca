@@ -1,4 +1,7 @@
 import React from 'react'
+import { usePluginWorkspaceNameHidden } from '@/store/plugins/workspace-decorations/plugin-workspace-subtitles'
+import type { Repo } from '../../../../../../shared/repository/repo-types'
+import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
 import { cn } from '@/lib/class-names'
 
 // Hover actions overlay titles; touch keeps them in flow. Pointer/self-stretch prevent action gutters becoming drag handles.
@@ -13,14 +16,26 @@ export const PROJECT_HEADER_ACTIONS_CLASS_NAME = cn(
 )
 
 export function ProjectHeaderActions({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>): React.JSX.Element {
+  repo,
+  collapseAffordance,
+  children
+}: {
+  repo?: Repo
+  collapseAffordance: React.ReactNode
+  children: React.ReactNode
+}): React.JSX.Element {
+  const nameHidden = usePluginWorkspaceNameHidden(repo ? getRepoMainWorktreeId(repo) : '')
+  const persistentToggle = nameHidden && Boolean(collapseAffordance)
   return (
-    <div
-      data-repo-header-actions=""
-      className={cn(PROJECT_HEADER_ACTIONS_CLASS_NAME, className)}
-      {...props}
-    />
+    <>
+      <div
+        data-repo-header-actions=""
+        className={cn(PROJECT_HEADER_ACTIONS_CLASS_NAME, persistentToggle && 'can-hover:right-8')}
+      >
+        {!persistentToggle && collapseAffordance}
+        {children}
+      </div>
+      {persistentToggle && collapseAffordance}
+    </>
   )
 }

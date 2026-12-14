@@ -28,6 +28,7 @@ export type WorktreeCardSecondaryDetailsInputs = Pick<
     ReviewDetails,
     'prDisplay' | 'linkedGitLabMR' | 'linkedBitbucketPR' | 'linkedAzureDevOpsPR' | 'linkedGiteaPR'
   > & {
+    projectSessions?: boolean
     showStatus: boolean
     showIssue: boolean
     showLinearIssue: boolean

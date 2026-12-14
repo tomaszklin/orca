@@ -16,7 +16,7 @@
     "hostBadge": "vars.hostLabel != null && (!vars.compact || place.showProjectName)",
     "detailsRow": "!vars.v1 || options.detailsRow",
     "metaRow": "!vars.compact && vars.detailsRow",
-    "underProject": "ws.nameHidden && place.hideRepoBadge && !place.inPinnedSection && !place.compactLine && !vars.hasWindowMarker",
+    "underProject": "ws.nameHidden",
     "folderLine": "vars.folder && (ws.identity != null || !vars.underProject)",
     "nameHidden": "vars.underProject && ((vars.metaRow && ws.identity != null) || (options.show.inlineAgents && !vars.compact && agents != null && agents.count > 0))",
     "noSessions": "vars.underProject && !vars.nameHidden",
@@ -30,7 +30,7 @@
     "details": "!vars.hasWindowMarker && ((vars.v2 ? (links.nonReviewCount != null && links.nonReviewCount > 0) : links.count > 0) || (options.show.issue && links.issue) || (options.show.linearIssue && links.linearIssue) || (options.show.jiraIssue && links.jiraIssue) || (!vars.newStyle && !place.compactLine && options.show.pr && review != null) || (options.show.comment && vars.hasComment) || (options.show.automation && provenance.automation) || (options.show.cli && provenance.cli && !place.compactLine) || provenance.bot)",
     "ports": "!vars.hasWindowMarker && options.show.ports && ports.count > 0 && !place.compactLine",
     "indicators": "vars.details || vars.ports",
-    "line2Agents": "vars.v2 && options.show.inlineAgents && options.agentRows == 'compact' && agents != null && agents.count > 0",
+    "line2Agents": "!vars.underProject && vars.v2 && options.show.inlineAgents && options.agentRows == 'compact' && agents != null && agents.count > 0",
     "line2Children": "vars.v2 && lineage.toggleable",
     "line2Lead": "vars.line2Children || vars.line2Agents || vars.identityInMeta || vars.conflict || git.cacheTimerActive",
     "line2Present": "vars.line2Lead || vars.hostBadge",
@@ -38,6 +38,7 @@
     "metaIndicators": "vars.metaRow && vars.indicators && (vars.v2 ? vars.line2Present : vars.classic || vars.metaLead)",
     "titleIndicators": "vars.indicators && !vars.metaIndicators",
     "hasMetaRow": "!vars.hasWindowMarker && (vars.metaRow ? (vars.v2 ? vars.line2Present : vars.metaLead || vars.metaIndicators) : vars.conflict || git.cacheTimerActive)",
+    "showIdentity": "!vars.nameHidden || vars.hasMetaRow",
     "metaRowTrailing": "vars.v2 && vars.hasMetaRow",
     "star": "!vars.hasWindowMarker && vars.compact && ws.isMain && !vars.folder",
     "inlineAgents": "!vars.hasWindowMarker && options.show.inlineAgents && !vars.compact",
@@ -49,7 +50,7 @@
   },
   "frame": {
     "singleLine": "=vars.singleLine",
-    "statusLane": "=vars.v1 && !vars.nameHidden && (options.show.status || vars.hasWindowMarker)"
+    "statusLane": "=vars.v1 && !vars.underProject && (options.show.status || vars.hasWindowMarker)"
   },
   "defs": {
     "IdentityBlock": {
@@ -171,7 +172,8 @@
                           "props": { "hasHoverDetails": "=vars.hoverDetails && !ws.isRenaming" }
                         },
                         {
-                          "el": "TitleStatus"
+                          "el": "TitleStatus",
+                          "when": "!vars.noSessions"
                         }
                       ]
                     }
@@ -297,7 +299,7 @@
     "children": [
       {
         "el": "StatusLane",
-        "when": "!vars.v2 && !vars.nameHidden && (options.show.status || vars.hasWindowMarker)",
+        "when": "!vars.v2 && !vars.underProject && (options.show.status || vars.hasWindowMarker)",
         "props": { "unreadAction": "=!place.affiliateList && !vars.newStyle" }
       },
       {
@@ -311,7 +313,7 @@
         "children": [
           {
             "el": "DetailsHover",
-            "when": "vars.hoverDetails",
+            "when": "vars.hoverDetails && vars.showIdentity",
             "props": {
               "branchName": "=vars.hoverBranch",
               "workspaceTitle": "=vars.hoverTitle",
@@ -319,7 +321,7 @@
             },
             "children": [{ "el": "IdentityBlock" }]
           },
-          { "el": "IdentityBlock", "when": "!vars.hoverDetails" },
+          { "el": "IdentityBlock", "when": "!vars.hoverDetails && vars.showIdentity" },
           {
             "el": "RemoteBranchConflict",
             "when": "!vars.hasWindowMarker && git.remoteBranchConflict != null"
@@ -335,7 +337,9 @@
           {
             "el": "Agents",
             "when": "vars.inlineAgents",
-            "props": { "tight": "=!(vars.hasMetaRow || git.remoteBranchConflict != null)" }
+            "props": {
+              "tight": "=!vars.underProject && !(vars.hasMetaRow || git.remoteBranchConflict != null)"
+            }
           },
           {
             "el": "ChildToggle",

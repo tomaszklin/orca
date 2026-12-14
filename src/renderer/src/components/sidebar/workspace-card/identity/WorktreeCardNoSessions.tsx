@@ -4,8 +4,9 @@ import { useTranslate } from '@/i18n/use-translate'
 export function WorktreeCardNoSessions(): React.JSX.Element {
   const t = useTranslate()
   return (
-    <span className="min-w-0 truncate text-[13px] leading-5 text-muted-foreground">
-      {t('orcanext.workspaceCard.noSessions', 'No sessions')}
+    <span className="ms-1 flex h-6 min-w-0 items-center gap-2 px-1 text-xs text-muted-foreground">
+      <span className="size-2 shrink-0 rounded-full bg-muted-foreground/50" />
+      <span className="truncate">{t('orcanext.workspaceCard.noSessions', 'No sessions')}</span>
     </span>
   )
 }

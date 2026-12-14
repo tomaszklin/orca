@@ -3317,7 +3317,9 @@ html.native-shell .app-layout {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--sidebar-ring) 18%, transparent);
 }
 
-/* Family paint owns the surface in both themes, including secondary occurrences. */
+/* Selection belongs to the focused project session or to the entire lineage family. */
+[data-worktree-card-surface][data-project-sessions][data-worktree-card-active],
+.dark [data-worktree-card-surface][data-project-sessions][data-worktree-card-active],
 .worktree-sidebar-family-root [data-worktree-card-surface][data-worktree-card-active],
 .dark .worktree-sidebar-family-root [data-worktree-card-surface][data-worktree-card-active] {
   background: transparent;

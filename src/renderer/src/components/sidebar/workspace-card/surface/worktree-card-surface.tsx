@@ -87,14 +87,13 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       className={cn(
         WORKTREE_CARD_SURFACE_CLASS_NAME,
         'flex flex-col',
-        // A bot's line is as tall as its chat's row.
-        titleOnlyCard
-          ? card.compactLine
-            ? 'py-px'
-            : 'py-2'
-          : newCardStyleV2
-            ? 'py-1.5'
-            : 'pt-1.25 pb-1.5',
+        card.projectSessions || (titleOnlyCard && card.compactLine)
+          ? 'py-px'
+          : titleOnlyCard
+            ? 'py-2'
+            : newCardStyleV2
+              ? 'py-1.5'
+              : 'pt-1.25 pb-1.5',
         newCardStyleV2 && !frame.statusLane && 'pr-2',
         flushSurface && 'w-[calc(100%-0.25rem)]',
         // Navigation updates the live attribute before React; it must own the complete active style.
@@ -102,7 +101,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
           ? 'border-worktree-sidebar-foreground/40 bg-worktree-sidebar-accent text-worktree-sidebar-accent-foreground ring-1 ring-inset ring-worktree-sidebar-ring/60'
           : isWindowMarker
             ? WINDOW_MARKER_ROW_SURFACE_CLASS_NAME
-            : !isActiveSurface && 'worktree-sidebar-card-hover',
+            : !card.projectSessions && !isActiveSurface && 'worktree-sidebar-card-hover',
         isActiveSurface && isMultiSelected && 'ring-1 ring-worktree-sidebar-ring/35',
         revealHighlight && [
           'scroll-to-current-workspace-reveal-highlight',
@@ -114,6 +113,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
         isRuntimeDisconnected && !isDeleting && !isWindowMarker && 'opacity-60'
       )}
       data-worktree-card-surface="true"
+      data-project-sessions={card.projectSessions || undefined}
       data-worktree-card-marker={isWindowMarker ? 'true' : undefined}
       data-worktree-owner-window={windowMarkerOwnerKey ?? undefined}
       data-worktree-card-v2={newCardStyleV2 ? '' : undefined}
