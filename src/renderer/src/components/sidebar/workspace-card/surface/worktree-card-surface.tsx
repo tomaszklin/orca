@@ -87,9 +87,9 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       className={cn(
         WORKTREE_CARD_SURFACE_CLASS_NAME,
         'flex flex-col',
-        // Reclaim part of the virtual list's gap around a project's session list.
+        // Keep sessions close to their header while preserving the gap before the next project.
         card.mainProjectSessions && !card.lineageChildCount
-          ? '-my-1'
+          ? '-mt-1'
           : card.projectSessions || (titleOnlyCard && card.compactLine)
             ? 'py-px'
             : titleOnlyCard
