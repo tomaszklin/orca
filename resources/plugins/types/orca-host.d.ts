@@ -148,9 +148,9 @@ declare module 'orca/host' {
       result: { ok: true }
       surfaces: "worker"
     }
-    /** Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled. Since host API 1.11. */
+    /** Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. `title` also replaces the name on the card, unless the person named the workspace themselves. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled. Since host API 1.11. */
     "workspace.decorate": {
-      params: { workspaceId: string; subtitle: string | null }
+      params: { workspaceId: string; subtitle: string | null; title?: string | null }
       result: { ok: true }
       surfaces: "worker"
     }
