@@ -16,9 +16,10 @@
     "hostBadge": "vars.hostLabel != null && (!vars.compact || place.showProjectName)",
     "detailsRow": "!vars.v1 || options.detailsRow",
     "metaRow": "!vars.compact && vars.detailsRow",
+    "nameHidden": "ws.nameHidden && place.hideRepoBadge && !place.inPinnedSection && !place.compactLine && !vars.hasWindowMarker && vars.metaRow && ws.identity != null",
     "detachedInMeta": "vars.metaRow && !vars.newStyle && !vars.folder && ws.detachedHead",
     "branch": "!vars.folder && len(ws.branch) > 0 && !vars.newStyle && (!vars.compact || ws.branch != ws.name)",
-    "identityInMeta": "vars.newStyle && vars.metaRow && options.show.branch && ws.identity != null",
+    "identityInMeta": "vars.newStyle && vars.metaRow && (options.show.branch || vars.nameHidden) && ws.identity != null",
     "folderInMeta": "vars.v1 ? vars.metaRow && options.show.branch && vars.folder && ws.identity != null : !vars.v2 && vars.folder",
     "conflict": "git.conflictOperation == 'cherry-pick'",
     "hasComment": "len(trim(ws.comment)) > 0",
@@ -45,7 +46,7 @@
   },
   "frame": {
     "singleLine": "=vars.singleLine",
-    "statusLane": "=vars.v1 && (options.show.status || vars.hasWindowMarker)"
+    "statusLane": "=vars.v1 && !vars.nameHidden && (options.show.status || vars.hasWindowMarker)"
   },
   "defs": {
     "IdentityBlock": {
@@ -54,6 +55,7 @@
       "children": [
         {
           "el": "Row",
+          "when": "!vars.nameHidden",
           "props": { "align": "center", "justify": "between", "gap": "lg", "anchor": true },
           "children": [
             {
@@ -290,7 +292,7 @@
     "children": [
       {
         "el": "StatusLane",
-        "when": "!vars.v2 && (options.show.status || vars.hasWindowMarker)",
+        "when": "!vars.v2 && !vars.nameHidden && (options.show.status || vars.hasWindowMarker)",
         "props": { "unreadAction": "=!place.affiliateList && !vars.newStyle" }
       },
       {

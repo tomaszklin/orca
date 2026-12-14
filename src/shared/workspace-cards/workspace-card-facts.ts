@@ -47,6 +47,8 @@ export type WorkspaceCardFacts = {
     hasRenameError: boolean
     removalError: string | null
     comment: string
+    /** OrcaNext: a plugin hides the name where the project row above already shows it. */
+    nameHidden: boolean
   }
   repo: { id: string; name: string; ssh: boolean } | null
   host: {

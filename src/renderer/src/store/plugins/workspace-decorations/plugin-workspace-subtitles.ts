@@ -1,9 +1,12 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import type { PluginStatusBarOverrides } from '../../../../../shared/plugins/contributions/plugin-status-bar-state'
+import type {
+  PluginWorkspaceDecoration,
+  PluginWorkspaceDecorations
+} from '../../../../../shared/plugins/contributions/plugin-status-bar-state'
 
 /** OrcaNext fork: mirrors main's snapshot of `workspace.decorate` lines (plugin key → workspace id). */
-const usePluginWorkspaceSubtitleStore = create<{ overrides: PluginStatusBarOverrides }>(() => ({
+const usePluginWorkspaceSubtitleStore = create<{ overrides: PluginWorkspaceDecorations }>(() => ({
   overrides: {}
 }))
 
@@ -25,18 +28,18 @@ function watchPluginWorkspaceSubtitles(): void {
     .catch(() => undefined)
 }
 
-/** The line a plugin set under this workspace's name (`text`), or the card title it set with it
- *  (`tooltip`), if any. Main drops disabled plugins' lines. */
-function usePluginWorkspaceDecoration(
+/** The line a plugin set under this workspace's name (`text`), or whether it hides that name, if it
+ *  decorates the card. Main drops disabled plugins' decorations. */
+function usePluginWorkspaceDecoration<K extends 'text' | 'hideName'>(
   workspaceId: string,
-  field: 'text' | 'tooltip'
-): string | undefined {
+  field: K
+): PluginWorkspaceDecoration[K] {
   useEffect(watchPluginWorkspaceSubtitles, [])
   return usePluginWorkspaceSubtitleStore((state) => {
     for (const items of Object.values(state.overrides)) {
       const item = items[workspaceId]
       if (item && item.visible !== false && item.text) {
-        return item[field] || undefined
+        return item[field]
       }
     }
     return undefined
@@ -44,7 +47,7 @@ function usePluginWorkspaceDecoration(
 }
 
 export const usePluginWorkspaceSubtitle = (workspaceId: string): string | undefined =>
-  usePluginWorkspaceDecoration(workspaceId, 'text')
+  usePluginWorkspaceDecoration(workspaceId, 'text') || undefined
 
-export const usePluginWorkspaceTitle = (workspaceId: string): string | undefined =>
-  usePluginWorkspaceDecoration(workspaceId, 'tooltip')
+export const usePluginWorkspaceNameHidden = (workspaceId: string): boolean =>
+  usePluginWorkspaceDecoration(workspaceId, 'hideName') === true

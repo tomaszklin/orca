@@ -6,6 +6,7 @@ import type {
 } from '../../shared/plugins/catalog/plugin-kill-list'
 import type { PluginDesktopFrameServices } from './workers/host-api/plugin-host-method-bindings'
 import type { PluginStatusBarState } from './status-bar/plugin-status-bar-state'
+import type { PluginWorkspaceDecoration } from '../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginAppearanceService } from './appearance/plugin-appearance-service'
 import type { PluginEditorTypographySource } from './appearance/plugin-editor-typography'
 
@@ -34,7 +35,7 @@ export type PluginServiceOptions = {
   /** Desktop main only: what `statusBar.update` writes for the windows' status bars. */
   statusBar?: PluginStatusBarState
   /** OrcaNext fork, desktop main only: what `workspace.decorate` writes for the sidebar's cards. */
-  workspaceDecorations?: PluginStatusBarState
+  workspaceDecorations?: PluginStatusBarState<PluginWorkspaceDecoration>
   appearance?: PluginAppearanceService
   /** What `editor.readTypography` answers; absent where no profile settings are loaded. */
   editorTypography?: PluginEditorTypographySource

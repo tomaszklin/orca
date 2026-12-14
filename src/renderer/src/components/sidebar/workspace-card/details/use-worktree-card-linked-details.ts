@@ -12,7 +12,6 @@ import { useWorkspaceDeleteModifierPressed } from '../../workspace-actions/delet
 import type { WorktreeCardProps } from '../controller/worktree-card-model'
 import type { useWorktreeCardFoundation } from '../controller/use-worktree-card-foundation'
 import type { useWorktreeCardReviewDetails } from './use-worktree-card-review-details'
-import { usePluginWorkspaceTitle } from '@/store/plugins/workspace-decorations/plugin-workspace-subtitles'
 
 type Foundation = ReturnType<typeof useWorktreeCardFoundation>
 type ReviewDetails = ReturnType<typeof useWorktreeCardReviewDetails>
@@ -107,23 +106,18 @@ export function useWorktreeCardLinkedDetails({
         }
     : null
   const jiraIssueDisplay = getWorktreeCardJiraIssueDisplay(worktree)
-  const pluginTitle = usePluginWorkspaceTitle(worktree.id)
-  // OrcaNext: a plugin's card title (Perforce's stream) stands in for a name the person did not choose.
-  const visibleCardTitle =
-    pluginTitle && worktree.displayNameMode !== 'fixed'
-      ? pluginTitle
-      : newCardStyle
-        ? getWorktreeCardTitleDisplay({
-            storedDisplayName: worktree.displayName,
-            displayNameMode: worktree.displayNameMode,
-            branchName: branch,
-            // Fetched titles only: display fallbacks hold localized loading/unavailable placeholders.
-            linearIssueTitle: linearIssue?.title,
-            jiraIssueTitle: jiraIssueDisplay?.title,
-            issueTitle: issue?.title,
-            reviewTitle: prDisplay?.title
-          })
-        : coerceWorktreeCardVisibleTitle(worktree.displayName)
+  const visibleCardTitle = newCardStyle
+    ? getWorktreeCardTitleDisplay({
+        storedDisplayName: worktree.displayName,
+        displayNameMode: worktree.displayNameMode,
+        branchName: branch,
+        // Fetched titles only: display fallbacks hold localized loading/unavailable placeholders.
+        linearIssueTitle: linearIssue?.title,
+        jiraIssueTitle: jiraIssueDisplay?.title,
+        issueTitle: issue?.title,
+        reviewTitle: prDisplay?.title
+      })
+    : coerceWorktreeCardVisibleTitle(worktree.displayName)
   const isDeleting = deleteState?.isDeleting ?? false
   const isQueuedForDeletion = deleteState?.phase === 'queued'
   const deleteLabel = isDeleting

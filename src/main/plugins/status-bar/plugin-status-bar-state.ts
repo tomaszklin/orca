@@ -1,5 +1,5 @@
 import type { PluginStatusBarItemPatch } from '../../../shared/plugins/contributions/plugin-status-bar-item-contribution'
-import type { PluginStatusBarOverrides } from '../../../shared/plugins/contributions/plugin-status-bar-state'
+import type { PluginOverrides } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 
 /** Which install of a plugin set the changes: a new folder, manifest (an update) or dev code
  *  edit (a worker restart) starts over. */
@@ -11,18 +11,14 @@ export function pluginStatusBarRevision(plugin: {
   return `${plugin.rootDir}\0${JSON.stringify(plugin.manifest)}\0${plugin.devRevision ?? ''}`
 }
 
-/** What workers set on their status bar items, layered over the manifest's values. Session-only. */
-export class PluginStatusBarState {
-  private overrides: PluginStatusBarOverrides = {}
+/** What workers set on their status bar items (or, OrcaNext, on workspace cards), layered over
+ *  the manifest's values. Session-only. */
+export class PluginStatusBarState<P extends object = PluginStatusBarItemPatch> {
+  private overrides: PluginOverrides<P> = {}
   private readonly revisions = new Map<string, string>()
-  private readonly listeners = new Set<(overrides: PluginStatusBarOverrides) => void>()
+  private readonly listeners = new Set<(overrides: PluginOverrides<P>) => void>()
 
-  update(
-    pluginKey: string,
-    revision: string,
-    itemId: string,
-    patch: PluginStatusBarItemPatch
-  ): void {
+  update(pluginKey: string, revision: string, itemId: string, patch: P): void {
     const items = this.revisions.get(pluginKey) === revision ? this.overrides[pluginKey] : {}
     this.revisions.set(pluginKey, revision)
     const merged = { ...items?.[itemId], ...patch }
@@ -47,11 +43,11 @@ export class PluginStatusBarState {
     this.emit()
   }
 
-  snapshot(): PluginStatusBarOverrides {
+  snapshot(): PluginOverrides<P> {
     return this.overrides
   }
 
-  onChanged(listener: (overrides: PluginStatusBarOverrides) => void): () => void {
+  onChanged(listener: (overrides: PluginOverrides<P>) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
   }

@@ -202,11 +202,11 @@ function publish() {
   }
 }
 
-/** The card: the stream as its title, `CL 12249 → 12345 · 9 open` under it (→ the newest CL when
- *  behind). The title replaces the folder name, which the project row above already shows. */
+/** The card: `CL 12249 → 12345 · 9 open` (→ the newest CL when behind) in place of its name, which
+ *  the project row above already shows. */
 function card(read) {
   if (read.error) {
-    return { subtitle: `P4: ${read.error}`.slice(0, 200), title: null }
+    return { subtitle: `P4: ${read.error}`.slice(0, 200), hideName: true }
   }
   const { have, latest } = read.sync
   const synced =
@@ -217,7 +217,7 @@ function card(read) {
         : `CL ${have}`
   return {
     subtitle: [synced, read.files > 0 ? `${read.files} open` : null].filter(Boolean).join(' · '),
-    title: (read.stream ?? read.client).slice(0, 200)
+    hideName: true
   }
 }
 

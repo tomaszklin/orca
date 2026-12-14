@@ -2,6 +2,7 @@ import { PLUGIN_WORKSPACE_TERMINAL_LIMIT } from '../../../../shared/plugins/work
 import type { PluginHostServices, PluginDesktopFrameServices } from './plugin-host-method-bindings'
 import type { PluginPanelBridgeServices } from './plugin-host-panel-method-bindings'
 import type { PluginStatusBarState } from '../../status-bar/plugin-status-bar-state'
+import type { PluginWorkspaceDecoration } from '../../../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginRuntimeRpc } from './plugin-host-runtime-call'
 import type { PluginHostRendererActions } from '../../view/plugin-host-renderer-actions'
 import {
@@ -60,7 +61,7 @@ export function bindPluginHostServices(input: {
   /** The calling plugin's `contributes.settings`: defaults and value checks. */
   declaredSettings?: readonly PluginSettingContribution[]
   statusBar?: PluginStatusBarState | null
-  workspaceDecorations?: PluginStatusBarState | null
+  workspaceDecorations?: PluginStatusBarState<PluginWorkspaceDecoration> | null
   appearance?: PluginAppearanceService | null
   editorTypography?: PluginEditorTypographySource | null
   /** Ids of the calling plugin's `contributes.statusBarItems`, and its install's revision. */
@@ -166,21 +167,18 @@ function statusBarServices(
   }
 }
 
-/** OrcaNext fork: a subtitle is a status bar override keyed by workspace id, its text the line and
- *  its tooltip the card title. */
+/** OrcaNext fork: a card's decoration, kept like a status bar override but keyed by workspace id. */
 function workspaceDecorationServices(
-  state: PluginStatusBarState,
+  state: PluginStatusBarState<PluginWorkspaceDecoration>,
   revision = ''
 ): NonNullable<PluginHostServices['workspaceDecorations']> {
   return {
-    update: (pluginKey, workspaceId, subtitle, title) =>
+    update: (pluginKey, workspaceId, subtitle, hideName) =>
       state.update(
         pluginKey,
         revision,
         workspaceId,
-        subtitle === null
-          ? { visible: false }
-          : { text: subtitle, tooltip: title ?? undefined, visible: true }
+        subtitle === null ? { visible: false } : { text: subtitle, hideName, visible: true }
       )
   }
 }

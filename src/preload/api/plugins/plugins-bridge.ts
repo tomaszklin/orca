@@ -10,7 +10,8 @@ import type { PluginChangeEvent } from '../../../shared/plugins/events/plugin-ch
 import {
   PLUGIN_STATUS_BAR_CHANGED_CHANNEL,
   PLUGIN_WORKSPACE_DECORATIONS_CHANGED_CHANNEL,
-  type PluginStatusBarOverrides
+  type PluginStatusBarOverrides,
+  type PluginWorkspaceDecorations
 } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import {
   PLUGIN_OPEN_HTTP_LINK_CHANNEL,
@@ -135,7 +136,7 @@ export const pluginsApi = {
   statusBarState: () => ipcRenderer.invoke('plugins:statusBarState'),
   workspaceDecorations: () => ipcRenderer.invoke('plugins:workspaceDecorations'),
   onWorkspaceDecorationsChanged: (callback): (() => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, overrides: PluginStatusBarOverrides) =>
+    const listener = (_event: Electron.IpcRendererEvent, overrides: PluginWorkspaceDecorations) =>
       callback(overrides)
     ipcRenderer.on(PLUGIN_WORKSPACE_DECORATIONS_CHANGED_CHANNEL, listener)
     return () => {

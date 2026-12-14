@@ -70,7 +70,8 @@ export function buildWorkspaceCardFacts(card: WorktreeCardController): Workspace
         typeof worktree.firstAgentMessageRenameError === 'string' &&
         worktree.firstAgentMessageRenameError.length > 0,
       removalError: worktree.removalError || null,
-      comment: worktree.comment
+      comment: worktree.comment,
+      nameHidden: card.pluginNameHidden
     },
     repo: repo ? { id: repo.id, name: repo.displayName, ssh: Boolean(repo.connectionId) } : null,
     host: {

@@ -43,7 +43,10 @@ import type { PluginCatalogRelease } from '../../../shared/plugins/catalog/plugi
 import type { PluginGitSourceResolution } from '../../../shared/plugins/installation/plugin-git-resolution'
 
 import type { PluginHostListEntry } from '../../../shared/plugins/plugin-list-entry'
-import type { PluginStatusBarOverrides } from '../../../shared/plugins/contributions/plugin-status-bar-state'
+import type {
+  PluginStatusBarOverrides,
+  PluginWorkspaceDecorations
+} from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginDeclaredSettingsSnapshot } from '../../../shared/plugins/contributions/plugin-settings-values'
 import type { PluginJsonValue } from '../../../shared/plugins/workers/plugin-host-api-storage-schemas'
 
@@ -288,9 +291,9 @@ export type PluginsApi = {
   }) => Promise<EditorSaveHookDecision>
   onStatusBarChanged?: (callback: (overrides: PluginStatusBarOverrides) => void) => () => void
   /** OrcaNext fork: what workers set with `workspace.decorate`, by plugin key then workspace id. */
-  workspaceDecorations?: () => Promise<PluginStatusBarOverrides>
+  workspaceDecorations?: () => Promise<PluginWorkspaceDecorations>
   onWorkspaceDecorationsChanged?: (
-    callback: (overrides: PluginStatusBarOverrides) => void
+    callback: (overrides: PluginWorkspaceDecorations) => void
   ) => () => void
 }
 
