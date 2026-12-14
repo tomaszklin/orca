@@ -41,14 +41,15 @@ declare module 'orca' {
 type Pick = 'hold' | 'closed' | 'dropped'
 const PICKS: Pick[] = ['hold', 'closed', 'dropped']
 // The Claude band's marks: colour emoji, so they keep their colour in a chat's name too.
-const STATUS: Record<string, { label: string; tone: Tone; mark: string }> = {
-  working: { label: 'Working', tone: 'accent', mark: '⚡' },
-  blocked: { label: 'Waiting', tone: 'danger', mark: '❓' },
-  waiting: { label: 'Waiting', tone: 'danger', mark: '❓' },
-  done: { label: 'Ready', tone: 'success', mark: '🟢' },
-  hold: { label: 'Hold', tone: 'warning', mark: '⏸️' },
-  closed: { label: 'Closed', tone: 'neutral', mark: '⚫' },
-  dropped: { label: 'Dropped', tone: 'neutral', mark: '⛔' }
+// The emoji carries the colour, so the badge stays neutral (a toned badge adds its own dot).
+const STATUS: Record<string, { label: string; mark: string }> = {
+  working: { label: 'Working', mark: '⚡' },
+  blocked: { label: 'Waiting', mark: '❓' },
+  waiting: { label: 'Waiting', mark: '❓' },
+  done: { label: 'Ready', mark: '🟢' },
+  hold: { label: 'Hold', mark: '⏸️' },
+  closed: { label: 'Closed', mark: '⚫' },
+  dropped: { label: 'Dropped', mark: '⛔' }
 }
 // Same levels as the Claude band: yellow from 70%, red from 90%.
 const WARN = 70
@@ -120,7 +121,6 @@ function StatusPicker({ agentStatus, picked }: { agentStatus: string; picked: Pi
     <Select
       label="Session status"
       appearance="badge"
-      tone={STATUS[picked ?? agentStatus].tone}
       value={picked ?? 'agent'}
       options={[
         { value: 'agent', label: labelOf(agentStatus) },
