@@ -1,4 +1,4 @@
-import { Moon } from 'lucide-react'
+import { CirclePause } from 'lucide-react'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store/index'
@@ -17,7 +17,7 @@ export function useChatOnHold(sessionId: string | undefined): boolean {
   )
 }
 
-/** OrcaNext: an on-hold chat's glyph, in the place and size of AgentStateDot; the workspace Sleep moon. */
+/** OrcaNext: an on-hold chat's glyph, a blue pause in the place and size of AgentStateDot. */
 export function ChatOnHoldIcon({
   size = 'sm',
   tooltipSide
@@ -36,8 +36,8 @@ export function ChatOnHoldIcon({
         )}
         aria-label={label}
       >
-        <Moon
-          className={cn('text-muted-foreground', size === 'md' ? 'size-3' : 'size-2.5')}
+        <CirclePause
+          className={cn('text-blue-500', size === 'md' ? 'size-3' : 'size-2.5')}
           aria-hidden="true"
         />
       </span>
