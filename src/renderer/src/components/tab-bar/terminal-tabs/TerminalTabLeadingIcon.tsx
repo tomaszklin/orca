@@ -92,8 +92,10 @@ export function TerminalTabLeadingIcon({
     )
   }
 
-  // Live and error states show a dot beside identity; seen done and idle show only the identity icon.
-  const dotState = terminalTabActivityToAgentDotState(activityStatus)
+  // OrcaNext: agent tabs always show a state dot like their sidebar row, seen done and idle included.
+  const dotState =
+    terminalTabActivityToAgentDotState(activityStatus) ??
+    (identityIcon ? (activityStatus === 'done' ? 'done' : 'idle') : null)
   if (dotState) {
     return (
       <span
