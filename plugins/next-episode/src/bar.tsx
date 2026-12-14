@@ -67,16 +67,23 @@ let chat: ReadonlyAtom<Chat | null> | null = null
 let pick: Atom<Pick | null> = atom<Pick | null>(null)
 let lastAgentStatus: Chat['status'] | undefined
 let idleSince = 0
-// Orca keeps the agent's own state on the tab; the name carries only your pick.
+// A pick's mark goes into the chat's name over its state's.
 let setChatMark: (mark: string | null) => void = () => undefined
 
 export function setup(ctx: {
   chat?: ReadonlyAtom<Chat | null>
   setChatMark?: (mark: string | null) => void
+  setChatStatusMarks?: (marks: { working?: string; waiting?: string; done?: string }) => void
   subscriptions: { dispose(): void }[]
 }) {
   chat = ctx.chat ?? null
   setChatMark = ctx.setChatMark ?? setChatMark
+  // Every chat's name carries its agent's state (the Claude band's marks); a pick goes over it.
+  ctx.setChatStatusMarks?.({
+    working: STATUS.working.mark,
+    waiting: STATUS.waiting.mark,
+    done: STATUS.done.mark
+  })
   const sessionId = chat ? read(chat)?.sessionId : undefined
   if (sessionId) {
     pick = atom<Pick | null>(`status:${sessionId}`, null, { persist: 'plugin' })
@@ -144,7 +151,8 @@ export default function Bar() {
   const agentStatus = current?.status ?? 'done'
   const picked = read(pick)
   setChatMark(picked ? STATUS[picked].mark : null)
-  const percent = current?.context?.percentage
+  const percentage = current?.context?.percentage
+  const percent = percentage === undefined ? undefined : Math.round(percentage)
   return (
     <Row justify="between" gap="sm">
       <Row gap="md" align="center">
@@ -159,7 +167,7 @@ export default function Bar() {
               />
             </Box>
             <Text size="xs" tone={contextTone(percent)}>
-              {`${current?.context?.estimated ? '~' : ''}${percent}%`}
+              {`${percent}%`}
             </Text>
           </Row>
         )}
