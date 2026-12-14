@@ -12,18 +12,22 @@ export type NativeChatContextUsageSummary = {
   rows: readonly { name: string; tokens: number; percentage: number; deferred?: true }[]
 }
 
+/** Past this the window is filling up, so the ring turns yellow as a heads-up. */
+const WARNING_PERCENTAGE = 75
 /** Past this the window is nearly spent, so the ring turns red to say so. */
 const CRITICAL_PERCENTAGE = 90
 
-/** What a ring draws: its fill clamped to 0-100, the red state, and the token counts as shown. */
+/** What a ring draws: its fill clamped to 0-100, the yellow and red states, and the token counts as shown. */
 export function contextUsageRingReadout(usage: NativeChatContextUsageSummary): {
   filled: number
+  warning: boolean
   critical: boolean
   /** Null when the provider states only a percentage. */
   tokens: { used: string; window: string } | null
 } {
   return {
     filled: Math.min(Math.max(usage.percentage, 0), 100),
+    warning: usage.percentage >= WARNING_PERCENTAGE,
     critical: usage.percentage >= CRITICAL_PERCENTAGE,
     tokens:
       usage.usedTokens === null || usage.windowTokens === null

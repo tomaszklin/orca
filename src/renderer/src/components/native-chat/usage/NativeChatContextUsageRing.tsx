@@ -99,7 +99,7 @@ export function NativeChatContextUsageRing({
   usage: NativeChatContextUsageSummary
 }): React.JSX.Element {
   const t = useTranslate()
-  const { filled, critical, tokens } = contextUsageRingReadout(usage)
+  const { filled, warning, critical, tokens } = contextUsageRingReadout(usage)
   const percent = String(Math.round(usage.percentage * 10) / 10)
   const label = tokens
     ? t(
@@ -140,7 +140,7 @@ export function NativeChatContextUsageRing({
             data-native-chat-context-usage-estimated={usage.estimated ? 'true' : undefined}
             className={cn(
               'flex size-7 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:size-11',
-              critical && 'text-destructive'
+              critical ? 'text-destructive' : warning && 'text-status-warning-text'
             )}
             // A read-only readout: clicking it must not pull focus out of the composer.
             onMouseDown={(event) => event.preventDefault()}
