@@ -16,11 +16,13 @@
     "hostBadge": "vars.hostLabel != null && (!vars.compact || place.showProjectName)",
     "detailsRow": "!vars.v1 || options.detailsRow",
     "metaRow": "!vars.compact && vars.detailsRow",
-    "nameHidden": "ws.nameHidden && place.hideRepoBadge && !place.inPinnedSection && !place.compactLine && !vars.hasWindowMarker && vars.metaRow && ws.identity != null",
+    "underProject": "ws.nameHidden && place.hideRepoBadge && !place.inPinnedSection && !place.compactLine && !vars.hasWindowMarker",
+    "folderLine": "vars.folder && (ws.identity != null || !vars.underProject)",
+    "nameHidden": "vars.underProject && ((vars.metaRow && ws.identity != null) || (options.show.inlineAgents && !vars.compact && agents != null && agents.count > 0))",
     "detachedInMeta": "vars.metaRow && !vars.newStyle && !vars.folder && ws.detachedHead",
     "branch": "!vars.folder && len(ws.branch) > 0 && !vars.newStyle && (!vars.compact || ws.branch != ws.name)",
     "identityInMeta": "vars.newStyle && vars.metaRow && (options.show.branch || vars.nameHidden) && ws.identity != null",
-    "folderInMeta": "vars.v1 ? vars.metaRow && options.show.branch && vars.folder && ws.identity != null : !vars.v2 && vars.folder",
+    "folderInMeta": "vars.v1 ? vars.metaRow && options.show.branch && vars.folder && ws.identity != null : !vars.v2 && vars.folderLine",
     "conflict": "git.conflictOperation == 'cherry-pick'",
     "hasComment": "len(trim(ws.comment)) > 0",
     "titlePr": "!vars.hasWindowMarker && vars.v2 && options.show.pr && (review != null || links.hasReview == true || (links.nonReviewCount != null && links.count > links.nonReviewCount))",
@@ -230,7 +232,7 @@
                 },
                 {
                   "el": "FolderPath",
-                  "when": "!vars.identityInMeta && vars.folder && !vars.newStyle"
+                  "when": "!vars.identityInMeta && vars.folderLine && !vars.newStyle"
                 },
                 {
                   "el": "Branch",

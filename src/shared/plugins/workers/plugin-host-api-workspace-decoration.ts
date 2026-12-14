@@ -16,7 +16,8 @@ const workspaceDecorateParams = lazyZodSchema(() =>
   z.strictObject({
     workspaceId: pluginWorkspaceIdSchema,
     subtitle: z.string().max(PLUGIN_WORKSPACE_SUBTITLE_MAX_LENGTH).nullable(),
-    /** Hides the name on the card while it sits under its project's row, which shows that name. */
+    /** Hides the name on the card while it sits under its project's row, which shows that name,
+     *  and the card has a line or agent rows to show instead. */
     hideName: z.boolean().optional()
   })
 )
@@ -40,7 +41,7 @@ const editorOpenDiffResult = lazyZodSchema(() => z.object({ opened: z.literal(tr
 export const PLUGIN_WORKSPACE_DECORATION_API = {
   'workspace.decorate': spec({
     summary:
-      "Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. `hideName: true` also hides the workspace's name on its card while the card sits under its project's row, which already shows that name (a folder project's only workspace). Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled.",
+      "Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path. `hideName: true` hides the workspace's name on its card while the card sits under its project's row, which already shows that name (a folder project's only workspace), and the card has that line or agent rows to show. `subtitle: null` without `hideName` gives the card back to Orca. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled.",
     since: 11,
     scope: 'any-workspace',
     capability: 'workspace:write',

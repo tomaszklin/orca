@@ -178,7 +178,9 @@ function workspaceDecorationServices(
         pluginKey,
         revision,
         workspaceId,
-        subtitle === null ? { visible: false } : { text: subtitle, hideName, visible: true }
+        subtitle === null && !hideName
+          ? { visible: false }
+          : { text: subtitle ?? undefined, hideName, visible: true }
       )
   }
 }

@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "perforce",
   "name": "Perforce",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Perforce for projects whose folder holds a .p4config: the workspace, its stream and sync state, and the files opened in each changelist, in Source Control, with Orca's diff of each file.",
   "engines": {
     "orca": ">=1.4.309"

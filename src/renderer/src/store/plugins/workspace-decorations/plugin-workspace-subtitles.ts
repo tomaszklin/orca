@@ -38,7 +38,7 @@ function usePluginWorkspaceDecoration<K extends 'text' | 'hideName'>(
   return usePluginWorkspaceSubtitleStore((state) => {
     for (const items of Object.values(state.overrides)) {
       const item = items[workspaceId]
-      if (item && item.visible !== false && item.text) {
+      if (item && item.visible !== false && (item.text || item.hideName)) {
         return item[field]
       }
     }

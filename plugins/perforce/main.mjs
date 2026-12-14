@@ -202,23 +202,13 @@ function publish() {
   }
 }
 
-/** The card: `CL 12249 → 12345 · 9 open` (→ the newest CL when behind) in place of its name, which
- *  the project row above already shows. */
+/** The card: no name, which the project row above already shows, so only its agents; a P4 error as
+ *  its line. With neither, Orca keeps the name so the card can still be clicked. */
 function card(read) {
   if (read.error) {
     return { subtitle: `P4: ${read.error}`.slice(0, 200), hideName: true }
   }
-  const { have, latest } = read.sync
-  const synced =
-    have === null
-      ? 'nothing synced'
-      : latest !== null && latest > have
-        ? `CL ${have} → ${latest}`
-        : `CL ${have}`
-  return {
-    subtitle: [synced, read.files > 0 ? `${read.files} open` : null].filter(Boolean).join(' · '),
-    hideName: true
-  }
+  return { subtitle: null, hideName: true }
 }
 
 /** `workspace.decorate` is an OrcaNext fork method: other Orca builds keep their own card line. */
