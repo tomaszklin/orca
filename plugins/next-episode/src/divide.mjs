@@ -47,6 +47,17 @@ let editorAt = 0
 let fastUntil = 0
 let editorBusy = false
 let timer
+let show = { editor: true, context: false, status: 'iconName' }
+const STATUS_MODES = ['none', 'icon', 'iconName']
+
+async function readSettings() {
+  const stored = await orca.settings.get()
+  show = {
+    editor: stored.editorControl !== false,
+    context: stored.contextBar === true,
+    status: STATUS_MODES.includes(stored.statusInBar) ? stored.statusInBar : 'iconName'
+  }
+}
 
 function run(file, args, cwd, timeout) {
   return new Promise((resolve, reject) => {
@@ -86,7 +97,12 @@ function editorScript(action) {
 
 /** What the chat bar draws; null fields are not known (yet) or not a Divide workspace. */
 function snapshot() {
-  return { divide: root !== null, editor: root && editor ? chatEditor(editor) : null }
+  return {
+    divide: root !== null,
+    editor: root && editor ? chatEditor(editor) : null,
+    context: show.context,
+    status: show.status
+  }
 }
 
 // The chat bar's control, drawn as the Claude band drew it: the engine's U in a ring whose colour and
@@ -269,7 +285,7 @@ function isLocal(workspace) {
 }
 
 async function divideRoot(context) {
-  if (process.platform !== 'win32' || !context?.workspaceId) {
+  if (process.platform !== 'win32' || !show.editor || !context?.workspaceId) {
     return null
   }
   const { workspaces } = await orca.host.call('workspace.list', {})
@@ -343,6 +359,7 @@ const EDITOR_ACTIONS = {
 
 export async function activateDivide(api) {
   orca = api
+  await readSettings().catch((e) => orca.log(`settings: ${e.message}`))
   await hideEditor()
 
   orca.commands.register('editor.press', EDITOR_ACTIONS.press)
@@ -361,6 +378,11 @@ export async function activateDivide(api) {
   })
 
   orca.events.on('workspace.changed', ({ context }) => focus(context))
+  orca.settings.onDidChange(async () => {
+    await readSettings().catch((e) => orca.log(`settings: ${e.message}`))
+    notify()
+    await focus(await orca.host.call('workspace.readContext', {}).catch(() => null))
+  })
 
   timer = setInterval(() => {
     if (!root) {

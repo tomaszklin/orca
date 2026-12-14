@@ -2,8 +2,8 @@
   "manifestVersion": 2,
   "id": "next-episode",
   "name": "Next Episode",
-  "version": "0.4.1",
-  "description": "Next Episode: our additions to Orca. A bar above every agent chat prompt (context, Unreal Editor) and Unreal Editor control for Divide workspaces.",
+  "version": "0.6.1",
+  "description": "Next Episode: our additions to Orca. A bar above every agent chat prompt (session status, context, Unreal Editor) and Unreal Editor control for Divide workspaces.",
   "engines": {
     "orca": ">=1.4.309"
   },
@@ -57,6 +57,31 @@
       {
         "on": "workspace.changed"
       }
+    ],
+    "settings": [
+      {
+        "key": "editorControl",
+        "title": "Unreal Editor control",
+        "description": "In Divide workspaces, the Editor button in the chat bar and the UE item in the status bar. Off, the plugin stops reading the editor's state.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "contextBar",
+        "title": "Context fill",
+        "description": "How full the chat's context is, in the bar above the prompt.",
+        "type": "boolean",
+        "default": false
+      },
+      {
+        "key": "statusInBar",
+        "title": "Session status in the bar",
+        "description": "The chat's status in the bar above the prompt; its list puts the chat on hold, closes or drops it.",
+        "type": "string",
+        "enum": ["none", "icon", "iconName"],
+        "enumLabels": ["None", "Icon", "Icon and name"],
+        "default": "iconName"
+      }
     ]
   },
   "capabilities": [
@@ -65,6 +90,9 @@
     },
     {
       "kind": "agent:read"
+    },
+    {
+      "kind": "settings:own"
     }
   ]
 }
