@@ -1,6 +1,6 @@
 # Swaps the installed Orca for the OrcaNext build in dist\win-unpacked and relaunches it.
 # Run detached (scheduled task): it kills Orca, and with it the agent that started it.
-# -PluginDir: a plugin folder to reinstall once the new Orca runs, for a plugin that needs the new build.
+# -PluginDir: plugin folders (';'-separated) to reinstall once the new Orca runs, for plugins that need the new build.
 param(
   [string]$Source = (Join-Path $PSScriptRoot '..\..\..\dist\win-unpacked'),
   [string]$PluginDir
@@ -8,7 +8,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\orca'
 $prev = "$target.prev"
-Start-Transcript (Join-Path $env:LOCALAPPDATA 'OrcaNext-update.log') -Append | Out-Null
+# A second instance finds the log held by the first; it must still run, so the log is optional.
+try { Start-Transcript (Join-Path $env:LOCALAPPDATA 'OrcaNext-update.log') -Append | Out-Null } catch {}
 
 # The user's rule: never interrupt a working agent. Install only once no session (this agent's included)
 # has been working for two minutes in a row; outside the try so waiting can never relaunch Orca.
@@ -38,7 +39,12 @@ try {
   }
 
   if (Test-Path $prev) { Remove-Item $prev -Recurse -Force }
-  Move-Item $target $prev
+  # Killed processes (and scanners) let go of their files a moment later; on 2026-12-14 the first try failed.
+  for ($i = 1; ; $i++) {
+    try { Move-Item $target $prev; break } catch { if ($i -ge 30) { throw } }
+    Get-Process | Where-Object { $_.Path -like "$target\*" } | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+  }
   try {
     robocopy $Source $target /E /NFL /NDL /NJH /NJS /NP /R:2 /W:1 | Out-Host
     if ($LASTEXITCODE -ge 8) { throw "robocopy failed with $LASTEXITCODE" }
@@ -56,15 +62,15 @@ try {
   Remove-Item Env:ORCA_BACKGROUND_LAUNCH -ErrorAction SilentlyContinue
   # Through Explorer: started from here, Orca would keep this headless console (and the task) alive.
   Start-Process explorer.exe -ArgumentList ('"' + (Join-Path $target 'Orca.exe') + '"')
-  if ($PluginDir) {
+  foreach ($dir in @($PluginDir -split ';' | Where-Object { $_ })) {
     # Same access keeps its approval; anything else stays on the old version until the user approves.
     for ($i = 0; $i -lt 36; $i++) {
       Start-Sleep -Seconds 5
       # try: under 'Stop', any stderr line from the CLI would end the script here.
-      $out = try { & $cli plugin install $PluginDir --json 2>$null | Out-String } catch { '' }
-      if ($out -match '"ok":\s*true') { Write-Host "Plugin installed: $PluginDir"; break }
-      if ($out -match 'approval_required|approval_stale') { Write-Host "Plugin needs approval, left as it was: $PluginDir"; break }
+      $out = try { & $cli plugin install $dir --json 2>$null | Out-String } catch { '' }
+      if ($out -match '"ok":\s*true') { Write-Host "Plugin installed: $dir"; break }
+      if ($out -match 'approval_required|approval_stale') { Write-Host "Plugin needs approval, left as it was: $dir"; break }
     }
   }
-  Stop-Transcript | Out-Null
+  try { Stop-Transcript | Out-Null } catch {}
 }
