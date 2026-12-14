@@ -1,9 +1,11 @@
 # Swaps the installed Orca for the OrcaNext build in dist\win-unpacked and relaunches it.
 # Run detached (scheduled task): it kills Orca, and with it the agent that started it.
 # -PluginDir: plugin folders (';'-separated) to reinstall once the new Orca runs, for plugins that need the new build.
+# -Now: Orca's own update card started this and is quitting; install as soon as it has quit.
 param(
   [string]$Source = (Join-Path $PSScriptRoot '..\..\..\dist\win-unpacked'),
-  [string]$PluginDir
+  [string]$PluginDir,
+  [switch]$Now
 )
 $ErrorActionPreference = 'Stop'
 $target = Join-Path $env:LOCALAPPDATA 'Programs\orca'
@@ -15,8 +17,14 @@ try { Start-Transcript (Join-Path $env:LOCALAPPDATA 'OrcaNext-update.log') -Appe
 # has been working for two minutes in a row; outside the try so waiting can never relaunch Orca.
 $cli = Join-Path $target 'resources\bin\orca.exe'
 $idleSince = $null
-Write-Host "$(Get-Date -Format s) waiting until no agent session is working"
-while (Get-Process | Where-Object { $_.Path -like "$target\*" }) {
+if ($Now) {
+  # The person chose the restart; give Orca the NSIS updater's grace period to quit by itself.
+  Write-Host "$(Get-Date -Format s) Orca's update card asked for the install; waiting for Orca to quit"
+  for ($i = 0; $i -lt 30 -and (Get-Process | Where-Object { $_.Path -like "$target\*" }); $i++) { Start-Sleep -Seconds 1 }
+} else {
+  Write-Host "$(Get-Date -Format s) waiting until no agent session is working"
+}
+while (-not $Now -and (Get-Process | Where-Object { $_.Path -like "$target\*" })) {
   $working = $null
   try { $working = @((& $cli agent list --state working --json | ConvertFrom-Json).result.agents).Count } catch {}
   if ($working -ne 0) { $idleSince = $null }

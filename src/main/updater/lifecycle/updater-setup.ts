@@ -27,7 +27,7 @@ import { createUpdaterDiagnosticLogger } from '../linux-package/linux-package-in
 import { registerAutoUpdaterHandlers } from '../updater-events'
 import { getServeUpdateHandoffFailure } from '../serve-update-handoff'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
-import { UpdaterDownloadInstall } from './updater-download-install'
+import { UpdaterOrcaNextBuilds } from './updater-orcanext-builds'
 import type { TeamRestartOptions } from './updater-required-restart'
 import { sameTeamUpdateRestartScope } from './team-update-restart-record'
 import { configureMacShipItScheduling } from '../mac-install/macos-shipit-scheduling'
@@ -60,7 +60,8 @@ export type UpdaterSetupOptions = {
   onBeforeQuitFailure?: PreQuitCleanupFailureMode
 }
 
-export class UpdaterSetup extends UpdaterDownloadInstall {
+// OrcaNext: UpdaterOrcaNextBuilds offers local fork builds in place of upstream releases.
+export class UpdaterSetup extends UpdaterOrcaNextBuilds {
   checkForUpdates(): void {
     this.checkForUpdatesInBackground()
   }
@@ -199,6 +200,7 @@ export class UpdaterSetup extends UpdaterDownloadInstall {
     if (!app.isPackaged) {
       return
     }
+    this.startOrcaNextBuildChecks()
 
     const autoUpdater = this.getAutoUpdater()
     configureMacShipItScheduling()
