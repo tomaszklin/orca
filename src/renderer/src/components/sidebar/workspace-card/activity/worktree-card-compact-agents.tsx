@@ -17,6 +17,7 @@ import {
   summarizeAgentIdentities,
   summarizeAgents
 } from './worktree-card-agent-summary'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
 
 import './worktree-card-compact-agent-row'
@@ -92,6 +93,7 @@ export function CompactAgentSummaryButton({
   unreadByPaneKey
 }: CompactAgentSummaryButtonProps): React.JSX.Element {
   const t = useTranslate()
+  const showIcons = useAppStoreKey('showAgentIcons')
   const isUnread = unreadByPaneKey
     ? (agent: DashboardAgentRowData) => unreadByPaneKey[agent.paneKey] ?? false
     : undefined
@@ -205,13 +207,17 @@ export function CompactAgentSummaryButton({
                 >
                   <AgentStateDot state={group.state} size="sm" tooltipSide="right" />
                   {/* Overlap identities only within the same status cluster to save width. */}
-                  <IconStack
-                    items={iconAgents.map((agent) => ({
-                      key: agent.paneKey,
-                      icon: <AgentTypeIcon agentType={agent.agentType} size={13} />
-                    }))}
-                  />
-                  {hiddenIconCount > 0 && (
+                  {showIcons ? (
+                    <IconStack
+                      items={iconAgents.map((agent) => ({
+                        key: agent.paneKey,
+                        icon: <AgentTypeIcon agentType={agent.agentType} size={13} />
+                      }))}
+                    />
+                  ) : (
+                    <span className="text-3xs tabular-nums">{group.count}</span>
+                  )}
+                  {showIcons && hiddenIconCount > 0 && (
                     <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground/70">
                       +{hiddenIconCount}
                     </span>

@@ -26595,6 +26595,7 @@
       "agentCount_one": "{{count}} 個の Agent"
     },
     "cardProperties": {
+      "agentIcon": "Agent のアイコン",
       "agentModel": "Agent のモデル"
     },
     "wslHostOffer": {

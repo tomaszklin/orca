@@ -46,19 +46,30 @@ function useToggleCardProperty(): (property: WorktreeCardProperty, checked: bool
   )
 }
 
-function AgentModelProperty(): React.JSX.Element {
+function AgentDisplayProperties(): React.JSX.Element {
   const t = useTranslate()
+  const showAgentIcons = useAppStoreKey('showAgentIcons')
   const showAgentModels = useAppStoreKey('showAgentModels', (value) => value === true)
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   return (
-    <DropdownMenuCheckboxItem
-      checked={showAgentModels}
-      disabled={!persistedUIReady}
-      onCheckedChange={(checked) => getAppStoreState().setShowAgentModels(checked === true)}
-      onSelect={(e) => e.preventDefault()}
-    >
-      {t('sidebar.cardProperties.agentModel', 'Agent model')}
-    </DropdownMenuCheckboxItem>
+    <>
+      <DropdownMenuCheckboxItem
+        checked={showAgentIcons}
+        disabled={!persistedUIReady}
+        onCheckedChange={(checked) => getAppStoreState().setShowAgentIcons(checked === true)}
+        onSelect={(e) => e.preventDefault()}
+      >
+        {t('sidebar.cardProperties.agentIcon', 'Agent icon')}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={showAgentModels}
+        disabled={!persistedUIReady}
+        onCheckedChange={(checked) => getAppStoreState().setShowAgentModels(checked === true)}
+        onSelect={(e) => e.preventDefault()}
+      >
+        {t('sidebar.cardProperties.agentModel', 'Agent model')}
+      </DropdownMenuCheckboxItem>
+    </>
   )
 }
 
@@ -121,7 +132,7 @@ export function WorktreeCardDisplayMenuItem({
             {opt.label}
           </DropdownMenuCheckboxItem>
         ))}
-        <AgentModelProperty />
+        <AgentDisplayProperties />
       </DropdownMenuSubContent>
     </DropdownMenuSub>
   )
@@ -208,7 +219,7 @@ export function WorktreeCardPropertiesMenuItem({
             {opt.label}
           </DropdownMenuCheckboxItem>
         ))}
-        <AgentModelProperty />
+        <AgentDisplayProperties />
         <DropdownMenuSeparator />
         <DropdownMenuLabel>
           {t(

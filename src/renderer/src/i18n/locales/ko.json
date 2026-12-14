@@ -26595,6 +26595,7 @@
       "showIdleChildren": "유휴 하위 에이전트 {{count}}개 표시"
     },
     "cardProperties": {
+      "agentIcon": "에이전트 아이콘",
       "agentModel": "에이전트 모델"
     },
     "wslHostOffer": {

@@ -784,6 +784,7 @@
       "showIdleChildren": "Mostrar {{count}} agentes filhos ociosos"
     },
     "cardProperties": {
+      "agentIcon": "Ícone do agente",
       "agentModel": "Modelo do agente"
     },
     "wslHostOffer": {

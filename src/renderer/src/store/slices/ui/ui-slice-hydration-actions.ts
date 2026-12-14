@@ -151,6 +151,7 @@ export function createUiHydrationActions(set: UISliceSet, _get: UISliceGet): Par
                 : null,
           worktreeCardProperties: normalizeWorktreeCardProperties(ui.worktreeCardProperties),
           _worktreeCardModeDefaulted: ui._worktreeCardModeDefaulted === true,
+          showAgentIcons: ui.showAgentIcons !== false,
           showAgentModels: ui.showAgentModels === true,
           agentActivityDisplayMode: normalizeAgentActivityDisplayMode(ui.agentActivityDisplayMode),
           workspaceStatuses: normalizeWorkspaceStatuses(ui.workspaceStatuses),

@@ -1,4 +1,5 @@
 import React from 'react'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import {
@@ -28,7 +29,8 @@ export function WorktreeCardLineAgents({
   worktreeId: string
 }): React.JSX.Element | null {
   const agent = useWorktreeLineAgent(worktreeId)
-  if (!agent) {
+  const showIcons = useAppStoreKey('showAgentIcons')
+  if (!agent || !showIcons) {
     return null
   }
   const { size, step, gap } = BOT_WORKSPACE_LINE_LOGO

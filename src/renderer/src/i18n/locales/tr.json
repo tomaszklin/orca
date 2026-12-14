@@ -258,6 +258,7 @@
       "showIdleChildren": "Boştaki {{count}} alt ajanı göster"
     },
     "cardProperties": {
+      "agentIcon": "Aracı simgesi",
       "agentModel": "Aracı modeli"
     },
     "wslHostOffer": {

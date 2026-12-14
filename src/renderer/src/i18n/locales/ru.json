@@ -317,6 +317,7 @@
       "showIdleChildren": "Показать бездействующих дочерних агентов ({{count}})"
     },
     "cardProperties": {
+      "agentIcon": "Значок агента",
       "agentModel": "Модель агента"
     },
     "wslHostOffer": {

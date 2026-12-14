@@ -14,7 +14,8 @@ import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion
 import { useWorktreeCardAgentSignals } from '../surface/worktree-card-title-status'
 import type { SlotAgentLine } from '../slots/worktree-card-slot-agent-signals'
 import type { SlotLineSignal } from '../slots/worktree-card-slot-signal'
-import type { AgentDotState } from '@/components/agent/status/AgentStateDot'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { AgentStateDot, type AgentDotState } from '@/components/agent/status/AgentStateDot'
 import { createIndicatorHoverHandlers } from '../identity/worktree-card-header-items'
 import { SUMMARY_STATE_ORDER, summarizeAgentStates } from './worktree-card-agent-summary'
 
@@ -274,6 +275,7 @@ export const WorktreeCardAgentMarkStack = React.memo(function WorktreeCardAgentM
   hasHoverDetails?: boolean
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const showIcons = useAppStoreKey('showAgentIcons')
   const { compactRootListExpanded, toggleCompactRootList } = useWorktreeAgentExpansionState(
     worktreeId,
     executionHostId
@@ -362,26 +364,35 @@ export const WorktreeCardAgentMarkStack = React.memo(function WorktreeCardAgentM
       className="group/agent-stack"
     >
       <span className="inline-flex items-center gap-0.5">
-        {marks.map(({ paneKey, kind, badge }) => (
-          <span
-            key={paneKey}
-            className={cn(
-              'relative inline-flex shrink-0 items-center justify-center',
-              badge === 'monitoring' ? 'gap-0.5' : 'size-3.5'
-            )}
-          >
-            <AgentTypeIcon
-              agentType={kind}
-              size={12}
+        {marks.map(({ paneKey, kind, badge }, index) =>
+          showIcons ? (
+            <span
+              key={paneKey}
               className={cn(
-                'size-3 shrink-0 grayscale contrast-125 transition-[opacity,filter] group-hover/agent-stack:opacity-100 group-hover/agent-stack:contrast-150 dark:group-hover/agent-stack:brightness-115 group-focus-visible/agent-stack:opacity-100 group-focus-visible/agent-stack:contrast-150 dark:group-focus-visible/agent-stack:brightness-115 motion-reduce:transition-none',
-                badge === null ? 'opacity-75' : 'opacity-90',
-                compactRootListExpanded && 'opacity-100 contrast-150 dark:brightness-115'
+                'relative inline-flex shrink-0 items-center justify-center',
+                badge === 'monitoring' ? 'gap-0.5' : 'size-3.5'
               )}
+            >
+              <AgentTypeIcon
+                agentType={kind}
+                size={12}
+                className={cn(
+                  'size-3 shrink-0 grayscale contrast-125 transition-[opacity,filter] group-hover/agent-stack:opacity-100 group-hover/agent-stack:contrast-150 dark:group-hover/agent-stack:brightness-115 group-focus-visible/agent-stack:opacity-100 group-focus-visible/agent-stack:contrast-150 dark:group-focus-visible/agent-stack:brightness-115 motion-reduce:transition-none',
+                  badge === null ? 'opacity-75' : 'opacity-90',
+                  compactRootListExpanded && 'opacity-100 contrast-150 dark:brightness-115'
+                )}
+              />
+              {badge ? <MarkBadgeGlyph badge={badge} /> : null}
+            </span>
+          ) : (
+            <AgentStateDot
+              key={paneKey}
+              state={rootDotStates[index]}
+              size="sm"
+              tooltipSide="right"
             />
-            {badge ? <MarkBadgeGlyph badge={badge} /> : null}
-          </span>
-        ))}
+          )
+        )}
       </span>
       {totalCount > marks.length ? (
         <span

@@ -27275,6 +27275,7 @@
       "showIdleChildren": "Afficher les agents enfants inactifs ({{count}})"
     },
     "cardProperties": {
+      "agentIcon": "Icône de l’agent",
       "agentModel": "Modèle de l’agent"
     },
     "wslHostOffer": {

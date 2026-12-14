@@ -265,6 +265,7 @@
       "showIdleChildren": "{{count}} inaktive untergeordnete Agenten anzeigen"
     },
     "cardProperties": {
+      "agentIcon": "Agentensymbol",
       "agentModel": "Agentenmodell"
     },
     "wslHostOffer": {

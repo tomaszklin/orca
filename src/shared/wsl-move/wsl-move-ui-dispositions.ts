@@ -130,6 +130,7 @@ export const UI_STATE_GLOBAL_FIELDS = [
   'nativeChatFontSize',
   'worktreeCardProperties',
   '_worktreeCardModeDefaulted',
+  'showAgentIcons',
   'showAgentModels',
   'agentActivityDisplayMode',
   'workspaceStatuses',

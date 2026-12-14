@@ -26595,6 +26595,7 @@
       "agentCount_one": "{{count}} 个智能体"
     },
     "cardProperties": {
+      "agentIcon": "智能体图标",
       "agentModel": "智能体模型"
     },
     "wslHostOffer": {

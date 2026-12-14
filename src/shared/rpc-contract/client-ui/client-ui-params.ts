@@ -194,6 +194,7 @@ export const UiUpdateFields = lazyZodSchema(() =>
       nativeChatFontSize: z.number().finite().optional(),
       worktreeCardProperties: WorktreeCardProperties.optional(),
       _worktreeCardModeDefaulted: z.boolean().optional(),
+      showAgentIcons: z.boolean().optional(),
       showAgentModels: z.boolean().optional(),
       agentActivityDisplayMode: AgentActivityDisplayMode.optional(),
       workspaceStatuses: z.array(WorkspaceStatusDefinition).optional(),

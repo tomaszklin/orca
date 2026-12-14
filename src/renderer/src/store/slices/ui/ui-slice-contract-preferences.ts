@@ -132,6 +132,8 @@ export type UISlicePreferences = {
   _worktreeCardModeDefaulted: boolean
   setWorktreeCardMode: (mode: WorktreeCardMode) => void
   setWorktreeCardProperties: (properties: readonly WorktreeCardProperty[]) => void
+  showAgentIcons: boolean
+  setShowAgentIcons: (show: boolean) => void
   showAgentModels: boolean
   setShowAgentModels: (show: boolean) => void
   agentActivityDisplayMode: AgentActivityDisplayMode
