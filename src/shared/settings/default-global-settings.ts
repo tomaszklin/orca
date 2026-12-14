@@ -275,6 +275,8 @@ export function buildDefaultSettings(args: {
     terminalJISYenToBackslash: false,
     experimentalMobile: false,
     mobileEmulatorEnabled: true,
+    // OrcaNext: an empty workspace waits on the new-tab picker instead of starting a shell or agent.
+    openTabInEmptyWorkspace: false,
     botsEnabled: true,
     mobileEmulatorDefaultDeviceUdid: null,
     androidSdkPath: null,
