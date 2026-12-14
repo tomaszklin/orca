@@ -11,17 +11,27 @@ The user installs a new build themselves: Orca's update card ("Update Available"
 
 ## 1. Preflight
 
-- `git status --short` must be clean and the branch `orcanext`. Uncommitted fork work: ask the user whether to commit it first; never stash or discard it silently.
+- Branch `orcanext`, in sync with `origin/orcanext` (`git fetch --no-tags origin`). Other sessions' uncommitted work in `D:\Projects\OrcaNext` doesn't block the update: the merge runs in a clean build worktree (step 2) and never touches it.
 
-## 2. Merge upstream
+## 2. Merge upstream (in the build worktree)
+
+Merge in the build worktree that is NOT the published one (`latest-build.json`'s `path`; see step 5), so a merge never shifts files under other sessions:
 
 ```bash
 git fetch --no-tags upstream main
-git log --oneline HEAD..upstream/main | wc -l      # nothing new -> tell the user and stop
-git merge --no-edit upstream/main
+git log --oneline orcanext..upstream/main | wc -l      # nothing new -> tell the user and stop
+git branch -f orcanext-before-update orcanext          # local safety copy (from Orca Voice's update-orca-base)
+cd D:/Projects/OrcaNext-build                          # or OrcaNext-build2
+git status --short                                     # must be empty: it is a build-only worktree
+git checkout --detach orcanext
+git merge --no-edit -m "Merge remote-tracking branch 'upstream/main' into orcanext" upstream/main
 ```
 
-- Conflicts: see what the fork changed with `git log --oneline upstream/main..HEAD` / `git diff upstream/main...HEAD --stat`. Keep upstream's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
+- `could not fetch ... from promisor remote`: the repo was a partial clone. Fill the gap once with `git rev-list --objects --missing=print upstream/main ^orcanext | grep '^?' | cut -c2- | git -c fetch.negotiationAlgorithm=noop fetch upstream --no-tags --no-write-fetch-head --filter=blob:none --stdin`, keep `remote.upstream.partialclonefilter` unset, `git reset --hard` the build worktree and merge again.
+- Conflicts: see what the fork changed with `git log --oneline upstream/main..orcanext` / `git diff upstream/main...orcanext --stat`. Keep upstream's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
+- A file the fork never changed (not in `git diff --name-only upstream/main...orcanext`): take upstream's version (`git checkout --theirs`). A lockfile conflict: take upstream's lockfile and rerun `pnpm install`.
+- Fork size budgets (`config/build-plugins/main-chunk-budget-guard.ts`): take upstream's number first; raise it only when the build's budget guard fails, with a one-line `OrcaNext:` comment.
+- After the build and typecheck pass (step 3), move `orcanext` onto the merge in the main checkout: `git -C D:/Projects/OrcaNext merge --ff-only <merge sha>`. Git refuses rather than overwrite other sessions' uncommitted files; then stop and ask. Undo before push: `git -C D:/Projects/OrcaNext reset --keep orcanext-before-update`.
 - Fork patches to re-check after every merge:
   - `src/main/updater/lifecycle/updater-status.ts` (`upstreamUpdatesBlocked`) and `updater-download-install.ts`: automatic updates `off`, downloads and installs refused (an upstream installer would overwrite the fork); `config/vitest.config.ts` sets `ORCA_ALLOW_UPSTREAM_UPDATES=1` so upstream's updater tests still run.
   - `config/scripts/native-build/windows/initialize-windows-native-toolchain.mjs`: VS 2026 reports `VSCMD_VER=18.0`.
@@ -41,9 +51,9 @@ export ORCA_LOCAL_BUILD_VERSION=$(git ls-remote --tags --refs upstream 'v*' | gr
 pnpm build:unpack
 ```
 
-- Success = `dist/win-unpacked/Orca.exe` rebuilt now. Build or typecheck fails after the merge: fix it (it's usually a merge result), rebuild. Never restart Orca on a failed build.
+- Success = `dist/win-unpacked/Orca.exe` rebuilt now, then `pnpm tc:node`, `pnpm tc:web`, `pnpm tc:cli` and the Perforce test from step 2 pass in the same worktree. Build or typecheck fails after the merge: fix it (it's usually a merge result), rebuild. Never restart Orca on a failed build.
 - Never launch `dist/` directly: it shares `%APPDATA%\orca` with the running Orca.
-- Other sessions often work in this checkout with uncommitted changes; a build here would ship them. Build from the clean worktree instead: `git worktree add --detach D:/Projects/OrcaNext-build orcanext` (or `git -C D:/Projects/OrcaNext-build checkout --detach orcanext`), build there, and publish `D:\Projects\OrcaNext-build\dist\win-unpacked` (step 5; `-Plugins D:\Projects\OrcaNext\plugins\next-episode` when a plugin needs the new build, several separated by `;`: its approval is bound to that folder, another folder needs a new approval). Run generators there too: they read the whole tree. Build only `orcanext`'s HEAD, never a commit made in `OrcaNext-build`: commit on `orcanext` first. (On 2026-12-13 builds made from a side commit there shipped without other sessions' fixes already on `orcanext`.)
+- Other sessions often work in this checkout with uncommitted changes; a build here would ship them. Build from the clean worktree instead: `git worktree add --detach D:/Projects/OrcaNext-build orcanext` (or `git -C D:/Projects/OrcaNext-build checkout --detach orcanext`), build there, and publish `D:\Projects\OrcaNext-build\dist\win-unpacked` (step 5; `-Plugins D:\Projects\OrcaNext\plugins\next-episode` when a plugin needs the new build, several separated by `;`: its approval is bound to that folder, another folder needs a new approval). Run generators there too: they read the whole tree. Build only `orcanext`'s HEAD, never a commit made in `OrcaNext-build`: commit on `orcanext` first. The one exception is step 2's upstream merge, made on top of `orcanext` and fast-forwarded onto it before the push. (On 2026-12-13 builds made from a side commit there shipped without other sessions' fixes already on `orcanext`.)
 
 ## 4. Push
 
@@ -63,4 +73,4 @@ Without `-Now` the script is the old unattended path (waits until no agent has w
 
 ## Rollback (new build broken)
 
-With Orca closed: `Remove-Item "$env:LOCALAPPDATA\Programs\orca" -Recurse -Force; Rename-Item "$env:LOCALAPPDATA\Programs\orca.prev" orca`, then start Orca. `git reset --hard ORIG_HEAD` undoes an unpushed merge.
+With Orca closed: `Remove-Item "$env:LOCALAPPDATA\Programs\orca" -Recurse -Force; Rename-Item "$env:LOCALAPPDATA\Programs\orca.prev" orca`, then start Orca. `git reset --keep orcanext-before-update` undoes an unpushed merge.
