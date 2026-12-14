@@ -37,9 +37,14 @@ let chat: ReadonlyAtom<Chat | null> | null = null
 
 export function setup(ctx: {
   chat?: ReadonlyAtom<Chat | null>
+  // Only an Orca from 2026-12-14 morning has these; clearing them stops it marking chat names.
+  setChatMark?: (mark: null) => void
+  setChatStatusMarks?: (marks: null) => void
   subscriptions: { dispose(): void }[]
 }) {
   chat = ctx.chat ?? null
+  ctx.setChatStatusMarks?.(null)
+  ctx.setChatMark?.(null)
   ctx.subscriptions.push(plugin.on('divide.state', (state) => set(divide, state)))
   void plugin
     .request('divide.state', null)

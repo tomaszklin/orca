@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest'
-import { markedChatName } from './plugin-chat-marks'
+import { unmarkedChatName } from './plugin-chat-marks'
 
-it('puts a mark before a chat name, swaps it and takes it off without touching the name', () => {
-  expect(markedChatName('Fix the door', undefined, '⏸️')).toBe('⏸️ Fix the door')
-  expect(markedChatName('⏸️ Fix the door', '⏸️', '⚡')).toBe('⚡ Fix the door')
-  expect(markedChatName('⚡ Fix the door', '⚡', null)).toBe('Fix the door')
-  expect(markedChatName('⚡ Fix the door', '⚡', '⚡')).toBeNull()
-  // A name the user rewrote keeps its text; the mark goes back in front.
-  expect(markedChatName('New name', '⚡', '⚡')).toBe('⚡ New name')
+it('takes every stacked mark off a chat name and leaves the name itself', () => {
+  expect(unmarkedChatName('⚡ 🟢 ⚡ 🟢 ⏸️ OrcaNext: GitHub')).toBe('OrcaNext: GitHub')
+  expect(unmarkedChatName('🟢 Fix the door')).toBe('Fix the door')
+  expect(unmarkedChatName('Fix the door')).toBeNull()
+  expect(unmarkedChatName('Fix ⚡ the door')).toBeNull()
+  // A name of marks alone is left as it is rather than emptied.
+  expect(unmarkedChatName('⚡ ')).toBeNull()
 })
