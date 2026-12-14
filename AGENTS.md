@@ -2,6 +2,12 @@
 
 - Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.
 
+# Delivering OrcaNext changes
+
+- After completing changes on `orcanext`, commit only the requested work and push it to `origin/orcanext` without asking again unless the user says otherwise. Leave unrelated work untouched.
+- For app changes, build the pushed commit in a clean, separate worktree and publish it to Orca's local update card using the build and publish steps in [orcanext-update](.claude/skills/orcanext-update/SKILL.md). Preserve the current plugin paths. Only merge upstream when requested.
+- Verify the published build matches the pushed commit and tell the user how to install it via **Check for Updates**. Never restart Orca unless explicitly asked.
+
 # Checks
 
 - Gate: `pnpm check:changed` runs format, lint, typecheck and the tests your change affects. Run it once when done. Never `--no-verify`.
