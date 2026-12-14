@@ -229,7 +229,10 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
     ) : null
   const line = (
     <span
-      className={cn('min-w-0 flex-1 truncate', modelChip && AGENT_ROW_TITLE_BESIDE_MODEL_CHIP)}
+      className={cn(
+        'min-w-0 flex-1 truncate in-data-[project-sessions]:text-[13px]',
+        modelChip && AGENT_ROW_TITLE_BESIDE_MODEL_CHIP
+      )}
       title={sendTargetDisabledReason ? undefined : rowTitle}
     >
       <span className={leadClassName}>{shownNode(leadingText)}</span>
