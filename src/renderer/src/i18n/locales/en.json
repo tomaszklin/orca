@@ -1703,6 +1703,8 @@
       "defaultAgentTitle": "Default agent",
       "defaultAgentAuto": "Auto",
       "newAgentsTitle": "New agents",
+      "openTabInEmptyWorkspace": "Open a tab in empty workspaces",
+      "openTabInEmptyWorkspaceDescription": "Opening a workspace with no tabs starts a terminal or the default agent. Off shows a picker instead.",
       "defaultSurfaceServerDescription": "The default for agents {{host}} starts itself, such as from its CLI or orchestration workers. Agents you open from this computer follow This computer's choice.",
       "reasoningEffort": "Reasoning effort",
       "search": {

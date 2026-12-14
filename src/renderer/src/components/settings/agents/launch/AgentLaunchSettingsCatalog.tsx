@@ -342,6 +342,7 @@ export function AgentLaunchSettingsCatalog({
             onChange={(agent) => save({ type: 'default', agent })}
           />
         }
+        showEmptyWorkspaceSetting={Boolean(local)}
         permissions={
           permissionSettings ? (
             <AllAgentsPermissionSetting

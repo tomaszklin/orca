@@ -30,6 +30,7 @@ import {
   useAllTabsElsewhere
 } from '../terminal/workbench/AllTabsElsewhereNotice'
 import { isSplitLandingGroup } from '@/store/slices/tabs/split-landing-groups'
+import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../shared/workspace/identity/floating-workspace-id'
 import { TabGroupEditorSlot } from './TabGroupEditorSlot'
 import { useIsQuickCommandEditorOpen } from '../tab-bar/quick-commands/quick-command-editor-presence'
 import { captureWorkspaceEmptiedReaction } from '../../lib/workspace/tabs/close/workspace-emptied-reaction'
@@ -163,6 +164,12 @@ export default function TabGroupPanel({
   } = useAppStore((state) => selectBodyState(state, worktreeId, groupId))
   // Every tab moved to tab windows: keep the new-tab landing and say where they went.
   const allTabsElsewhere = useAllTabsElsewhere(worktreeId, isVisible && groupIsEmpty)
+  // Nothing seeds an empty workspace when the user turned that off; its only pane offers the picker instead.
+  const showsEmptyWorkspaceLanding =
+    useAppStore((state) => state.settings?.openTabInEmptyWorkspace === false) &&
+    groupIsEmpty &&
+    !hasSplitGroups &&
+    worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
   // Keep the strip mounted only while visible or while its quick-command dialog is open.
   const quickCommandEditorOpen = useIsQuickCommandEditorOpen(worktreeId)
   // A bot's page chrome sits in the top-right strip, the one that spacing flag marks, so splits show it once.
@@ -311,7 +318,7 @@ export default function TabGroupPanel({
             />
           )}
 
-        {isVisible && (showsSplitLanding || allTabsElsewhere) ? (
+        {isVisible && (showsSplitLanding || allTabsElsewhere || showsEmptyWorkspaceLanding) ? (
           <SplitPaneLanding
             worktreeId={worktreeId}
             groupId={groupId}

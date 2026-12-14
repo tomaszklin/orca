@@ -138,4 +138,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     pausedAccounts?: PausedAccounts
     /** Why: a Claude rate-limit reset spends a saved reset grant on the live account; applies only when one kind fits. */
     skipClaudeRateLimitResetConfirm: boolean
+    /** False leaves a workspace with no tabs on the new-tab picker instead of seeding a shell or the default agent. */
+    openTabInEmptyWorkspace?: boolean
   }
