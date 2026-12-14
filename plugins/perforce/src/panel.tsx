@@ -1,27 +1,27 @@
-// The Perforce panel, drawn in Source Control: the focused workspace's client, stream and sync state,
-// and its changelists with their opened files. Pick a file to see Orca's diff of it.
+// The Perforce panel, drawn in Source Control like Git's changes: the focused workspace's stream and
+// sync state, then each changelist with its opened files, their line counts and status letters. Pick a
+// file to see Orca's diff of it.
 import {
   atom,
+  Box,
   Button,
   Callout,
-  Collapsible,
   EmptyState,
+  Heading,
   IconButton,
-  KeyValue,
   List,
   ListItem,
   plugin,
   read,
-  RelativeTime,
   Row,
   set,
   Skeleton,
   Stack,
   Text
 } from 'orca'
-import type { IconName, PanelContext } from 'orca'
+import type { PanelContext } from 'orca'
 
-type File = { path: string; action: string; type: string }
+type File = { path: string; action: string; type: string; added?: number; removed?: number }
 type Changelist = { change: string; description: string; files: File[] }
 type Ready = {
   workspaceId: string
@@ -57,15 +57,29 @@ const snapshot = atom<Snapshot>(null)
 const refreshing = atom(false)
 const selected = atom<string | null>(null)
 const notice = atom<{ tone: 'success' | 'danger'; text: string } | null>(null)
+const collapsed = atom<Record<string, boolean>>({})
 
-const ACTION_ICON: Record<string, IconName> = {
-  edit: 'edit',
-  add: 'add',
-  'move/add': 'next',
-  delete: 'delete',
-  'move/delete': 'delete',
-  branch: 'branch',
-  integrate: 'branch'
+type Tone = 'success' | 'warning' | 'danger' | 'accent'
+// Git's letters: Added, Modified, Deleted, Renamed.
+const STATUS: Record<string, { letter: string; tone: Tone; label: string }> = {
+  edit: { letter: 'M', tone: 'warning', label: 'Opened for edit' },
+  integrate: { letter: 'M', tone: 'warning', label: 'Opened for integrate' },
+  add: { letter: 'A', tone: 'success', label: 'Opened for add' },
+  branch: { letter: 'A', tone: 'success', label: 'Opened for branch' },
+  import: { letter: 'A', tone: 'success', label: 'Opened for import' },
+  'move/add': { letter: 'R', tone: 'accent', label: 'Moved here' },
+  delete: { letter: 'D', tone: 'danger', label: 'Opened for delete' },
+  'move/delete': { letter: 'D', tone: 'danger', label: 'Moved away' }
+}
+
+function statusOf(action: string): { letter: string; tone: Tone; label: string } {
+  return (
+    STATUS[action] ?? {
+      letter: action.charAt(0).toUpperCase(),
+      tone: 'warning',
+      label: `Opened for ${action}`
+    }
+  )
 }
 
 function openedFiles(state: Snapshot): File[] {
@@ -128,84 +142,112 @@ function splitPath(path: string): { name: string; dir: string } {
   return at === -1 ? { name: path, dir: '' } : { name: path.slice(at + 1), dir: path.slice(0, at) }
 }
 
+function FileRow({ file, current }: { file: File; current: boolean }) {
+  const { name, dir } = splitPath(file.path)
+  const status = statusOf(file.action)
+  return (
+    <ListItem icon="file" current={current} onPress={() => select(file.path)}>
+      <Row gap="sm" justify="between">
+        <Row gap="xs">
+          <Text truncate>{name}</Text>
+          {dir ? (
+            <Text size="xs" muted truncate>
+              {dir}
+            </Text>
+          ) : null}
+        </Row>
+        <Box direction="row" gap="xs" align="center" shrink={false}>
+          {file.added ? (
+            <Text size="xs" tone="success">
+              {`+${file.added}`}
+            </Text>
+          ) : null}
+          {file.removed ? (
+            <Text size="xs" tone="danger">
+              {`-${file.removed}`}
+            </Text>
+          ) : null}
+          <Text size="xs" weight="semibold" tone={status.tone}>
+            {status.letter}
+          </Text>
+        </Box>
+      </Row>
+    </ListItem>
+  )
+}
+
 function ChangelistSection({ list, current }: { list: Changelist; current: string | null }) {
   const title = list.change === 'default' ? 'Default changelist' : `CL ${list.change}`
   const summary = list.description.split('\n')[0]
-  const count = `${list.files.length} file${list.files.length === 1 ? '' : 's'}`
+  const closed = read(collapsed)[list.change] === true
   return (
-    <Collapsible title={title} description={summary ? `${summary} · ${count}` : count} defaultOpen>
-      <Stack gap="xs">
+    <Stack gap="xs">
+      <Row justify="between">
+        <Row gap="xs">
+          <Heading level={3}>{`${title} ${list.files.length}`}</Heading>
+          <IconButton
+            icon={closed ? 'next' : 'expand'}
+            label={closed ? `Show ${title}` : `Hide ${title}`}
+            size="xs"
+            variant="ghost"
+            onPress={() => set(collapsed, { ...read(collapsed), [list.change]: !closed })}
+          />
+        </Row>
         {list.files.length > 0 ? (
-          <List label={title}>
-            {list.files.map((file) => {
-              const { name, dir } = splitPath(file.path)
-              return (
-                <ListItem
-                  key={file.path}
-                  title={name}
-                  description={`${dir} · ${file.action} · ${file.type}`}
-                  icon={ACTION_ICON[file.action] ?? 'file'}
-                  current={file.path === current}
-                  onPress={() => select(file.path)}
-                />
-              )
-            })}
-          </List>
-        ) : (
-          <Text size="xs" muted>
-            No opened files.
-          </Text>
-        )}
-        {list.files.length > 0 ? (
-          <Row>
-            <Button
-              size="xs"
-              variant="ghost"
-              icon="refresh"
-              onPress={() => revertUnchanged(list.change)}
-            >
-              Revert unchanged
-            </Button>
-          </Row>
+          <IconButton
+            icon="remove"
+            label="Revert unchanged files"
+            tooltip="Revert unchanged files"
+            size="xs"
+            variant="ghost"
+            onPress={() => revertUnchanged(list.change)}
+          />
         ) : null}
-      </Stack>
-    </Collapsible>
+      </Row>
+      {summary ? (
+        <Text size="xs" muted truncate>
+          {summary}
+        </Text>
+      ) : null}
+      {closed ? null : list.files.length > 0 ? (
+        <List label={title}>
+          {list.files.map((file) => (
+            <FileRow key={file.path} file={file} current={file.path === current} />
+          ))}
+        </List>
+      ) : (
+        <Text size="xs" muted>
+          No opened files.
+        </Text>
+      )}
+    </Stack>
   )
 }
 
 function Header({ state }: { state: Ready }) {
   const { have, latest } = state.sync
   const behind = have !== null && latest !== null && latest > have
-  const synced =
-    have === null
-      ? 'Nothing synced'
-      : behind
-        ? `CL ${have} (newest ${latest})`
-        : `CL ${have} (newest)`
+  const synced = have === null ? 'nothing synced' : behind ? `CL ${have} → ${latest}` : `CL ${have}`
   return (
-    <Stack gap="xs">
-      <KeyValue
-        items={[
-          { label: 'Client', value: state.client, code: true },
-          { label: 'Stream', value: state.stream ?? 'none', code: state.stream !== null },
-          { label: 'Synced', value: synced, ...(behind ? { tone: 'warning' as const } : {}) },
-          ...(state.user ? [{ label: 'User', value: state.user }] : [])
-        ]}
-      />
-      <Row justify="between" align="center">
-        <Text size="xs" muted>
-          Read <RelativeTime at={state.refreshedAt} />
+    <Row justify="between">
+      <Row gap="xs">
+        <Text size="xs" muted truncate>
+          {state.stream ?? state.client}
         </Text>
-        <IconButton
-          icon="refresh"
-          label="Refresh"
-          size="xs"
-          variant="ghost"
-          disabled={read(refreshing)}
-          onPress={refresh}
-        />
+        <Text size="xs" tone={behind ? 'warning' : undefined} muted={!behind}>
+          {synced}
+        </Text>
       </Row>
-    </Stack>
+      <IconButton
+        icon="refresh"
+        label="Refresh"
+        tooltip={`Refresh Perforce (${state.client})`}
+        size="xs"
+        variant="ghost"
+        disabled={read(refreshing)}
+        onPress={refresh}
+      />
+    </Row>
   )
 }
 

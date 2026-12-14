@@ -10,19 +10,22 @@ const changelists = {
     {
       change: 'default',
       description: '',
-      files: [{ path: 'Config/DefaultGame.ini', action: 'edit', type: 'text' }]
+      files: [
+        { path: 'Config/DefaultGame.ini', action: 'edit', type: 'text', added: 2, removed: 1 }
+      ]
     },
     {
       change: '1240',
       description: 'Add a dash ability\n\nWith its cooldown and input.',
       files: [
-        { path: 'Source/Demo/DashAbility.cpp', action: 'add', type: 'text' },
-        { path: 'Source/Demo/Player.cpp', action: 'edit', type: 'text' },
+        { path: 'Source/Demo/DashAbility.cpp', action: 'add', type: 'text', added: 84, removed: 0 },
+        { path: 'Source/Demo/Player.cpp', action: 'edit', type: 'text', added: 12, removed: 5 },
+        { path: 'Source/Demo/OldDash.cpp', action: 'delete', type: 'text' },
         { path: 'Content/Abilities/GA_Dash.uasset', action: 'edit', type: 'binary+l' }
       ]
     }
   ],
-  files: 4,
+  files: 5,
   error: null,
   refreshedAt: Date.now()
 }

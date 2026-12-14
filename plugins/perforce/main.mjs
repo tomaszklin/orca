@@ -2,6 +2,7 @@
 // the files opened in each changelist. Drives the `p4` status bar item and answers the Perforce panel.
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 
 // `changes //client/...#have` scans the client's have list on the server: read it rarely.
@@ -9,6 +10,8 @@ const SYNC_MS = 5 * 60_000
 const TICK_MS = 15_000
 // Cards of workspaces that are not focused.
 const CARDS_MS = 5 * 60_000
+// New files longer than this get no line count.
+const COUNT_MAX = 2 * 1024 * 1024
 // Host API `editor.openDiff` takes at most 10 MiB of text.
 const DIFF_BASE_MAX = 10 * 1024 * 1024
 const NEW_FILE = /add|branch|import/
@@ -113,6 +116,62 @@ async function readSync(at, client, stream, force) {
   return value
 }
 
+/** Lines added and removed by each file opened for edit, from `p4 diff -ds` (a file record, then its
+ *  summary: `add A chunks X lines`, `deleted B chunks Y lines`, `changed C chunks P / Q lines`). */
+function diffStats(records) {
+  const stats = new Map()
+  let depotFile = null
+  for (const record of records) {
+    if (record.depotFile) {
+      depotFile = record.depotFile
+      continue
+    }
+    const match =
+      depotFile &&
+      /add \d+ chunks (\d+) lines\s+deleted \d+ chunks (\d+) lines\s+changed \d+ chunks (\d+) \/ (\d+) lines/.exec(
+        `${record.data ?? ''}`
+      )
+    if (match) {
+      const [, added, deleted, changedFrom, changedTo] = match.map(Number)
+      stats.set(depotFile, { added: added + changedTo, removed: deleted + changedFrom })
+    }
+    depotFile = null
+  }
+  return stats
+}
+
+/** A new text file's lines, all of them added; null when it is binary, missing or too big to read. */
+async function newFileLines(root, path) {
+  const file = join(root, path)
+  const info = await stat(file).catch(() => null)
+  if (!info?.isFile() || info.size > COUNT_MAX) {
+    return null
+  }
+  const text = await readFile(file, 'utf8')
+  return text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
+}
+
+/** Each opened file's `added` and `removed` lines, where they can be told. */
+async function countLines(at, lists) {
+  const stats = diffStats(await p4(at, ['diff', '-ds']).catch(() => []))
+  await Promise.all(
+    lists.flatMap((list) =>
+      list.files.map(async (file) => {
+        const counted = stats.get(file.depotFile)
+        if (counted) {
+          Object.assign(file, counted)
+        } else if (NEW_FILE.test(file.action) && /^(text|unicode)/.test(file.type)) {
+          const lines = await newFileLines(at.root, file.path).catch(() => null)
+          if (lines !== null) {
+            Object.assign(file, { added: lines, removed: 0 })
+          }
+        }
+        delete file.depotFile
+      })
+    )
+  )
+}
+
 function changelists(client, pending, opened) {
   const prefix = `//${client}/`
   const lists = new Map([['default', { change: 'default', description: '', files: [] }]])
@@ -132,13 +191,14 @@ function changelists(client, pending, opened) {
         ? file.clientFile.slice(prefix.length)
         : file.clientFile,
       action: file.action,
-      type: file.type
+      type: file.type,
+      depotFile: file.depotFile
     })
   }
   return [...lists.values()].filter((list) => list.change !== 'default' || list.files.length > 0)
 }
 
-async function read(at, forceSync) {
+async function read(at, forceSync, withLines = false) {
   const [info] = await p4(at, ['info'])
   const client = info?.clientName
   if (!client || client === '*unknown*') {
@@ -151,6 +211,9 @@ async function read(at, forceSync) {
     readSync(at, client, stream, forceSync)
   ])
   const lists = changelists(client, pending, opened)
+  if (withLines) {
+    await countLines(at, lists)
+  }
   return {
     workspaceId: at.workspaceId,
     client,
@@ -172,7 +235,7 @@ function refresh(forceSync = false) {
     return busy
   }
   const at = focus
-  busy = read(at, forceSync)
+  busy = read(at, forceSync, true)
     .catch((error) => ({
       workspaceId: at.workspaceId,
       error: explain(error),
