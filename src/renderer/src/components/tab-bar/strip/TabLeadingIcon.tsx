@@ -1,4 +1,5 @@
 import type React from 'react'
+import type { ChatUserState } from '../../native-chat/hold/chat-user-state'
 import { Eye, ShieldAlert } from 'lucide-react'
 import { FileTypeIcon } from '@/components/icons/FileTypeIcon'
 import { BrowserFavicon } from '@/components/browser-pane/describe-page/browser-favicon'
@@ -21,8 +22,8 @@ export type TabLeadingIconSpec =
       showUnreadActivity: boolean
       progress?: number
       identity?: React.ReactNode
-      /** OrcaNext: a chat on hold shows the moon in place of its state. */
-      onHold?: boolean
+      /** OrcaNext: a chat's user state (hold, closed, dropped) shows in place of its agent state. */
+      userState?: ChatUserState | null
     }
   | {
       kind: 'browser'
@@ -76,7 +77,7 @@ export function TabLeadingIcon({
         isActive={isActive}
         progress={spec.progress}
         identity={spec.identity}
-        onHold={spec.onHold}
+        userState={spec.userState}
       />
     )
   }

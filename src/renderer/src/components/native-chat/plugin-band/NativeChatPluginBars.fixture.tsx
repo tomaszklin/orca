@@ -26,14 +26,13 @@ const bar: PluginDeclarativeNode = {
           props: {
             label: 'Session status',
             appearance: 'badge',
-            tone: 'warning',
             value: 'hold',
             onChange: { $callback: 'status' },
             options: [
-              { value: 'agent', label: 'Working', icon: 'zap' },
-              { value: 'hold', label: 'Hold', icon: 'pause' },
-              { value: 'closed', label: 'Closed', icon: 'stop' },
-              { value: 'dropped', label: 'Dropped', icon: 'close' }
+              { value: 'agent', label: 'Working', state: 'working' },
+              { value: 'hold', label: 'On Hold', state: 'hold' },
+              { value: 'closed', label: 'Closed', state: 'closed' },
+              { value: 'dropped', label: 'Dropped', state: 'dropped' }
             ]
           },
           children: []

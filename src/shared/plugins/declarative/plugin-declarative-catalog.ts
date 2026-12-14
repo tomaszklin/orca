@@ -149,6 +149,17 @@ const switchProps = lazyZodSchema(() =>
     })
     .strict()
 )
+/** OrcaNext: the chat states a Select option can draw with Orca's own glyphs. */
+export const PLUGIN_SELECT_OPTION_STATES = [
+  'working',
+  'waiting',
+  'ready',
+  'hold',
+  'closed',
+  'dropped'
+] as const
+export type PluginSelectOptionState = (typeof PLUGIN_SELECT_OPTION_STATES)[number]
+
 const selectProps = lazyZodSchema(() =>
   z
     .object({
@@ -165,7 +176,9 @@ const selectProps = lazyZodSchema(() =>
               label: requiredLabel,
               disabled: flag,
               // OrcaNext: shown before the label, in the list and in a badge trigger.
-              icon: icon.optional()
+              icon: icon.optional(),
+              // OrcaNext: Orca's own glyph for this chat state, in place of `icon`.
+              state: z.enum(PLUGIN_SELECT_OPTION_STATES).optional()
             })
             .strict()
         )
@@ -175,6 +188,8 @@ const selectProps = lazyZodSchema(() =>
       // OrcaNext: `badge` draws the trigger as a toned Badge, e.g. a status that opens its choices.
       appearance: z.enum(['field', 'badge']).optional(),
       tone,
+      // OrcaNext: a badge trigger shows only the chosen option's glyph (its label stays its name).
+      iconOnly: flag,
       ...editAck
     })
     .strict()

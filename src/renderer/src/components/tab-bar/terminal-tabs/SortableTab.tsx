@@ -33,7 +33,7 @@ import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-a
 
 import { useNativeChatNamingFailure } from '../session-actions/use-native-chat-naming-failure'
 import { ForkMarkedName } from '../../native-chat/fork/ForkMarkedName'
-import { useChatOnHold } from '../../native-chat/hold/ChatOnHoldIcon'
+import { useChatUserState } from '../../native-chat/hold/chat-user-state'
 
 import {
   LazyNativeChatNamingErrorBlock,
@@ -97,7 +97,7 @@ export default function SortableTab({
         unreadAgentCompletionPanes: s.unreadAgentCompletionPanes
       })
   )
-  const onHold = useChatOnHold(nativeChat?.sessionId)
+  const userState = useChatUserState(nativeChat?.sessionId)
   const { activityStatus, programProgress } = useTerminalTabActivity({
     id: statusTabId,
     title: signalTitle ?? tab.title,
@@ -155,7 +155,7 @@ export default function SortableTab({
     showUnreadActivity,
     progress: programProgress,
     identity: identityIcon,
-    onHold
+    userState
   }
   // Why: carry the tab's resolved leading icon into the drag overlay so dragged tabs match their resting avatar and status.
   const { attributes, listeners, setNodeRef } = useSortableTabDrag(tab.id, {

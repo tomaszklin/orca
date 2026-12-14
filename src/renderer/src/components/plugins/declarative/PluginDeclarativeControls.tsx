@@ -17,6 +17,7 @@ import type { PluginDeclarativeEventArg } from '../../../../../shared/plugins/de
 import { usePluginDeclarativeHostValue } from './plugin-declarative-host-value'
 import { PluginDeclarativeBadge } from './PluginDeclarativeDisplay'
 import { PluginDeclarativeIconGlyph } from './plugin-declarative-icons'
+import { ChatStateGlyph } from '../../native-chat/hold/ChatStateGlyph'
 
 /** A press on one of Orca's own controls, which may grant the panel one user gesture. */
 export type PluginDeclarativePress = {
@@ -153,7 +154,11 @@ export function PluginDeclarativeSelect({
   })
   const items = props.options.map((option) => (
     <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
-      {option.icon ? <PluginDeclarativeIconGlyph name={option.icon} /> : null}
+      {option.state ? (
+        <ChatStateGlyph state={option.state} />
+      ) : option.icon ? (
+        <PluginDeclarativeIconGlyph name={option.icon} />
+      ) : null}
       {option.label}
     </SelectItem>
   ))
@@ -168,8 +173,14 @@ export function PluginDeclarativeSelect({
             className="w-fit rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50"
           >
             <PluginDeclarativeBadge tone={props.tone}>
-              {chosen?.icon ? <PluginDeclarativeIconGlyph name={chosen.icon} /> : null}
-              {chosen?.label ?? props.placeholder ?? props.label}
+              {chosen?.state ? (
+                <ChatStateGlyph state={chosen.state} />
+              ) : chosen?.icon ? (
+                <PluginDeclarativeIconGlyph name={chosen.icon} />
+              ) : null}
+              {props.iconOnly && (chosen?.state || chosen?.icon)
+                ? null
+                : (chosen?.label ?? props.placeholder ?? props.label)}
               <ChevronDownIcon aria-hidden className="opacity-60" />
             </PluginDeclarativeBadge>
           </button>

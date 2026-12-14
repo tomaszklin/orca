@@ -15,6 +15,17 @@ export type PluginChatContext = {
     estimated: boolean
   } | null
   workspaceId: string | null
+  /** OrcaNext: a state the person gave the chat over its agent's own; null when none. */
+  userState: PluginChatUserState | null
+}
+
+/** OrcaNext: `hold` is Orca's Sleep for the chat; `closed` and `dropped` are marks. */
+export const PLUGIN_CHAT_USER_STATES = ['hold', 'closed', 'dropped'] as const
+export type PluginChatUserState = (typeof PLUGIN_CHAT_USER_STATES)[number]
+
+/** Host-side read of a guest's chat state: null clears it, anything else unknown is ignored. */
+export function readPluginChatUserState(raw: unknown): PluginChatUserState | null | undefined {
+  return raw === null ? null : PLUGIN_CHAT_USER_STATES.find((state) => state === raw)
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -49,6 +60,7 @@ export function readPluginChatContext(raw: unknown): PluginChatContext | null {
             estimated: context.estimated === true
           }
         : null,
-    workspaceId: typeof raw.workspaceId === 'string' ? raw.workspaceId : null
+    workspaceId: typeof raw.workspaceId === 'string' ? raw.workspaceId : null,
+    userState: readPluginChatUserState(raw.userState) ?? null
   }
 }

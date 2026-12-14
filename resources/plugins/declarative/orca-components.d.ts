@@ -163,12 +163,21 @@ declare module 'orca' {
     value?: string
     defaultValue?: string
     placeholder?: string
-    options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName }[]
+    options: readonly {
+      value: string
+      label: string
+      disabled?: boolean
+      icon?: IconName
+      /** OrcaNext: Orca's own glyph for this chat state, in place of `icon`. */
+      state?: 'working' | 'waiting' | 'ready' | 'hold' | 'closed' | 'dropped'
+    }[]
     disabled?: boolean
     onChange?: (value: string) => void
     /** OrcaNext: `badge` draws the chosen option as a toned Badge that opens the list. */
     appearance?: 'field' | 'badge'
     tone?: Tone
+    /** OrcaNext: a badge trigger shows only the chosen option's glyph. */
+    iconOnly?: boolean
   }
   export type SeparatorProps = Leaf & { orientation?: 'horizontal' | 'vertical' }
   export type ProgressProps = Leaf & { label: string; labelHidden?: boolean; value?: number }

@@ -1,13 +1,21 @@
 import { hostAtom, hydrateAtoms } from './declarative-atoms'
 import { readHostMessage, readStoredValues } from './declarative-host-messages'
 import type { OrcaPanelContext } from './declarative-runtime-types'
-import { readPluginChatContext, type PluginChatContext } from '../plugin-chat-context'
+import {
+  readPluginChatContext,
+  type PluginChatContext,
+  type PluginChatUserState
+} from '../plugin-chat-context'
 
 /**
  * The `setup(ctx)` context, and hydration: panel id, visibility and persisted atoms from Orca.
  * `onRetain` runs when Orca asks for keyed memory atoms, to hand them to a dev hot reload.
+ * `postChatState` sends a chat panel's choice of user state for its chat to Orca.
  */
-export function createPanelContext(onRetain?: () => void) {
+export function createPanelContext(
+  onRetain?: () => void,
+  postChatState?: (state: PluginChatUserState | null) => void
+) {
   const visibility = hostAtom(true)
   const chat = hostAtom<PluginChatContext | null>(null)
   const lifetime = new AbortController()
@@ -16,7 +24,8 @@ export function createPanelContext(onRetain?: () => void) {
     signal: lifetime.signal,
     visible: visibility.atom,
     panel: { id: '' },
-    chat: chat.atom
+    chat: chat.atom,
+    setChatState: (state) => postChatState?.(state)
   }
   let hydratedNow = false
   let resolve: () => void = () => undefined

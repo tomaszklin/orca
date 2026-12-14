@@ -35365,13 +35365,20 @@
   },
   "orcanext": {
     "chatHold": {
-      "onHold": "On Hold",
-      "put": "Put on Hold",
       "busy": "This chat is still busy. Put it on hold once it is done.",
       "failed": "Couldn't put this chat on hold"
     },
     "workspaceCard": {
       "noSessions": "No sessions"
+    },
+    "chatState": {
+      "putOnHold": "Put on Hold",
+      "markClosed": "Mark as Closed",
+      "markDropped": "Mark as Dropped",
+      "clear": "Clear Status",
+      "hold": "On Hold",
+      "closed": "Closed",
+      "dropped": "Dropped"
     }
   }
 }

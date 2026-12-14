@@ -10,6 +10,8 @@ import { usePluginFrameEntry } from '../../plugins/frames/use-plugin-frame-entry
 import { usablePluginFrameGuest } from '../../plugins/frames/plugin-frame-element'
 import { PluginDeclarativePanel } from '../../right-sidebar/plugin-panels/declarative/PluginDeclarativePanel'
 import { useNativeChatTabOwnerWorktreeId } from '../pane/ownership/use-native-chat-tab-owner'
+import { setChatMarkedState, useChatUserState } from '../hold/chat-user-state'
+import { putStructuredChatOnHold } from '../hold/structured-chat-hold'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
 
 /** OrcaNext: plugin panels with `placement: "chat"`, drawn above this chat's prompt with the chat as `ctx.chat`. */
@@ -34,6 +36,7 @@ export function NativeChatPluginBars({
     (s) => s.agentStatusByPaneKey.get(chatPaneKey(sessionId))?.state ?? null
   )
   const workspaceId = useNativeChatTabOwnerWorktreeId(tabId)
+  const userState = useChatUserState(sessionId)
   const usage = transport?.contextUsage ?? null
   const chat = useMemo<PluginChatContext>(
     () => ({
@@ -48,9 +51,10 @@ export function NativeChatPluginBars({
             estimated: usage.estimated
           }
         : null,
-      workspaceId
+      workspaceId,
+      userState
     }),
-    [agent, sessionId, status, usage, workspaceId]
+    [agent, sessionId, status, usage, workspaceId, userState]
   )
   if (bars.length === 0) {
     return null
@@ -58,7 +62,7 @@ export function NativeChatPluginBars({
   return (
     <NativeChatPluginBarColumn>
       {bars.map((panel) => (
-        <NativeChatPluginBar key={panel.tabKey} panel={panel} chat={chat} />
+        <NativeChatPluginBar key={panel.tabKey} panel={panel} chat={chat} tabId={tabId} />
       ))}
     </NativeChatPluginBarColumn>
   )
@@ -81,10 +85,12 @@ export function NativeChatPluginBarColumn({
 
 function NativeChatPluginBar({
   panel,
-  chat
+  chat,
+  tabId
 }: {
   panel: ActivePluginPanel
   chat: PluginChatContext
+  tabId: string
 }): React.JSX.Element | null {
   const { entry, markUnresponsive, remountGone } = usePluginFrameEntry(
     'panel',
@@ -112,6 +118,13 @@ function NativeChatPluginBar({
       onGuestGone={remountGone}
       visible
       chat={chat}
+      onChatState={(state) => {
+        // Hold is Orca's Sleep for this chat; a mark gives way to it.
+        setChatMarkedState(chat.sessionId, state === 'hold' ? null : state)
+        if (state === 'hold') {
+          void putStructuredChatOnHold(tabId)
+        }
+      }}
     />
   )
 }

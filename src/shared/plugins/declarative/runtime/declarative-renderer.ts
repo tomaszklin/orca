@@ -47,7 +47,9 @@ export function createOrcaDeclarativeRuntime(options: OrcaRuntimeOptions): OrcaD
   const retention = createMemoryRetention((entries) =>
     post(PLUGIN_DECLARATIVE_MESSAGES.retain, { document, entries })
   )
-  const panel = createPanelContext(retention.start)
+  const panel = createPanelContext(retention.start, (state) =>
+    post(PLUGIN_DECLARATIVE_MESSAGES.chatState, { document, state })
+  )
   const { context } = panel
   let component: OrcaComponent | null = null
   let revision = 0

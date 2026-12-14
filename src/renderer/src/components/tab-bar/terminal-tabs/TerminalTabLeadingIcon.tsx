@@ -1,5 +1,6 @@
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
-import { ChatOnHoldIcon } from '../../native-chat/hold/ChatOnHoldIcon'
+import { ChatUserStateIcon } from '../../native-chat/hold/ChatUserStateIcon'
+import type { ChatUserState } from '../../native-chat/hold/chat-user-state'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import { cn } from '@/lib/class-names'
 import type { TerminalTab } from '../../../../../shared/workspace-layout/terminal-tab-types'
@@ -23,8 +24,8 @@ type TerminalTabLeadingIconProps = {
   progress?: number
   /** Shown in place of the agent's icon: a bot's tabs show the bot's picture. */
   identity?: React.ReactNode
-  /** OrcaNext: a chat on hold shows the moon in place of its state. */
-  onHold?: boolean
+  /** OrcaNext: a chat's user state (hold, closed, dropped) shows in place of its agent state. */
+  userState?: ChatUserState | null
 }
 
 type TerminalTabAgentIdentityIconProps = {
@@ -57,7 +58,7 @@ export function TerminalTabLeadingIcon({
   isActive,
   progress,
   identity,
-  onHold = false
+  userState = null
 }: TerminalTabLeadingIconProps): React.JSX.Element {
   const t = useTranslate()
   const identityIcon = identity ? (
@@ -67,10 +68,10 @@ export function TerminalTabLeadingIcon({
   ) : agent ? (
     <TerminalTabAgentIdentityIcon agent={agent} isActive={isActive} />
   ) : null
-  if (onHold) {
+  if (userState) {
     return (
       <span className="mr-1 inline-flex shrink-0 items-center gap-1">
-        <ChatOnHoldIcon size="md" />
+        <ChatUserStateIcon state={userState} size="md" />
         {identityIcon}
       </span>
     )

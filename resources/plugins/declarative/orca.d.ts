@@ -72,6 +72,8 @@ declare module 'orca' {
     panel: { id: string }
     /** OrcaNext: the agent chat a `placement: "chat"` panel sits in; null in the sidebar. */
     chat: ReadonlyAtom<ChatContext | null>
+    /** OrcaNext: gives this chat a user state (`hold` puts it to sleep); null clears closed or dropped. */
+    setChatState(state: 'hold' | 'closed' | 'dropped' | null): void
   }
   /** OrcaNext: one agent chat, as a `placement: "chat"` panel sees it. */
   export type ChatContext = {
@@ -84,6 +86,8 @@ declare module 'orca' {
     /** `usedTokens` and `windowTokens` are null when the agent states only a percentage. */
     context: { usedTokens: number | null; windowTokens: number | null; percentage: number; estimated: boolean } | null
     workspaceId: string | null
+    /** OrcaNext: a state the person gave the chat over its agent's own; null when none. */
+    userState: 'hold' | 'closed' | 'dropped' | null
   }
   /** Runs once, after persisted atoms load and before the first render. */
   export type PanelSetup = (ctx: PanelContext) => void | (() => void)

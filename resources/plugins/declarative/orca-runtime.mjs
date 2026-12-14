@@ -399,6 +399,8 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
   visibility: "ui.visibility",
   /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
   chat: "ui.chat",
+  /** guest → host, `{ document, state }`: OrcaNext, the user state a chat panel gives its chat. */
+  chatState: "ui.chatState",
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: "ui.persist",
   /** guest → host, `{ document, entries: [{ key, version, value? }] }`: keyed memory atoms changed. */
@@ -456,7 +458,8 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     "disabled",
     "onChange",
     "appearance",
-    "tone"
+    "tone",
+    "iconOnly"
   ],
   Separator: ["orientation"],
   Progress: ["label", "labelHidden", "value"],
@@ -927,6 +930,10 @@ function isCallable(value) {
 }
 
 // src/shared/plugins/declarative/plugin-chat-context.ts
+var PLUGIN_CHAT_USER_STATES = ["hold", "closed", "dropped"];
+function readPluginChatUserState(raw) {
+  return raw === null ? null : PLUGIN_CHAT_USER_STATES.find((state2) => state2 === raw);
+}
 function isRecord(value) {
   return typeof value === "object" && value !== null;
 }
@@ -952,12 +959,13 @@ function readPluginChatContext(raw) {
       percentage,
       estimated: context.estimated === true
     } : null,
-    workspaceId: typeof raw.workspaceId === "string" ? raw.workspaceId : null
+    workspaceId: typeof raw.workspaceId === "string" ? raw.workspaceId : null,
+    userState: readPluginChatUserState(raw.userState) ?? null
   };
 }
 
 // src/shared/plugins/declarative/runtime/declarative-panel-context.ts
-function createPanelContext(onRetain) {
+function createPanelContext(onRetain, postChatState) {
   const visibility = hostAtom(true);
   const chat = hostAtom(null);
   const lifetime = new AbortController();
@@ -966,7 +974,8 @@ function createPanelContext(onRetain) {
     signal: lifetime.signal,
     visible: visibility.atom,
     panel: { id: "" },
-    chat: chat.atom
+    chat: chat.atom,
+    setChatState: (state2) => postChatState?.(state2)
   };
   let hydratedNow = false;
   let resolve = () => void 0;
@@ -1170,7 +1179,10 @@ function createOrcaDeclarativeRuntime(options) {
   const retention = createMemoryRetention(
     (entries) => post(PLUGIN_DECLARATIVE_MESSAGES.retain, { document: document2, entries })
   );
-  const panel = createPanelContext(retention.start);
+  const panel = createPanelContext(
+    retention.start,
+    (state2) => post(PLUGIN_DECLARATIVE_MESSAGES.chatState, { document: document2, state: state2 })
+  );
   const { context } = panel;
   let component = null;
   let revision = 0;

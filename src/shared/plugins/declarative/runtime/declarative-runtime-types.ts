@@ -1,4 +1,4 @@
-import type { PluginChatContext } from '../plugin-chat-context'
+import type { PluginChatContext, PluginChatUserState } from '../plugin-chat-context'
 import type { PLUGIN_DECLARATIVE_MESSAGES } from '../plugin-declarative-message-names'
 import type { OrcaAtom } from './declarative-atoms'
 import type { OrcaComponent } from './declarative-elements'
@@ -43,7 +43,8 @@ type PostedEvent = (typeof PLUGIN_DECLARATIVE_MESSAGES)[
   | 'error'
   | 'ready'
   | 'persist'
-  | 'retain']
+  | 'retain'
+  | 'chatState']
 
 export type OrcaPanelContext = {
   /** Disposed when the panel closes or reloads. */
@@ -55,6 +56,8 @@ export type OrcaPanelContext = {
   panel: { id: string }
   /** OrcaNext: the agent chat of a `placement: "chat"` panel; null in the sidebar. */
   chat: OrcaAtom<PluginChatContext | null>
+  /** OrcaNext: gives this chat a user state (hold puts it to sleep); null clears closed or dropped. */
+  setChatState: (state: PluginChatUserState | null) => void
 }
 export type OrcaPanelModule = { default?: unknown; setup?: unknown }
 

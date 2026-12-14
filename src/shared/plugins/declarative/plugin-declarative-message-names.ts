@@ -23,6 +23,8 @@ export const PLUGIN_DECLARATIVE_MESSAGES = {
   visibility: 'ui.visibility',
   /** host → guest, `{ chat }`: OrcaNext, the agent chat a `placement: "chat"` panel sits in changed. */
   chat: 'ui.chat',
+  /** guest → host, `{ document, state }`: OrcaNext, the user state a chat panel gives its chat. */
+  chatState: 'ui.chatState',
   /** guest → host, `{ entries: [{ scope, key, version, value }] }`: persisted atoms changed. */
   persist: 'ui.persist',
   /** guest → host, `{ document, entries: [{ key, version, value? }] }`: keyed memory atoms changed. */
@@ -84,7 +86,8 @@ export const PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     'disabled',
     'onChange',
     'appearance',
-    'tone'
+    'tone',
+    'iconOnly'
   ],
   Separator: ['orientation'],
   Progress: ['label', 'labelHidden', 'value'],

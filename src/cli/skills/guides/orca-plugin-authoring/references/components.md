@@ -28,7 +28,7 @@ Everything a components panel (`"ui": "components"`) imports comes from `orca`. 
 - `ListItem` (children: any): `title?: string; description?: string; icon?: IconName; current?: boolean; disabled?: boolean; onPress?: Press`
 - `Input` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; type?: 'text' | 'search' | 'password'; maxLength?: number; invalid?: boolean; disabled?: boolean; onChange?: (value: string) => void; onSubmit?: (value: string) => void`
 - `Switch` (children: none): `label: string; checked?: boolean; defaultChecked?: boolean; disabled?: boolean; onChange?: (checked: boolean) => void`
-- `Select` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName }[]; disabled?: boolean; onChange?: (value: string) => void; appearance?: 'field' | 'badge'; tone?: Tone`
+- `Select` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName; state?: 'working' | 'waiting' | 'ready' | 'hold' | 'closed' | 'dropped' }[]; disabled?: boolean; onChange?: (value: string) => void; appearance?: 'field' | 'badge'; tone?: Tone; iconOnly?: boolean`
 - `Separator` (children: none): `orientation?: 'horizontal' | 'vertical'`
 - `Progress` (children: none): `label: string; labelHidden?: boolean; value?: number`
 - `Spinner` (children: none): `label: string; labelHidden?: boolean`
@@ -90,7 +90,7 @@ Declare requests and worker posts once with declaration merging, in a file both 
 
 - `PersistScope = 'memory' | 'plugin' | 'workspace' | 'storage'`: Where a keyed atom survives: this panel run, every run of the plugin, per workspace, or the plugin's own storage under the atom's key (`storage:own`), shared with its worker and other panels and kept current when they change it.
 - `AtomOptions<T> = { persist?: PersistScope; version?: number; migrate?: (stored: JsonValue, fromVersion: number) => T }`
-- `PanelContext = { subscriptions: Disposable[]; signal: AbortSignal; visible: ReadonlyAtom<boolean>; panel: { id: string }; chat: ReadonlyAtom<ChatContext | null> }`: Passed to the module's optional `export function setup(ctx)`.
+- `PanelContext = { subscriptions: Disposable[]; signal: AbortSignal; visible: ReadonlyAtom<boolean>; panel: { id: string }; chat: ReadonlyAtom<ChatContext | null>; setChatState(state: 'hold' | 'closed' | 'dropped' | null): void }`: Passed to the module's optional `export function setup(ctx)`.
 - `PanelSetup = (ctx: PanelContext) => void | (() => void)`: Runs once, after persisted atoms load and before the first render.
 - `HostError = Error & { code: string; retryable: boolean; retryAfterMs?: number }`: Rejections carry a `code` (`not_permitted`, `capability_denied`, `timeout`, ...).
 - `PluginRequestOptions = { signal?: AbortSignal; timeoutMs?: number }`: `timeoutMs` (at most 120000, default 30000) is how long the worker may take.

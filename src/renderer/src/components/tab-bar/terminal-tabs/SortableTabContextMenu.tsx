@@ -1,5 +1,5 @@
 import { CopyX, Pencil, Pin, PinOff, SquareTerminal, Timer, X } from 'lucide-react'
-import { ChatHoldMenuItem } from '../../native-chat/hold/ChatHoldMenuItem'
+import { ChatStateMenuItems } from '../../native-chat/hold/ChatStateMenuItems'
 import {
   ContextMenuItem,
   ContextMenuSeparator,
@@ -179,7 +179,7 @@ export function SortableTabContextMenu({
           {renameShortcut ? <ContextMenuShortcut>{renameShortcut}</ContextMenuShortcut> : null}
         </ContextMenuItem>
       ) : null}
-      {nativeChat ? <ChatHoldMenuItem tabId={tab.id} sessionId={nativeChat.sessionId} /> : null}
+      {nativeChat ? <ChatStateMenuItems tabId={tab.id} sessionId={nativeChat.sessionId} /> : null}
       <TabColorPickerRow
         selectedColor={tab.color}
         onSelectColor={(color) => onSetTabColor(tab.id, color)}

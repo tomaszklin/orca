@@ -19,7 +19,8 @@ import { agentRowDisplayDotState as getAgentDotState } from '../../../../../../s
 import { getAgentRowPrimaryText } from '../../../../../../shared/agent-status/presentation/agent-row-primary-text'
 import { useAgentRowConversationNaming } from '@/components/dashboard/rows/use-agent-row-conversation-name'
 import { ForkMarkedName } from '@/components/native-chat/fork/ForkMarkedName'
-import { ChatOnHoldIcon, useChatOnHold } from '@/components/native-chat/hold/ChatOnHoldIcon'
+import { ChatUserStateIcon } from '@/components/native-chat/hold/ChatUserStateIcon'
+import { useChatUserState } from '@/components/native-chat/hold/chat-user-state'
 import { chatPaneKeySessionId } from '../../../../../../shared/agent-session/view/chat-pane-address'
 import { forkMarkedNameText } from '@/components/native-chat/fork/fork-marked-name-text'
 import { lastEnteredDoneAt } from '@/components/dashboard/rows/agent-finished-timestamp'
@@ -153,7 +154,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   const hideIcon = hideIdentityIcon || agent.rowSource === 'subagent'
   const { presentation, dotStateOverride } = resolveRowProgramStatus(agent)
   const dotState = dotStateOverride ?? getAgentDotState(agent)
-  const onHold = useChatOnHold(
+  const userState = useChatUserState(
     agent.rowSource === 'subagent' ? undefined : (chatPaneKeySessionId(agent.paneKey) ?? undefined)
   )
   const { name: conversationName, forked } = useAgentRowConversationNaming(agent)
@@ -283,8 +284,8 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
       ) : (
         <>
           {/* Show the actionable disabled reason over every hit area. */}
-          {onHold ? (
-            <ChatOnHoldIcon size="sm" tooltipSide="right" />
+          {userState ? (
+            <ChatUserStateIcon state={userState} size="sm" tooltipSide="right" />
           ) : (
             <AgentStateDot
               state={dotState}

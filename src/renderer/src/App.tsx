@@ -1,5 +1,6 @@
 import { PluginUpdateReviewHost } from './components/plugins/dialogs/PluginUpdateReviewHost'
 import { PluginChatNameMarks } from './components/native-chat/plugin-band/PluginChatNameMarks'
+import { ChatUserStateWatch } from './components/native-chat/hold/ChatUserStateWatch'
 import { useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
@@ -179,6 +180,7 @@ function App(): React.JSX.Element {
             <PluginShotReplayMount />
             <PluginUpdateReviewHost />
             {desktop && <PluginChatNameMarks />}
+            {desktop && <ChatUserStateWatch />}
           </>
         )}
         {createPortal(
