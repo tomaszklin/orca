@@ -19,6 +19,7 @@
     "underProject": "ws.nameHidden && place.hideRepoBadge && !place.inPinnedSection && !place.compactLine && !vars.hasWindowMarker",
     "folderLine": "vars.folder && (ws.identity != null || !vars.underProject)",
     "nameHidden": "vars.underProject && ((vars.metaRow && ws.identity != null) || (options.show.inlineAgents && !vars.compact && agents != null && agents.count > 0))",
+    "noSessions": "vars.underProject && !vars.nameHidden",
     "detachedInMeta": "vars.metaRow && !vars.newStyle && !vars.folder && ws.detachedHead",
     "branch": "!vars.folder && len(ws.branch) > 0 && !vars.newStyle && (!vars.compact || ws.branch != ws.name)",
     "identityInMeta": "vars.newStyle && vars.metaRow && (options.show.branch || vars.nameHidden) && ws.identity != null",
@@ -87,8 +88,10 @@
                 { "el": "LineAgentMore", "when": "!vars.hasWindowMarker && place.compactLine" },
                 {
                   "el": "Title",
+                  "when": "!vars.noSessions",
                   "props": { "dimWhenRead": "=vars.v1", "tooltip": "=!vars.hoverDetails" }
                 },
+                { "el": "NoSessions", "when": "vars.noSessions" },
                 {
                   "el": "RenameError",
                   "when": "!vars.hasWindowMarker && ws.hasRenameError && !ws.isRenaming"

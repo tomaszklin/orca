@@ -14,6 +14,7 @@ import {
   WorktreeCardSparseBadge
 } from '../identity/worktree-card-header-items'
 import { WorktreeCardNotificationsMutedBadge } from '../identity/WorktreeCardNotificationsMutedBadge'
+import { WorktreeCardNoSessions } from '../identity/WorktreeCardNoSessions'
 import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 
@@ -227,6 +228,7 @@ export const CARD_IDENTITY_PARTS = {
     <CardTitle props={props} card={card} />
   )),
   TitleStatus: part([], () => <WorktreeCardTitleStatus />),
+  NoSessions: part([], () => <WorktreeCardNoSessions />),
   TitlePrSlot: part(['hasHoverDetails'], (props, _children, card) => (
     <CardTitlePrSlot card={card} hasHoverDetails={props.hasHoverDetails === true} />
   )),

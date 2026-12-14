@@ -35369,6 +35369,9 @@
       "put": "Put on Hold",
       "busy": "This chat is still busy. Put it on hold once it is done.",
       "failed": "Couldn't put this chat on hold"
+    },
+    "workspaceCard": {
+      "noSessions": "No sessions"
     }
   }
 }
