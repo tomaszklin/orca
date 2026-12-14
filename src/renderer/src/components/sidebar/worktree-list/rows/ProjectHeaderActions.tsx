@@ -2,6 +2,13 @@ import React from 'react'
 import { usePluginWorkspaceNameHidden } from '@/store/plugins/workspace-decorations/plugin-workspace-subtitles'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
+import { useAppStoreKeys2When } from '@/store/use-app-store-keys'
+import { getWorkspacePortsByWorktreeId } from '@/lib/workspace-ports/workspace-port-groups'
+import { WorktreeCardDetailsHover } from '../../workspace-card/details/WorktreeCardMeta'
+import {
+  WorktreeCardPortsDetails,
+  WorktreeCardPortsTrigger
+} from '../../workspace-card/details/WorktreeCardPorts'
 import { cn } from '@/lib/class-names'
 
 // Hover actions overlay titles; touch keeps them in flow. Pointer/self-stretch prevent action gutters becoming drag handles.
@@ -14,6 +21,37 @@ export const PROJECT_HEADER_ACTIONS_CLASS_NAME = cn(
   'has-[:focus-visible]:pointer-events-auto has-[:focus-visible]:opacity-100',
   'has-[button[aria-expanded=true]]:pointer-events-auto has-[button[aria-expanded=true]]:opacity-100'
 )
+
+export function ProjectHeaderPorts({ repo }: { repo: Repo }): React.JSX.Element | null {
+  const workspaceId = getRepoMainWorktreeId(repo)
+  const nameHidden = usePluginWorkspaceNameHidden(workspaceId)
+  const ports = useAppStoreKeys2When(
+    nameHidden,
+    'worktreeCardProperties',
+    'workspacePortScan',
+    (properties, scan) =>
+      properties.includes('ports')
+        ? getWorkspacePortsByWorktreeId(scan?.result).get(workspaceId)
+        : undefined,
+    undefined
+  )
+  if (!ports?.length) {
+    return null
+  }
+  return (
+    <WorktreeCardDetailsHover
+      issue={null}
+      linearIssue={null}
+      review={null}
+      comment={null}
+      detailsAfter={<WorktreeCardPortsDetails ports={ports} />}
+    >
+      <span data-repo-header-action="" className="inline-flex shrink-0">
+        <WorktreeCardPortsTrigger ports={ports} />
+      </span>
+    </WorktreeCardDetailsHover>
+  )
+}
 
 export function ProjectHeaderActions({
   repo,

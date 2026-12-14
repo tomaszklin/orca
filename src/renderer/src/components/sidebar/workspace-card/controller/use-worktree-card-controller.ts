@@ -1,3 +1,4 @@
+import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
 import { useCallback, useState } from 'react'
 import { useWorkspaceReferenceDetails } from '../review/use-workspace-reference-details'
 import { getReadonlyWorkspaceAttachments } from '../../../../../../shared/workspace-attachments/workspace-attachments'
@@ -165,6 +166,8 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     !props.inPinnedSection &&
     !compactLine &&
     !isWindowMarker
+  const mainProjectSessions =
+    projectSessions && repo != null && worktree.id === getRepoMainWorktreeId(repo)
   const secondary = useWorktreeCardSecondaryDetails({
     worktree,
     repo,
@@ -180,7 +183,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     showBot: !compactLine,
     projectSessions,
     showComment,
-    showPorts,
+    showPorts: showPorts && !mainProjectSessions,
     issueDisplay: linked.issueDisplay,
     linearIssue: linked.linearIssue,
     linearIssueDisplay: linked.linearIssueDisplay,
@@ -208,6 +211,7 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     ...foundation,
     ...review,
     projectSessions,
+    mainProjectSessions,
     ...linked,
     setTitleRenaming,
     detailsHoverControl,

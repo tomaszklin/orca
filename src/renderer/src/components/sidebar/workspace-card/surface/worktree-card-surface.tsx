@@ -87,13 +87,16 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
       className={cn(
         WORKTREE_CARD_SURFACE_CLASS_NAME,
         'flex flex-col',
-        card.projectSessions || (titleOnlyCard && card.compactLine)
-          ? 'py-px'
-          : titleOnlyCard
-            ? 'py-2'
-            : newCardStyleV2
-              ? 'py-1.5'
-              : 'pt-1.25 pb-1.5',
+        // Reclaim part of the virtual list's gap around a project's session list.
+        card.mainProjectSessions && !card.lineageChildCount
+          ? '-my-1'
+          : card.projectSessions || (titleOnlyCard && card.compactLine)
+            ? 'py-px'
+            : titleOnlyCard
+              ? 'py-2'
+              : newCardStyleV2
+                ? 'py-1.5'
+                : 'pt-1.25 pb-1.5',
         newCardStyleV2 && !frame.statusLane && 'pr-2',
         flushSurface && 'w-[calc(100%-0.25rem)]',
         // Navigation updates the live attribute before React; it must own the complete active style.
