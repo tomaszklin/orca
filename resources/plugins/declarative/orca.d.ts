@@ -77,6 +77,11 @@ declare module 'orca' {
      * sidebars, phones and `orca agent list` show it; null takes it off. A repeat sends nothing.
      */
     setChatMark(mark: string | null): void
+    /**
+     * OrcaNext: the mark every chat carries for its agent's state (`waiting` also covers blocked),
+     * where the chat sets none of its own; null takes them off. A repeat sends nothing.
+     */
+    setChatStatusMarks(marks: { working?: string; waiting?: string; done?: string } | null): void
   }
   /** OrcaNext: one agent chat, as a `placement: "chat"` panel sees it. */
   export type ChatContext = {

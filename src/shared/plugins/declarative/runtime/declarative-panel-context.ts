@@ -4,23 +4,27 @@ import type { OrcaPanelContext } from './declarative-runtime-types'
 import {
   readPluginChatContext,
   type PluginChatContext,
-  type PluginChatMark
+  type PluginChatMark,
+  type PluginChatStatusMarks
 } from '../plugin-chat-context'
 
 /**
  * The `setup(ctx)` context, and hydration: panel id, visibility and persisted atoms from Orca.
  * `onRetain` runs when Orca asks for keyed memory atoms, to hand them to a dev hot reload.
- * `postChatMark` sends a chat panel's title mark to Orca.
+ * `postChatMark` sends a chat panel's name marks to Orca.
  */
 export function createPanelContext(
   onRetain?: () => void,
-  postChatMark?: (mark: PluginChatMark | null) => void
+  postChatMark?: (
+    fields: { mark: PluginChatMark | null } | { statusMarks: PluginChatStatusMarks | null }
+  ) => void
 ) {
   const visibility = hostAtom(true)
   const chat = hostAtom<PluginChatContext | null>(null)
   const lifetime = new AbortController()
-  // Plugins may set the mark on every draw; only a change crosses to Orca.
+  // Plugins may set marks on every draw; only a change crosses to Orca.
   let sentMark: string | undefined
+  let sentStatusMarks: string | undefined
   const context: OrcaPanelContext = {
     subscriptions: [],
     signal: lifetime.signal,
@@ -31,7 +35,14 @@ export function createPanelContext(
       const json = JSON.stringify(mark)
       if (json !== sentMark) {
         sentMark = json
-        postChatMark?.(mark)
+        postChatMark?.({ mark })
+      }
+    },
+    setChatStatusMarks(marks) {
+      const json = JSON.stringify(marks)
+      if (json !== sentStatusMarks) {
+        sentStatusMarks = json
+        postChatMark?.({ statusMarks: marks })
       }
     }
   }

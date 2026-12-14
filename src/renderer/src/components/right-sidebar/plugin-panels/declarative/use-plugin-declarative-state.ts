@@ -9,8 +9,10 @@ import {
 import type { PluginPanelStateSnapshot } from '../../../../../../shared/plugins/declarative/plugin-declarative-panel-state'
 import {
   readPluginChatMark,
+  readPluginChatStatusMarks,
   type PluginChatContext,
-  type PluginChatMark
+  type PluginChatMark,
+  type PluginChatStatusMarks
 } from '../../../../../../shared/plugins/declarative/plugin-chat-context'
 import { useAppStore } from '@/store/index'
 import { createPluginDeclarativeRetainedMemory } from './plugin-declarative-retained-memory'
@@ -49,6 +51,7 @@ export function usePluginDeclarativeState(options: {
   chat?: PluginChatContext
   /** OrcaNext: the chat panel's title mark changed. */
   onChatMark?: (mark: PluginChatMark | null) => void
+  onChatStatusMarks?: (marks: PluginChatStatusMarks | null) => void
 }): { onGuestEvent: (event: string, payload: unknown) => void } {
   const { panelId, sessionToken, visible, sendToGuest } = options
   const hotReload = options.hotReload === true
@@ -60,7 +63,7 @@ export function usePluginDeclarativeState(options: {
   const [readyDocument, setReadyDocument] = useState<string | null>(null)
   const chat = options.chat
   const chatJson = chat ? JSON.stringify(chat) : null
-  const onChatMark = options.onChatMark
+  const { onChatMark, onChatStatusMarks } = options
   const latest = useRef({
     panelId,
     sessionToken,
@@ -68,13 +71,23 @@ export function usePluginDeclarativeState(options: {
     workspace,
     sendToGuest,
     chat,
-    onChatMark
+    onChatMark,
+    onChatStatusMarks
   })
   // The workspace each `ui.hydrate` carried, by its id: a guest's write is stored under the
   // workspace its values came from, not the one active when it arrives.
   const [hydrations] = useState(() => ({ next: 0, workspaces: new Map<number, string | null>() }))
   useEffect(() => {
-    latest.current = { panelId, sessionToken, visible, workspace, sendToGuest, chat, onChatMark }
+    latest.current = {
+      panelId,
+      sessionToken,
+      visible,
+      workspace,
+      sendToGuest,
+      chat,
+      onChatMark,
+      onChatStatusMarks
+    }
   })
 
   useEffect(() => {
@@ -135,12 +148,17 @@ export function usePluginDeclarativeState(options: {
         return
       }
       if (event === PLUGIN_DECLARATIVE_MESSAGES.chatMark) {
-        const mark =
-          typeof payload === 'object' && payload !== null && 'mark' in payload
-            ? readPluginChatMark(payload.mark)
-            : undefined
-        if (mark !== undefined && latest.current.chat) {
+        if (typeof payload !== 'object' || payload === null || !latest.current.chat) {
+          return
+        }
+        const mark = 'mark' in payload ? readPluginChatMark(payload.mark) : undefined
+        if (mark !== undefined) {
           latest.current.onChatMark?.(mark)
+        }
+        const statusMarks =
+          'statusMarks' in payload ? readPluginChatStatusMarks(payload.statusMarks) : undefined
+        if (statusMarks !== undefined) {
+          latest.current.onChatStatusMarks?.(statusMarks)
         }
         return
       }

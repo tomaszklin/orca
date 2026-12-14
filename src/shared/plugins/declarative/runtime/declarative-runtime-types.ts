@@ -1,4 +1,8 @@
-import type { PluginChatContext, PluginChatMark } from '../plugin-chat-context'
+import type {
+  PluginChatContext,
+  PluginChatMark,
+  PluginChatStatusMarks
+} from '../plugin-chat-context'
 import type { PLUGIN_DECLARATIVE_MESSAGES } from '../plugin-declarative-message-names'
 import type { OrcaAtom } from './declarative-atoms'
 import type { OrcaComponent } from './declarative-elements'
@@ -58,6 +62,8 @@ export type OrcaPanelContext = {
   chat: OrcaAtom<PluginChatContext | null>
   /** OrcaNext: puts `mark` (an emoji) before this chat's name, null takes it off; a repeat sends nothing. */
   setChatMark: (mark: PluginChatMark | null) => void
+  /** OrcaNext: every chat's mark for its agent's state, where the chat sets none; null takes them off. */
+  setChatStatusMarks: (marks: PluginChatStatusMarks | null) => void
 }
 export type OrcaPanelModule = { default?: unknown; setup?: unknown }
 

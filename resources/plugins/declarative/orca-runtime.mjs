@@ -964,6 +964,7 @@ function createPanelContext(onRetain, postChatMark) {
   const chat = hostAtom(null);
   const lifetime = new AbortController();
   let sentMark;
+  let sentStatusMarks;
   const context = {
     subscriptions: [],
     signal: lifetime.signal,
@@ -974,7 +975,14 @@ function createPanelContext(onRetain, postChatMark) {
       const json = JSON.stringify(mark);
       if (json !== sentMark) {
         sentMark = json;
-        postChatMark?.(mark);
+        postChatMark?.({ mark });
+      }
+    },
+    setChatStatusMarks(marks) {
+      const json = JSON.stringify(marks);
+      if (json !== sentStatusMarks) {
+        sentStatusMarks = json;
+        postChatMark?.({ statusMarks: marks });
       }
     }
   };
@@ -1182,7 +1190,7 @@ function createOrcaDeclarativeRuntime(options) {
   );
   const panel = createPanelContext(
     retention.start,
-    (mark) => post(PLUGIN_DECLARATIVE_MESSAGES.chatMark, { document: document2, mark })
+    (fields) => post(PLUGIN_DECLARATIVE_MESSAGES.chatMark, { document: document2, ...fields })
   );
   const { context } = panel;
   let component = null;

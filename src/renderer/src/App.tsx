@@ -1,4 +1,5 @@
 import { PluginUpdateReviewHost } from './components/plugins/dialogs/PluginUpdateReviewHost'
+import { PluginChatNameMarks } from './components/native-chat/plugin-band/PluginChatNameMarks'
 import { useCallback, useEffect, useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { Toaster } from '@/components/ui/sonner'
@@ -177,6 +178,7 @@ function App(): React.JSX.Element {
             <PlainSshTerminalPanels />
             <PluginShotReplayMount />
             <PluginUpdateReviewHost />
+            {desktop && <PluginChatNameMarks />}
           </>
         )}
         {createPortal(

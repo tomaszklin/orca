@@ -65,3 +65,27 @@ export function readPluginChatMark(raw: unknown): PluginChatMark | null | undefi
     ? raw
     : undefined
 }
+
+/** OrcaNext: the mark each chat shows for its agent's state when no mark of its own is set. */
+export type PluginChatStatusMarks = { working?: string; waiting?: string; done?: string }
+
+/** Host-side read of a guest's status marks: null clears them, anything malformed is ignored. */
+export function readPluginChatStatusMarks(raw: unknown): PluginChatStatusMarks | null | undefined {
+  if (raw === null) {
+    return null
+  }
+  if (!isRecord(raw)) {
+    return undefined
+  }
+  const marks: PluginChatStatusMarks = {}
+  for (const state of ['working', 'waiting', 'done'] as const) {
+    const mark = readPluginChatMark(raw[state] ?? null)
+    if (mark === undefined) {
+      return undefined
+    }
+    if (mark !== null) {
+      marks[state] = mark
+    }
+  }
+  return marks
+}

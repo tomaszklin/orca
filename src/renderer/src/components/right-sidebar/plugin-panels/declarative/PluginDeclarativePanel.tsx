@@ -6,7 +6,8 @@ import { PLUGIN_FRAME_USER_METHODS } from '../../../../../../shared/plugins/work
 import type { PluginLinkClick } from '../../../../../../shared/plugins/view/plugin-view-protocol'
 import type {
   PluginChatContext,
-  PluginChatMark
+  PluginChatMark,
+  PluginChatStatusMarks
 } from '../../../../../../shared/plugins/declarative/plugin-chat-context'
 import { PluginDeclarativeView } from '@/components/plugins/declarative/PluginDeclarativeView'
 import type { PluginDeclarativeEmit } from '@/components/plugins/declarative/PluginDeclarativeControls'
@@ -44,6 +45,7 @@ type PluginDeclarativePanelProps = {
   visible?: boolean
   chat?: PluginChatContext
   onChatMark?: (mark: PluginChatMark | null) => void
+  onChatStatusMarks?: (marks: PluginChatStatusMarks | null) => void
 }
 
 function subscribeDocumentVisibility(onChange: () => void): () => void {
@@ -69,7 +71,8 @@ export function PluginDeclarativePanel({
   hotReload = false,
   visible,
   chat,
-  onChatMark
+  onChatMark,
+  onChatStatusMarks
 }: PluginDeclarativePanelProps): React.JSX.Element {
   const frameRef = useRef<PluginFrameElement | null>(null)
   const sendToGuest = useCallback((event: string, payload: unknown) => {
@@ -87,7 +90,8 @@ export function PluginDeclarativePanel({
     sendToGuest,
     hotReload,
     chat,
-    onChatMark
+    onChatMark,
+    onChatStatusMarks
   })
   const {
     rendered,
