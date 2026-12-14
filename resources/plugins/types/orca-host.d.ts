@@ -148,7 +148,7 @@ declare module 'orca/host' {
       result: { ok: true }
       surfaces: "worker"
     }
-    /** Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path; `null` gives it back to Orca. `hideName: true` also hides the workspace's name on its card while the card sits under its project's row, which already shows that name (a folder project's only workspace). Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled. Since host API 1.11. */
+    /** Sets the line under a workspace's name in the sidebar, where Orca shows its branch or folder path. `hideName: true` hides the workspace's name on its card while the card sits under its project's row, which already shows that name (a folder project's only workspace), and the card has that line or agent rows to show. `subtitle: null` without `hideName` gives the card back to Orca. Desktop app only; lasts until Orca restarts, and goes away while the plugin is disabled. Since host API 1.11. */
     "workspace.decorate": {
       params: { workspaceId: string; subtitle: string | null; hideName?: boolean }
       result: { ok: true }
