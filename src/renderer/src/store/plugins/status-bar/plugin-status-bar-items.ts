@@ -1,7 +1,10 @@
 import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
 import type { PluginHostListEntry } from '../../../../../shared/plugins/plugin-list-entry'
-import type { PluginStatusBarItemAlignment } from '../../../../../shared/plugins/contributions/plugin-status-bar-item-contribution'
+import type {
+  PluginStatusBarItemAlignment,
+  PluginStatusBarItemContribution
+} from '../../../../../shared/plugins/contributions/plugin-status-bar-item-contribution'
 import type { PluginStatusBarOverrides } from '../../../../../shared/plugins/contributions/plugin-status-bar-state'
 import type { PluginDeclarativeTone } from '../../../../../shared/plugins/declarative/plugin-declarative-catalog'
 import {
@@ -19,7 +22,7 @@ export type ActivePluginStatusBarItem = {
   key: string
   pluginName: string
   text?: string
-  icon?: string
+  icon?: PluginStatusBarItemContribution['icon']
   alignment: PluginStatusBarItemAlignment
   tone: PluginDeclarativeTone
   tooltip: string

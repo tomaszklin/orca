@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import { selectFloatingWorkspaceShortcutsActive } from '@/store/slices/keybindings/floating-workspace-shortcuts-selector'
 import { isPluginCommandInactiveFloatingWorkspaceAlias } from '@/lib/plugins/commands/plugin-command-floating-workspace'
 import {
@@ -12,6 +13,7 @@ import { selectWorktreeCreationSurfaceShown } from '@/lib/workspace/creation/wor
 import { toast } from 'sonner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { PluginDeclarativeIconGlyph } from '@/components/plugins/declarative/plugin-declarative-icons'
+import { resolvePluginPanelIcon } from '@/components/right-sidebar/plugin-panels/plugin-panel-activity-items'
 import { executePluginCommand } from '@/lib/plugins/commands/plugin-command-execution'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -54,7 +56,12 @@ function PluginStatusBarItem({
   const tooltip = unavailable ? `${item.tooltip} · ${unavailable}` : item.tooltip
   const content = (
     <>
-      {item.icon ? <PluginDeclarativeIconGlyph name={item.icon} className="size-3" /> : null}
+      {typeof item.icon === 'string' ? (
+        <PluginDeclarativeIconGlyph name={item.icon} className="size-3" />
+      ) : item.icon ? (
+        // The path icon's component is cached per icon, so its identity holds across renders.
+        createElement(resolvePluginPanelIcon(undefined, item.icon), { className: 'size-3' })
+      ) : null}
       {item.text !== undefined ? <span className="text-[11px]">{item.text}</span> : null}
     </>
   )

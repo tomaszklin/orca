@@ -4,7 +4,7 @@ import { safePluginDisplayText } from '../manifest/plugin-display-text'
 import { pluginCommandIdSchema, pluginIdSchema } from '../manifest/plugin-manifest-fields'
 import { pluginFieldDoc } from '../manifest/plugin-schema-field-docs'
 import { PLUGIN_DECLARATIVE_TONES } from '../declarative/plugin-declarative-prop-schemas'
-import { PLUGIN_PANEL_ICONS } from './plugin-panel-contribution'
+import { pluginPanelIconSchema } from './plugin-panel-contribution'
 
 /** First release that reads `contributes.statusBarItems` and `statusBar.update`. */
 export const PLUGIN_STATUS_BAR_SINCE = '1.4.248'
@@ -22,10 +22,15 @@ export const pluginStatusBarItemDisplayFields = {
   text: safePluginDisplayText(z.string().max(PLUGIN_STATUS_BAR_TEXT_MAX_LENGTH))
     .optional()
     .meta(pluginFieldDoc('Short label shown in the status bar.', SINCE, ['3 blocked'])),
-  icon: z
-    .enum(PLUGIN_PANEL_ICONS)
+  icon: pluginPanelIconSchema
     .optional()
-    .meta(pluginFieldDoc('Icon shown before the text, from the panel icon set.', SINCE, ['bell'])),
+    .meta(
+      pluginFieldDoc(
+        'Icon shown before the text: a name from the panel icon set, or (OrcaNext fork) an inline SVG path icon as a panel `icon` takes.',
+        SINCE,
+        ['bell']
+      )
+    ),
   tone: z
     .enum(PLUGIN_DECLARATIVE_TONES)
     .optional()
