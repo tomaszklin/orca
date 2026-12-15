@@ -31,7 +31,7 @@ const badgeVariants = cva(
         /** A task label inside a dense reference row's metadata line. */
         referenceLabel: 'h-3.5 border-border px-1 py-0 text-3xs font-normal text-muted-foreground',
         projectLabel:
-          'rounded px-1.5 py-0 text-2xs font-semibold text-foreground bg-foreground/10 data-[label-style=violet]:bg-ai-action-accent/30',
+          'rounded px-1.5 py-0 text-2xs font-semibold text-foreground border-foreground/20 bg-foreground/15 data-[label-style=violet]:border-ai-action-accent/80 data-[label-style=violet]:bg-[color-mix(in_srgb,var(--ai-action-accent)_50%,var(--background))]',
         /** An uppercase kind label set before a banner title; takes its color from the parent. */
         paneLabel:
           'h-4 border-current/30 px-1.5 py-0 align-[1px] text-3xs font-semibold tracking-wider uppercase',

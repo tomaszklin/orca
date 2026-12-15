@@ -60,7 +60,7 @@ export function PluginDeclarativeListItem({
         <span
           aria-hidden
           style={props.barColor ? { backgroundColor: props.barColor } : undefined}
-          className="pointer-events-none absolute inset-y-1 start-0 w-[3px] rounded-full bg-ai-action-accent"
+          className="pointer-events-none absolute inset-y-1 start-0 w-1 rounded-full bg-ai-action-accent"
         />
       ) : null}
     </li>
