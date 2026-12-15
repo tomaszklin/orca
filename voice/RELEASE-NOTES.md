@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 189 (2026-12-15)
+
+- Pauza czytania automatycznego zostaje po restarcie Orki. Wznawia je przycisk w powiadomieniu albo
+  kafelek w aucie.
+
 ## Build 188 (2026-12-13)
 
 - Wiadomość, którą czytnik zaczął czytać po twojej wypowiedzi, zostaje bieżącą sesją, więc następna
