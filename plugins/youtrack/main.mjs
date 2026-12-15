@@ -227,7 +227,8 @@ async function reviewCandidates(search) {
 async function issues({ query, skip = 0, login }, { signal }) {
   const { site, token } = await requireConnection()
   const text = `${query ?? ''}`.trim()
-  const includeReviews = site === REVIEW_SITE && text === 'for: me #Unresolved' && login
+  const assignedToMe = text === 'for: me #Unresolved'
+  const includeReviews = site === REVIEW_SITE && assignedToMe && login
   const unresolvedOnly = /(^|\s)#unresolved(?=\s|$)/i.test(text) && !/\bor\b|[()"]/i.test(text)
   let offset = skip
   const search = (filter) => {
@@ -260,6 +261,7 @@ async function issues({ query, skip = 0, login }, { signal }) {
       .slice(0, PAGE)
       .map((issue) => toIssue(site, issue))
       .filter((row) => !unresolvedOnly || !row.resolved)
+      .filter((row) => !assignedToMe || !/^on[\s-]*hold$/i.test(row.state?.trim() ?? ''))
     for (const issue of candidates.slice(0, PAGE)) {
       const row = toIssue(site, issue)
       if (awaitingVerification(site, row.id, row.state) && isReviewer(issue, login)) {
