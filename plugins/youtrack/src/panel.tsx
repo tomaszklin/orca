@@ -166,19 +166,12 @@ function swatch(color: string | null) {
   return supportsSwatches && color ? { dotColor: color } : {}
 }
 
-function IssueTitle({ issue }: { issue: Issue }) {
+function IssueId({ issue }: { issue: Issue }) {
   const extra = issue.id.startsWith('DIVX-')
   const label = supportsLabels
     ? { labelStyle: extra ? ('violet' as const) : ('neutral' as const) }
     : { tone: extra ? ('accent' as const) : ('neutral' as const) }
-  return (
-    <Row gap="xs">
-      <Badge {...label}>{issue.id}</Badge>
-      <Text weight="medium" truncate>
-        {issue.summary}
-      </Text>
-    </Row>
-  )
+  return <Badge {...label}>{issue.id}</Badge>
 }
 
 function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boolean }) {
@@ -232,7 +225,12 @@ function Detail({ issue }: { issue: Issue }) {
       gap="xs"
     >
       <Box direction="row" justify="between" shrink={false} gap="xs">
-        <IssueTitle issue={issue} />
+        <Row gap="xs">
+          <IssueId issue={issue} />
+          <Text weight="medium" truncate>
+            {issue.summary}
+          </Text>
+        </Row>
         <IconButton
           icon="close"
           label="Close issue details"
@@ -318,27 +316,29 @@ function Issues() {
           <Collapsible title={`${group.title} (${group.issues.length})`} defaultOpen>
             <Stack gap="none">
               {group.issues.map((i) => (
-                <Row key={i.id} justify="between" gap="xs">
-                  <List label={i.id}>
-                    <ListItem
-                      {...(supportsBarColor && i.priorityColor
-                        ? { barColor: i.priorityColor }
-                        : {})}
-                      current={i.id === picked}
-                      onPress={() => select(i.id)}
-                    >
-                      <IssueTitle issue={i} />
-                      <IssueMeta issue={i} />
-                    </ListItem>
-                  </List>
-                  <IconButton
-                    icon="open-external"
-                    label={`Open ${i.id} in browser`}
-                    tooltip="Open in browser"
-                    variant="ghost"
-                    size="xs"
-                    onPress={() => openIssue(i)}
-                  />
+                <Row key={i.id} gap="none" align="start">
+                  <Box shrink={false}>
+                    <List label={`Open ${i.id} in YouTrack`}>
+                      <ListItem
+                        {...(supportsBarColor && i.priorityColor
+                          ? { barColor: i.priorityColor }
+                          : {})}
+                        onPress={() => openIssue(i)}
+                      >
+                        <IssueId issue={i} />
+                      </ListItem>
+                    </List>
+                  </Box>
+                  <Box grow minWidth={0}>
+                    <List label={i.id}>
+                      <ListItem current={i.id === picked} onPress={() => select(i.id)}>
+                        <Text weight="medium" truncate>
+                          {i.summary}
+                        </Text>
+                        <IssueMeta issue={i} />
+                      </ListItem>
+                    </List>
+                  </Box>
                 </Row>
               ))}
             </Stack>
