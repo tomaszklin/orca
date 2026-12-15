@@ -20,8 +20,12 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
 const page = {
   issues: [
     issue('DEMO-12', 'Dash ability with a cooldown', 'In Progress', 'Demo User'),
-    issue('DEMO-9', 'Main menu freezes after a lost connection', 'Open', null),
-    issue('DEMO-4', 'Save slots for the tutorial', 'Submitted', 'Demo User')
+    {
+      ...issue('DEMO-9', 'Main menu freezes after a lost connection', 'Blocked', null),
+      type: 'Bug',
+      priority: 'Major'
+    },
+    issue('DEMO-4', 'Save slots for the tutorial', 'To Verify', 'Demo User')
   ],
   nextSkip: 3
 }

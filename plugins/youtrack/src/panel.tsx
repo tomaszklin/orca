@@ -8,7 +8,6 @@ import {
   EmptyState,
   IconButton,
   Input,
-  KeyValue,
   Link,
   List,
   ListItem,
@@ -25,7 +24,7 @@ import {
   Stack,
   Text
 } from 'orca'
-import type { PanelContext } from 'orca'
+import type { PanelContext, Tone } from 'orca'
 import {
   connect,
   connecting,
@@ -155,8 +154,68 @@ function QueryBar() {
   )
 }
 
-function issueLine(issue: Issue): string {
-  return [issue.state, issue.assignee ?? 'Unassigned', issue.priority].filter(Boolean).join(' · ')
+function stateTone(issue: Issue): Tone {
+  const state = issue.state?.trim().toLowerCase() ?? ''
+  if (state === 'blocked') {
+    return 'danger'
+  }
+  if (/^(on hold|needs info|to ver[yi]f(?:y|ie))$/.test(state)) {
+    return 'warning'
+  }
+  return issue.resolved ? 'success' : 'neutral'
+}
+
+function priorityTone(priority: string): Tone {
+  switch (priority.trim().toLowerCase()) {
+    case 'blocker':
+    case 'critical':
+    case 'urgent':
+    case 'show-stopper':
+      return 'danger'
+    case 'major':
+    case 'high':
+      return 'warning'
+    case 'normal':
+      return 'success'
+    default:
+      return 'neutral'
+  }
+}
+
+function IssueTitle({ issue }: { issue: Issue }) {
+  return (
+    <Text weight="medium" truncate>
+      <Text size="xs" muted>
+        {issue.id}
+      </Text>{' '}
+      {issue.summary}
+    </Text>
+  )
+}
+
+function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boolean }) {
+  return (
+    <Row gap="sm" wrap>
+      {issue.state ? (
+        <Text size="xs" weight="medium" tone={stateTone(issue)}>
+          {issue.state}
+        </Text>
+      ) : null}
+      {issue.type ? (
+        <Text size="xs" tone={/^bug$/i.test(issue.type) ? 'danger' : 'accent'}>
+          ● {issue.type}
+        </Text>
+      ) : null}
+      {issue.priority ? (
+        <Text size="xs" tone={priorityTone(issue.priority)}>
+          ● {issue.priority}
+        </Text>
+      ) : null}
+      <Text size="xs" muted truncate={!expanded}>
+        {issue.assignee ?? 'Unassigned'}
+      </Text>
+    </Row>
+  )
 }
 
 function openIssue(issue: Issue): void {
@@ -185,9 +244,7 @@ function Detail({ issue }: { issue: Issue }) {
       gap="xs"
     >
       <Box direction="row" justify="between" shrink={false} gap="xs">
-        <Text weight="semibold" truncate>
-          {issue.id} {issue.summary}
-        </Text>
+        <IssueTitle issue={issue} />
         <IconButton
           icon="close"
           label="Close issue details"
@@ -198,14 +255,7 @@ function Detail({ issue }: { issue: Issue }) {
       </Box>
       <Box key={issue.id} grow minHeight={0} scroll="y">
         <Stack gap="sm">
-          <KeyValue
-            items={[
-              { label: 'State', value: issue.state ?? '—' },
-              { label: 'Assignee', value: issue.assignee ?? 'Unassigned' },
-              ...(issue.priority ? [{ label: 'Priority', value: issue.priority }] : []),
-              ...(issue.type ? [{ label: 'Type', value: issue.type }] : [])
-            ]}
-          />
+          <IssueMeta issue={issue} expanded />
           <Row gap="xs" wrap>
             <Button
               variant="solid"
@@ -278,13 +328,10 @@ function Issues() {
         {current.issues.map((i) => (
           <Row key={i.id} justify="between" gap="xs">
             <List label={i.id}>
-              <ListItem
-                title={`${i.id} ${i.summary}`}
-                description={issueLine(i)}
-                icon={i.resolved ? 'check' : 'flag'}
-                current={i.id === picked}
-                onPress={() => select(i.id)}
-              />
+              <ListItem current={i.id === picked} onPress={() => select(i.id)}>
+                <IssueTitle issue={i} />
+                <IssueMeta issue={i} />
+              </ListItem>
             </List>
             <IconButton
               icon="open-external"
