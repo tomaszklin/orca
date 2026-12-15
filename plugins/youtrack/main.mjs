@@ -1,0 +1,266 @@
+// YouTrack for Orca: the panel lists issues by a YouTrack query, and Start agent launches an agent
+// on the picked issue in the focused workspace (no new branch or worktree: Perforce workspaces too).
+
+const PAGE = 50
+const TIMEOUT_MS = 30_000
+const DESCRIPTION_MAX = 20_000
+const ISSUE_FIELDS =
+  'idReadable,summary,updated,resolved,customFields($type,name,value(name,fullName,login,isResolved))'
+const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
+
+let orca
+
+function fail(message, code = 'action_failed') {
+  return Object.assign(new Error(message), { code })
+}
+
+/** The site root from what the person pasted: a bare host, the site, or a link inside it. */
+export function siteUrl(input) {
+  const text = `${input ?? ''}`.trim()
+  if (!text) {
+    throw fail('Enter your YouTrack address.', 'invalid_params')
+  }
+  let url
+  try {
+    url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`)
+  } catch {
+    throw fail(`${text} is not a web address.`, 'invalid_params')
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+    throw fail('The YouTrack address must start with https://.', 'invalid_params')
+  }
+  const path = url.pathname
+    .replace(/\/(issue|issues|agiles|dashboard|projects|admin|api|users|articles)(\/.*)?$/i, '')
+    .replace(/\/+$/, '')
+  return `${url.origin}${path}`
+}
+
+async function connection() {
+  const settings = await orca.settings.get()
+  const token = (await orca.secrets.get('token')) ?? ''
+  let site = null
+  try {
+    site = settings.url ? siteUrl(settings.url) : null
+  } catch {
+    // A malformed address reads as not connected; the connect form shows it.
+  }
+  return { site, token, settings }
+}
+
+async function yt(site, token, path, params, signal) {
+  const query = params ? `?${new URLSearchParams(params)}` : ''
+  const timeout = AbortSignal.timeout(TIMEOUT_MS)
+  let response
+  try {
+    response = await fetch(`${site}/api/${path}${query}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout
+    })
+  } catch (error) {
+    throw fail(
+      timeout.aborted
+        ? `${site} did not answer within 30 s.`
+        : `Cannot reach ${site}: ${error.cause?.message ?? error.message}`,
+      'unavailable'
+    )
+  }
+  const text = await response.text()
+  let body = null
+  try {
+    body = text ? JSON.parse(text) : null
+  } catch {
+    // Not JSON: a web page, so this is not YouTrack's REST API.
+  }
+  if (response.status === 401) {
+    throw fail(
+      'YouTrack refused the token. Create a permanent token with the YouTrack scope and connect again.'
+    )
+  }
+  if (!response.ok && body) {
+    const detail = body.error_description ?? body.error ?? ''
+    throw fail(`YouTrack ${response.status}${detail ? `: ${detail}` : ''}`)
+  }
+  if (!response.ok || (text && !body)) {
+    throw fail(`No YouTrack at ${site} (HTTP ${response.status}). Check the address.`)
+  }
+  return body
+}
+
+function valueName(value) {
+  if (Array.isArray(value)) {
+    return value.map(valueName).filter(Boolean).join(', ') || null
+  }
+  return value?.fullName ?? value?.name ?? value?.login ?? null
+}
+
+const REVIEW_SITE = 'https://nextepisode.youtrack.cloud'
+
+function awaitingVerification(site, id, state) {
+  return (
+    site === REVIEW_SITE &&
+    id.startsWith('DIV-') &&
+    /^to\s+ver[yi]f(?:y|ie)$/i.test(state?.trim() ?? '')
+  )
+}
+
+function hasUser(issue, field, login) {
+  const value = issue.customFields?.find((f) => f.name.toLowerCase() === field)?.value
+  return [value].flat().some((user) => user?.login === login)
+}
+
+function toIssue(site, issue) {
+  const fields = issue.customFields ?? []
+  const named = (name) => fields.find((f) => f.name === name)
+  // The state field may be renamed per project; its type stays.
+  const states = fields.filter((f) => f.$type === 'StateIssueCustomField')
+  const state = states.find((f) => f.name === 'State') ?? states[0] ?? named('State')
+  const stateName = valueName(state?.value)
+  const assignee = named('Assignee') ?? fields.find((f) => f.$type === 'SingleUserIssueCustomField')
+  return {
+    id: issue.idReadable,
+    summary: issue.summary ?? '',
+    state: stateName,
+    assignee: valueName(assignee?.value),
+    priority: valueName(named('Priority')?.value),
+    type: valueName(named('Type')?.value),
+    resolved:
+      issue.resolved != null ||
+      awaitingVerification(site, issue.idReadable, stateName) ||
+      (states.length > 0 && states.every((field) => field.value?.isResolved === true)),
+    updated: issue.updated ?? null,
+    url: `${site}/issue/${issue.idReadable}`
+  }
+}
+
+async function readIssue(site, token, id, signal) {
+  const issue = await yt(
+    site,
+    token,
+    `issues/${encodeURIComponent(id)}`,
+    { fields: `${ISSUE_FIELDS},description` },
+    signal
+  )
+  const description = `${issue.description ?? ''}`.trim()
+  return {
+    ...toIssue(site, issue),
+    description:
+      description.length > DESCRIPTION_MAX
+        ? `${description.slice(0, DESCRIPTION_MAX)}\n\n(cut at ${DESCRIPTION_MAX} characters)`
+        : description
+  }
+}
+
+async function requireConnection() {
+  const at = await connection()
+  if (!at.site || !at.token) {
+    throw fail('Connect to YouTrack first.', 'invalid_request')
+  }
+  return at
+}
+
+async function status(signal) {
+  const { site, token, settings } = await connection()
+  if (!site || !token) {
+    return { connected: false, url: `${settings.url ?? ''}`, me: null, error: null }
+  }
+  try {
+    const me = await yt(site, token, 'users/me', { fields: 'login,fullName' }, signal)
+    return {
+      connected: true,
+      url: site,
+      me: { login: me.login, name: me.fullName || me.login },
+      error: null
+    }
+  } catch (error) {
+    return { connected: true, url: site, me: null, error: error.message }
+  }
+}
+
+async function connect({ url, token }, { signal }) {
+  const site = siteUrl(url)
+  const secret = `${token ?? ''}`.trim()
+  if (!secret) {
+    throw fail('Paste a permanent token.', 'invalid_params')
+  }
+  await yt(site, secret, 'users/me', { fields: 'login' }, signal)
+  await orca.secrets.set('token', secret)
+  await orca.settings.set('url', site)
+  return status(signal)
+}
+
+async function issues({ query, skip = 0, login }, { signal }) {
+  const { site, token } = await requireConnection()
+  const text = `${query ?? ''}`.trim()
+  const includeReviews = site === REVIEW_SITE && text === 'for: me #Unresolved' && login
+  const filter = includeReviews ? `(${text}) or (project: DIV Reviewer: me)` : text
+  const sorted = /\bsort by\s*:/i.test(filter) ? filter : `${filter} sort by: updated desc`.trim()
+  const unresolvedOnly = /(^|\s)#unresolved(?=\s|$)/i.test(text) && !/\bor\b|[()"]/i.test(text)
+  let offset = skip
+  while (true) {
+    const list = await yt(
+      site,
+      token,
+      'issues',
+      { query: sorted, fields: ISSUE_FIELDS, $skip: `${offset}`, $top: `${PAGE + 1}` },
+      signal
+    )
+    const rows = list.slice(0, PAGE).map((issue) => toIssue(site, issue))
+    const visible = rows.filter((row, index) => {
+      if (includeReviews && awaitingVerification(site, row.id, row.state)) {
+        return hasUser(list[index], 'reviewer', login)
+      }
+      if (unresolvedOnly && row.resolved) {
+        return false
+      }
+      return !includeReviews || hasUser(list[index], 'assignee', login)
+    })
+    offset += PAGE
+    if (visible.length || list.length <= PAGE) {
+      return { issues: visible, nextSkip: list.length > PAGE ? offset : null }
+    }
+  }
+}
+
+async function issue({ id }, { signal }) {
+  const { site, token } = await requireConnection()
+  return readIssue(site, token, id, signal)
+}
+
+export function fillPrompt(template, issue) {
+  const values = {
+    id: issue.id,
+    summary: issue.summary,
+    url: issue.url,
+    description: issue.description || '(no description)'
+  }
+  return (`${template ?? ''}`.trim() || FALLBACK_PROMPT)
+    .replace(/\{(id|summary|url|description)\}/g, (_, key) => values[key])
+    .trim()
+}
+
+async function start({ id, workspaceId }, { signal }) {
+  const { site, token, settings } = await requireConnection()
+  if (!workspaceId) {
+    throw fail('Open a workspace first: the agent starts there.', 'invalid_params')
+  }
+  const read = await readIssue(site, token, id, signal)
+  const { terminalId } = await orca.host.call('agent.launch', {
+    workspaceId,
+    agent: `${settings.agent ?? ''}`.trim() || 'claude',
+    prompt: fillPrompt(settings.prompt, read)
+  })
+  return { terminalId }
+}
+
+export default function activate(api) {
+  orca = api
+  orca.panels.handle('youtrack.state', (_, { signal }) => status(signal))
+  orca.panels.handle('youtrack.connect', connect)
+  orca.panels.handle('youtrack.disconnect', async (_, { signal }) => {
+    await orca.secrets.delete('token')
+    return status(signal)
+  })
+  orca.panels.handle('youtrack.issues', issues)
+  orca.panels.handle('youtrack.issue', issue)
+  orca.panels.handle('youtrack.start', start)
+}

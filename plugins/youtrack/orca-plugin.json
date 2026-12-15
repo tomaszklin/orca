@@ -1,0 +1,69 @@
+{
+  "manifestVersion": 2,
+  "id": "youtrack",
+  "name": "YouTrack",
+  "version": "0.2.8",
+  "description": "YouTrack issues in Orca: list them by YouTrack query and start an agent on one in the workspace you have open.",
+  "engines": {
+    "orca": ">=1.4.309"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "youtrack",
+        "title": "YouTrack",
+        "icon": {
+          "path": "M2 5l4.5 6L11 5M6.5 11v8M13 5h9M17.5 5v14",
+          "mode": "stroke"
+        },
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "url",
+        "title": "YouTrack address",
+        "description": "Your YouTrack site, such as https://example.youtrack.cloud. Connect from the YouTrack panel, which keeps the token encrypted.",
+        "type": "string",
+        "default": "",
+        "maxLength": 1024,
+        "placeholder": "https://example.youtrack.cloud"
+      },
+      {
+        "key": "agent",
+        "title": "Agent",
+        "description": "The agent Start agent launches: claude, codex, gemini, opencode, cursor...",
+        "type": "string",
+        "default": "claude",
+        "maxLength": 64
+      },
+      {
+        "key": "prompt",
+        "title": "Prompt",
+        "description": "What that agent is asked. {id}, {summary}, {url} and {description} take the issue's values.",
+        "type": "string",
+        "multiline": true,
+        "maxLength": 4000,
+        "default": "Implement the following YouTrack issue. Inspect the existing code, make the changes, and verify them.\n\n{id}: {summary}\n{url}\n\n{description}"
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    },
+    {
+      "kind": "secrets:own"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:launch"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+import { defineCheck } from 'orca/testing'
+
+const connected = {
+  connected: true,
+  url: 'https://example.youtrack.cloud',
+  me: { login: 'demo', name: 'Demo User' },
+  error: null
+}
+const issue = (id: string, summary: string, state: string, assignee: string | null) => ({
+  id,
+  summary,
+  state,
+  assignee,
+  priority: 'Normal',
+  type: 'Task',
+  resolved: false,
+  updated: Date.now(),
+  url: `https://example.youtrack.cloud/issue/${id}`
+})
+const page = {
+  issues: [
+    issue('DEMO-12', 'Dash ability with a cooldown', 'In Progress', 'Demo User'),
+    issue('DEMO-9', 'Main menu freezes after a lost connection', 'Open', null),
+    issue('DEMO-4', 'Save slots for the tutorial', 'Submitted', 'Demo User')
+  ],
+  nextSkip: 3
+}
+
+export default defineCheck({
+  'not connected': {
+    requests: {
+      'youtrack.state': { connected: false, url: '', me: null, error: null }
+    }
+  },
+  issues: {
+    requests: {
+      'youtrack.state': connected,
+      'youtrack.issues': page
+    }
+  },
+  'token refused': {
+    requests: {
+      'youtrack.state': {
+        ...connected,
+        me: null,
+        error:
+          'YouTrack refused the token. Create a permanent token with the YouTrack scope and connect again.'
+      }
+    }
+  }
+})
