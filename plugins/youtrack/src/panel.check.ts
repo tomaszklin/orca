@@ -13,6 +13,9 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
   assignee,
   priority: 'Normal',
   type: 'Task',
+  typeColor: '#357acf',
+  priorityColor: '#37ab87',
+  stateColor: null,
   resolved: false,
   updated: Date.now(),
   url: `https://example.youtrack.cloud/issue/${id}`
@@ -23,6 +26,8 @@ const page = {
     {
       ...issue('DEMO-9', 'Main menu freezes after a lost connection', 'Blocked', null),
       type: 'Bug',
+      typeColor: '#dd5767',
+      priorityColor: '#eda92c',
       priority: 'Major'
     },
     issue('DEMO-4', 'Save slots for the tutorial', 'To Verify', 'Demo User')

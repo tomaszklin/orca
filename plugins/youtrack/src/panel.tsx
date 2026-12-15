@@ -24,7 +24,7 @@ import {
   Stack,
   Text
 } from 'orca'
-import type { PanelContext, Tone } from 'orca'
+import type { PanelContext } from 'orca'
 import {
   connect,
   connecting,
@@ -154,32 +154,10 @@ function QueryBar() {
   )
 }
 
-function stateTone(issue: Issue): Tone {
-  const state = issue.state?.trim().toLowerCase() ?? ''
-  if (state === 'blocked') {
-    return 'danger'
-  }
-  if (/^(on hold|needs info|to ver[yi]f(?:y|ie))$/.test(state)) {
-    return 'warning'
-  }
-  return issue.resolved ? 'success' : 'neutral'
-}
+const supportsSwatches = ui.has('Text', 'dotColor')
 
-function priorityTone(priority: string): Tone {
-  switch (priority.trim().toLowerCase()) {
-    case 'blocker':
-    case 'critical':
-    case 'urgent':
-    case 'show-stopper':
-      return 'danger'
-    case 'major':
-    case 'high':
-      return 'warning'
-    case 'normal':
-      return 'success'
-    default:
-      return 'neutral'
-  }
+function swatch(color: string | null) {
+  return supportsSwatches && color ? { dotColor: color } : {}
 }
 
 function IssueTitle({ issue }: { issue: Issue }) {
@@ -197,18 +175,18 @@ function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boole
   return (
     <Row gap="sm" wrap>
       {issue.state ? (
-        <Text size="xs" weight="medium" tone={stateTone(issue)}>
+        <Text size="xs" weight="medium" {...swatch(issue.stateColor)}>
           {issue.state}
         </Text>
       ) : null}
       {issue.type ? (
-        <Text size="xs" tone={/^bug$/i.test(issue.type) ? 'danger' : 'accent'}>
-          ● {issue.type}
+        <Text size="xs" {...swatch(issue.typeColor)}>
+          {issue.type}
         </Text>
       ) : null}
       {issue.priority ? (
-        <Text size="xs" tone={priorityTone(issue.priority)}>
-          ● {issue.priority}
+        <Text size="xs" {...swatch(issue.priorityColor)}>
+          {issue.priority}
         </Text>
       ) : null}
       <Text size="xs" muted truncate={!expanded}>

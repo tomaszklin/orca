@@ -14,6 +14,9 @@ export type Issue = {
   assignee: string | null
   priority: string | null
   type: string | null
+  stateColor: string | null
+  priorityColor: string | null
+  typeColor: string | null
   resolved: boolean
   updated: number | null
   url: string

@@ -52,6 +52,10 @@ const rowProps = lazyZodSchema(() =>
 const textProps = lazyZodSchema(() =>
   z
     .object({
+      dotColor: z
+        .string()
+        .regex(/^#[0-9a-f]{6}$/i)
+        .optional(),
       tone,
       muted: flag,
       size,

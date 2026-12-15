@@ -5,7 +5,7 @@ const PAGE = 50
 const TIMEOUT_MS = 30_000
 const DESCRIPTION_MAX = 20_000
 const ISSUE_FIELDS =
-  'idReadable,summary,updated,resolved,customFields($type,name,value(name,fullName,login,isResolved))'
+  'idReadable,summary,updated,resolved,customFields($type,name,value(name,fullName,login,isResolved,color(background,foreground)))'
 const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
 
 let orca
@@ -112,6 +112,16 @@ function isReviewer(issue, login) {
   )
 }
 
+function fieldColor(value) {
+  const color = value?.color
+  for (const candidate of [color?.background, color?.foreground]) {
+    if (typeof candidate === 'string' && /^#?[a-f0-9]{6}$/i.test(candidate)) {
+      return candidate.startsWith('#') ? candidate : `#${candidate}`
+    }
+  }
+  return null
+}
+
 function toIssue(site, issue) {
   const fields = issue.customFields ?? []
   const named = (name) => fields.find((f) => f.name === name)
@@ -119,14 +129,19 @@ function toIssue(site, issue) {
   const states = fields.filter((f) => f.$type === 'StateIssueCustomField')
   const state = states.find((f) => f.name === 'State') ?? states[0] ?? named('State')
   const stateName = valueName(state?.value)
+  const priority = named('Priority')?.value
+  const type = named('Type')?.value
   const assignee = named('Assignee') ?? fields.find((f) => f.$type === 'SingleUserIssueCustomField')
   return {
     id: issue.idReadable,
     summary: issue.summary ?? '',
     state: stateName,
     assignee: valueName(assignee?.value),
-    priority: valueName(named('Priority')?.value),
-    type: valueName(named('Type')?.value),
+    priority: valueName(priority),
+    type: valueName(type),
+    stateColor: fieldColor(state?.value),
+    priorityColor: fieldColor(priority),
+    typeColor: fieldColor(type),
     resolved:
       issue.resolved != null ||
       awaitingVerification(site, issue.idReadable, stateName) ||

@@ -173,6 +173,13 @@ function PluginDeclarativeNodeView({
           data-inline={context.inline}
           className="min-w-0 break-words text-foreground data-[inline=false]:block data-[size=md]:text-base data-[size=sm]:text-sm data-[size=xs]:text-xs data-[tone=accent]:text-primary data-[tone=danger]:text-destructive data-[tone=muted]:text-muted-foreground data-[tone=success]:text-status-success data-[tone=warning]:text-status-warning-text data-[truncate=true]:truncate data-[weight=medium]:font-medium data-[weight=semibold]:font-semibold"
         >
+          {node.props.dotColor ? (
+            <span
+              aria-hidden
+              className="mr-1 inline-block size-2 rounded-full"
+              style={{ backgroundColor: node.props.dotColor }}
+            />
+          ) : null}
           {children}
         </span>
       )

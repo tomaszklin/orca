@@ -85,6 +85,8 @@ declare module 'orca' {
     wrap?: boolean
   }
   export type TextProps = WithChildren & {
+    /** A leading color swatch for data labels, in #RRGGBB format. */
+    dotColor?: string
     tone?: Tone
     muted?: boolean
     size?: Size

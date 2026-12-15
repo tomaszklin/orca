@@ -42,7 +42,7 @@ export const PLUGIN_DECLARATIVE_CATALOG_VERSION = 4
 export const PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
   Stack: ['gap', 'align'],
   Row: ['gap', 'align', 'justify', 'wrap'],
-  Text: ['tone', 'muted', 'size', 'weight', 'truncate'],
+  Text: ['dotColor', 'tone', 'muted', 'size', 'weight', 'truncate'],
   Heading: ['level'],
   Button: [
     'variant',
