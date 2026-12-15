@@ -10,6 +10,7 @@ export type Status = {
 export type Issue = {
   id: string
   summary: string
+  epic: { id: string; summary: string } | null
   state: string | null
   assignee: string | null
   priority: string | null

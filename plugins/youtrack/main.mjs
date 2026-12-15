@@ -6,6 +6,7 @@ const TIMEOUT_MS = 30_000
 const DESCRIPTION_MAX = 20_000
 const ISSUE_FIELDS =
   'idReadable,summary,updated,resolved,customFields($type,name,value(name,fullName,login,isResolved,color(background,foreground)))'
+const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(3)}`
 const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
 
 let orca
@@ -122,6 +123,21 @@ function fieldColor(value) {
   return null
 }
 
+function parentFields(depth) {
+  const next = depth > 1 ? `,${parentFields(depth - 1)}` : ''
+  return `parent(issues(idReadable,summary,customFields(name,value(name))${next}))`
+}
+
+function findEpic(issue) {
+  for (let current = issue; current; current = current.parent?.issues?.[0]) {
+    const type = current.customFields?.find((field) => field.name === 'Type')
+    if (current.idReadable && valueName(type?.value)?.toLowerCase() === 'epic') {
+      return { id: current.idReadable, summary: current.summary || current.idReadable }
+    }
+  }
+  return null
+}
+
 function toIssue(site, issue) {
   const fields = issue.customFields ?? []
   const named = (name) => fields.find((f) => f.name === name)
@@ -134,6 +150,7 @@ function toIssue(site, issue) {
   const assignee = named('Assignee') ?? fields.find((f) => f.$type === 'SingleUserIssueCustomField')
   return {
     id: issue.idReadable,
+    epic: findEpic(issue),
     summary: issue.summary ?? '',
     state: stateName,
     assignee: valueName(assignee?.value),
@@ -239,7 +256,7 @@ async function issues({ query, skip = 0, login }, { signal }) {
       'issues',
       {
         query: sorted,
-        fields: ISSUE_FIELDS,
+        fields: LIST_FIELDS,
         $skip: String(offset),
         $top: String(PAGE + 1)
       },

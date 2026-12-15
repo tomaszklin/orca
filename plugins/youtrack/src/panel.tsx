@@ -5,6 +5,7 @@ import {
   Button,
   Callout,
   Box,
+  Collapsible,
   EmptyState,
   IconButton,
   Input,
@@ -16,6 +17,7 @@ import {
   read,
   Row,
   Select,
+  Separator,
   set,
   shell,
   Skeleton,
@@ -272,6 +274,31 @@ function Detail({ issue }: { issue: Issue }) {
   )
 }
 
+type EpicGroup = { id: string; title: string; issues: Issue[] }
+
+function groupByEpic(issues: Issue[]): EpicGroup[] {
+  const groups = new Map<string, EpicGroup>()
+  const ungrouped: EpicGroup = { id: 'without-epic', title: 'Without Epic', issues: [] }
+  for (const issue of issues) {
+    const epic = issue.epic
+    if (!epic) {
+      ungrouped.issues.push(issue)
+      continue
+    }
+    let group = groups.get(epic.id)
+    if (!group) {
+      group = { id: epic.id, title: epic.summary, issues: [] }
+      groups.set(epic.id, group)
+    }
+    group.issues.push(issue)
+  }
+  const result = Array.from(groups.values())
+  if (ungrouped.issues.length) {
+    result.push(ungrouped)
+  }
+  return result
+}
+
 function Issues() {
   const current = read(page)
   const error = read(pageError)
@@ -302,26 +329,33 @@ function Issues() {
         <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
       ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}
-      <Stack gap="none">
-        {current.issues.map((i) => (
-          <Row key={i.id} justify="between" gap="xs">
-            <List label={i.id}>
-              <ListItem current={i.id === picked} onPress={() => select(i.id)}>
-                <IssueTitle issue={i} />
-                <IssueMeta issue={i} />
-              </ListItem>
-            </List>
-            <IconButton
-              icon="open-external"
-              label={`Open ${i.id} in browser`}
-              tooltip="Open in browser"
-              variant="ghost"
-              size="xs"
-              onPress={() => openIssue(i)}
-            />
-          </Row>
-        ))}
-      </Stack>
+      {groupByEpic(current.issues).map((group) => (
+        <Stack key={group.id} gap="xs">
+          <Separator />
+          <Collapsible title={`${group.title} (${group.issues.length})`} defaultOpen>
+            <Stack gap="none">
+              {group.issues.map((i) => (
+                <Row key={i.id} justify="between" gap="xs">
+                  <List label={i.id}>
+                    <ListItem current={i.id === picked} onPress={() => select(i.id)}>
+                      <IssueTitle issue={i} />
+                      <IssueMeta issue={i} />
+                    </ListItem>
+                  </List>
+                  <IconButton
+                    icon="open-external"
+                    label={`Open ${i.id} in browser`}
+                    tooltip="Open in browser"
+                    variant="ghost"
+                    size="xs"
+                    onPress={() => openIssue(i)}
+                  />
+                </Row>
+              ))}
+            </Stack>
+          </Collapsible>
+        </Stack>
+      ))}
       {current.nextSkip !== null ? (
         <Row>
           <Button size="xs" variant="ghost" disabled={read(loading)} onPress={() => load(true)}>

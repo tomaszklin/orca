@@ -9,6 +9,7 @@ const connected = {
 const issue = (id: string, summary: string, state: string, assignee: string | null) => ({
   id,
   summary,
+  epic: null,
   state,
   assignee,
   priority: 'Normal',
@@ -22,7 +23,10 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
 })
 const page = {
   issues: [
-    issue('DEMO-12', 'Dash ability with a cooldown', 'In Progress', 'Demo User'),
+    {
+      ...issue('DEMO-12', 'Dash ability with a cooldown', 'In Progress', 'Demo User'),
+      epic: { id: 'DEMO-1', summary: 'Player' }
+    },
     {
       ...issue('DEMO-9', 'Main menu freezes after a lost connection', 'Blocked', null),
       type: 'Bug',
@@ -30,9 +34,16 @@ const page = {
       priorityColor: '#eda92c',
       priority: 'Major'
     },
-    issue('DEMO-4', 'Save slots for the tutorial', 'To Verify', 'Demo User')
+    {
+      ...issue('DEMO-4', 'Save slots for the tutorial', 'To Verify', 'Demo User'),
+      epic: { id: 'DEMO-2', summary: 'Tutorial' }
+    },
+    {
+      ...issue('DEMO-15', 'Adjust jump height', 'Open', 'Demo User'),
+      epic: { id: 'DEMO-1', summary: 'Player' }
+    }
   ],
-  nextSkip: 3
+  nextSkip: 4
 }
 
 export default defineCheck({
