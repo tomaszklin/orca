@@ -2,7 +2,6 @@
 // agent on the picked issue in the workspace that is open.
 import {
   atom,
-  Badge,
   Button,
   Callout,
   Box,
@@ -29,9 +28,11 @@ import {
 } from 'orca'
 import type { PanelContext } from 'orca'
 import {
+  confirmDelete,
   connect,
   connecting,
   CUSTOM,
+  deleteIssue,
   detail,
   disconnect,
   draftQuery,
@@ -48,6 +49,7 @@ import {
   PRESETS,
   query,
   refreshStatus,
+  saving,
   search,
   select,
   selected,
@@ -59,6 +61,7 @@ import {
   type Issue,
   type Status
 } from './state'
+import { IssueMeta, IssueTitle, issueLabelStyle, supportsBarColor } from './issue-meta'
 
 export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(on('workspace.changed', ({ context }) => set(workspace, context)))
@@ -159,58 +162,6 @@ function QueryBar() {
 }
 
 const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
-const supportsBarColor = ui.has('ListItem', 'barColor')
-const supportsLabels = ui.has('Badge', 'labelStyle')
-const supportsSwatches = ui.has('Text', 'dotColor')
-
-function swatch(color: string | null) {
-  return supportsSwatches && color ? { dotColor: color } : {}
-}
-
-function issueLabelStyle(issue: Issue): 'violet' | 'neutral' {
-  return issue.id.startsWith('DIVX-') ? 'violet' : 'neutral'
-}
-
-function IssueTitle({ issue }: { issue: Issue }) {
-  const style = issueLabelStyle(issue)
-  const label = supportsLabels
-    ? { labelStyle: style }
-    : { tone: style === 'violet' ? ('accent' as const) : ('neutral' as const) }
-  return (
-    <Row gap="xs">
-      <Badge {...label}>{issue.id}</Badge>
-      <Text weight="medium" truncate>
-        {issue.summary}
-      </Text>
-    </Row>
-  )
-}
-
-function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boolean }) {
-  return (
-    <Row gap="sm" wrap>
-      {issue.state ? (
-        <Text size="xs" weight="medium" {...swatch(issue.stateColor)}>
-          {issue.state}
-        </Text>
-      ) : null}
-      {issue.type ? (
-        <Text size="xs" {...swatch(issue.typeColor)}>
-          {issue.type}
-        </Text>
-      ) : null}
-      {issue.priority ? (
-        <Text size="xs" {...swatch(expanded || !supportsBarColor ? issue.priorityColor : null)}>
-          {issue.priority}
-        </Text>
-      ) : null}
-      <Text size="xs" muted truncate={!expanded}>
-        {issue.assignee ?? 'Unassigned'}
-      </Text>
-    </Row>
-  )
-}
-
 function openIssue(issue: Issue): void {
   set(openError, null)
   void shell
@@ -223,6 +174,9 @@ const detailHeight = atom(33)
 
 function Detail({ issue }: { issue: Issue }) {
   const full = read(detail)
+  const editor =
+    full && full !== 'loading' && !('error' in full) && full.id === issue.id ? full : undefined
+  const confirming = editor?.deleteId && read(confirmDelete) === issue.id
   const target = read(workspace)
   const said = read(notice)
   return (
@@ -248,22 +202,61 @@ function Detail({ issue }: { issue: Issue }) {
       </Box>
       <Box key={issue.id} grow minHeight={0} scroll="y">
         <Stack gap="sm">
-          <IssueMeta issue={issue} expanded />
-          <Row gap="xs" wrap>
-            <Button
-              variant="solid"
-              icon="agent"
-              size="sm"
-              tooltip={target?.workspaceId ? `In ${target.displayName}` : 'Open a workspace first'}
-              disabled={!target?.workspaceId || read(starting)}
-              onPress={() => start(issue.id)}
-            >
-              {read(starting) ? 'Starting…' : 'Start agent'}
-            </Button>
-            <Button variant="ghost" icon="open-external" size="sm" onPress={() => openIssue(issue)}>
-              Open in browser
-            </Button>
-          </Row>
+          <IssueMeta issue={editor ?? issue} editor={editor} />
+          {confirming && editor ? (
+            <Callout tone="danger" title={`Delete ${issue.id} from YouTrack?`}>
+              <Stack gap="xs">
+                <Text>{editor.summary}</Text>
+                <Row gap="xs">
+                  <Button size="sm" variant="outline" onPress={() => set(confirmDelete, null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="solid"
+                    tone="danger"
+                    onPress={() => deleteIssue(editor)}
+                  >
+                    Delete issue
+                  </Button>
+                </Row>
+              </Stack>
+            </Callout>
+          ) : (
+            <Row gap="xs" wrap>
+              <Button
+                variant="solid"
+                icon="agent"
+                size="sm"
+                tooltip={
+                  target?.workspaceId ? `In ${target.displayName}` : 'Open a workspace first'
+                }
+                disabled={!target?.workspaceId || read(starting)}
+                onPress={() => start(issue.id)}
+              >
+                {read(starting) ? 'Starting…' : 'Start agent'}
+              </Button>
+              <Button
+                variant="ghost"
+                icon="open-external"
+                size="sm"
+                onPress={() => openIssue(issue)}
+              >
+                Open in browser
+              </Button>
+              {editor?.deleteId ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  tone="danger"
+                  disabled={read(saving)}
+                  onPress={() => set(confirmDelete, issue.id)}
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </Row>
+          )}
           <Text size="xs" muted>
             {target?.workspaceId
               ? `Starts in ${target.displayName}, in a new terminal.`

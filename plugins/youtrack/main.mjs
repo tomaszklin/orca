@@ -4,8 +4,10 @@
 const PAGE = 50
 const TIMEOUT_MS = 30_000
 const DESCRIPTION_MAX = 20_000
-const ISSUE_FIELDS =
-  'idReadable,summary,updated,resolved,customFields($type,name,value(name,fullName,login,isResolved,color(background,foreground)))'
+const BASE_FIELDS = 'idReadable,summary,updated,resolved'
+const FIELD_VALUE = '$type,name,value(name,fullName,login,isResolved,color(background,foreground))'
+const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
+const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived))))`
 const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(3)}`
 const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
 
@@ -48,13 +50,20 @@ async function connection() {
   return { site, token, settings }
 }
 
-async function yt(site, token, path, params, signal) {
+async function yt(site, token, path, params, signal, { method = 'GET', data } = {}) {
   const query = params ? `?${new URLSearchParams(params)}` : ''
   const timeout = AbortSignal.timeout(TIMEOUT_MS)
   let response
   try {
     response = await fetch(`${site}/api/${path}${query}`, {
-      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/json',
+        ...(data ? { 'Content-Type': 'application/json' } : {})
+      },
+      method,
+      ...(method !== 'GET' ? { redirect: 'error' } : {}),
+      ...(data ? { body: JSON.stringify(data) } : {}),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout
     })
   } catch (error) {
@@ -138,12 +147,22 @@ function findEpic(issue) {
   return null
 }
 
+function stateFields(fields) {
+  return fields.filter((f) =>
+    ['StateIssueCustomField', 'StateMachineIssueCustomField'].includes(f.$type)
+  )
+}
+
+function stateField(states) {
+  return states.find((f) => f.name === 'State') ?? states[0]
+}
+
 function toIssue(site, issue) {
   const fields = issue.customFields ?? []
   const named = (name) => fields.find((f) => f.name === name)
   // The state field may be renamed per project; its type stays.
-  const states = fields.filter((f) => f.$type === 'StateIssueCustomField')
-  const state = states.find((f) => f.name === 'State') ?? states[0] ?? named('State')
+  const states = stateFields(fields)
+  const state = stateField(states) ?? named('State')
   const stateName = valueName(state?.value)
   const priority = named('Priority')?.value
   const type = named('Type')?.value
@@ -168,22 +187,105 @@ function toIssue(site, issue) {
   }
 }
 
-async function readIssue(site, token, id, signal) {
-  const issue = await yt(
-    site,
-    token,
-    `issues/${encodeURIComponent(id)}`,
-    { fields: `${ISSUE_FIELDS},description` },
-    signal
+function editableField(fields, key) {
+  if (key === 'state') {
+    return stateField(stateFields(fields))
+  }
+  if (key === 'priority') {
+    return fields.find((f) => f.name === 'Priority' && f.$type === 'SingleEnumIssueCustomField')
+  }
+  return null
+}
+
+function choices(field) {
+  const events = field?.$type === 'StateMachineIssueCustomField'
+  const values = events ? field.possibleEvents : field?.projectCustomField?.bundle?.values
+  return (values ?? [])
+    .filter((v) => !v.archived && v.id && (events ? v.presentation : v.name))
+    .map((v) => ({ value: v.id, label: events ? v.presentation : v.name }))
+}
+
+function isDivx(site, issue) {
+  return (
+    site === REVIEW_SITE &&
+    issue.project?.shortName === 'DIVX' &&
+    /^DIVX-\d+$/.test(issue.idReadable)
   )
+}
+
+function toDetail(site, issue) {
+  const fields = issue.customFields ?? []
   const description = `${issue.description ?? ''}`.trim()
   return {
     ...toIssue(site, issue),
+    deleteId: isDivx(site, issue) ? issue.id : null,
+    options: {
+      state: choices(editableField(fields, 'state')),
+      priority: choices(editableField(fields, 'priority'))
+    },
     description:
       description.length > DESCRIPTION_MAX
         ? `${description.slice(0, DESCRIPTION_MAX)}\n\n(cut at ${DESCRIPTION_MAX} characters)`
         : description
   }
+}
+
+async function readIssue(site, token, id, signal) {
+  const path = `issues/${encodeURIComponent(id)}`
+  return toDetail(site, await yt(site, token, path, { fields: DETAIL_FIELDS }, signal))
+}
+
+async function updateField({ id, key, value, previous }, { signal }) {
+  if (typeof id !== 'string' || !/^.+-\d+$/.test(id)) {
+    throw fail('Invalid issue ID.', 'invalid_params')
+  }
+  const { site, token } = await requireConnection()
+  const path = `issues/${encodeURIComponent(id)}`
+  const params = { fields: DETAIL_FIELDS }
+  const current = await yt(site, token, path, params, signal)
+  const field = editableField(current.customFields ?? [], key)
+  if (
+    current.idReadable !== id ||
+    !field ||
+    !choices(field).some((option) => option.value === value)
+  ) {
+    throw fail('This choice is no longer available. Reopen the issue.')
+  }
+  if (valueName(field.value) !== previous) {
+    throw fail('This field changed in YouTrack. Reopen the issue before editing.')
+  }
+  const property = field.$type === 'StateMachineIssueCustomField' ? 'event' : 'value'
+  const change = { id: field.id, name: field.name, $type: field.$type, [property]: { id: value } }
+  const updated = await yt(site, token, path, params, signal, {
+    method: 'POST',
+    data: { customFields: [change] }
+  })
+  return toDetail(site, updated)
+}
+
+async function deleteIssue({ id, deleteId, updated }, { signal }) {
+  const { site, token } = await requireConnection()
+  if (site !== REVIEW_SITE || !/^DIVX-\d+$/.test(id) || !deleteId) {
+    throw fail('Only DIVX issues can be deleted.', 'invalid_params')
+  }
+  const path = `issues/${encodeURIComponent(id)}`
+  const current = await yt(
+    site,
+    token,
+    path,
+    { fields: 'id,idReadable,updated,project(shortName)' },
+    signal
+  )
+  if (
+    !isDivx(site, current) ||
+    current.idReadable !== id ||
+    current.id !== deleteId ||
+    current.updated !== updated
+  ) {
+    throw fail('The issue changed. Reopen it before deleting.')
+  }
+  await yt(site, token, path, null, signal, { method: 'DELETE' })
+  return { id }
 }
 
 async function requireConnection() {
@@ -339,5 +441,7 @@ export default function activate(api) {
   })
   orca.panels.handle('youtrack.issues', issues)
   orca.panels.handle('youtrack.issue', issue)
+  orca.panels.handle('youtrack.updateField', updateField)
+  orca.panels.handle('youtrack.delete', deleteIssue)
   orca.panels.handle('youtrack.start', start)
 }

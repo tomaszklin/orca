@@ -47,7 +47,12 @@ export function groupByEpic(issues: Issue[]): EpicGroup[] {
   return result
 }
 
-export type IssueDetail = Issue & { description: string }
+export type EditableKey = 'state' | 'priority'
+export type IssueDetail = Issue & {
+  description: string
+  deleteId: string | null
+  options: Record<EditableKey, { value: string; label: string }[]>
+}
 export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
 export type Workspace = { workspaceId?: string; displayName: string } | null
 
@@ -59,6 +64,14 @@ declare module 'orca' {
     'youtrack.disconnect': { input: null; output: Status }
     'youtrack.issues': { input: { query: string; skip?: number; login?: string }; output: Page }
     'youtrack.issue': { input: { id: string }; output: IssueDetail }
+    'youtrack.updateField': {
+      input: { id: string; key: EditableKey; value: string; previous: string | null }
+      output: IssueDetail
+    }
+    'youtrack.delete': {
+      input: { id: string; deleteId: string; updated: number | null }
+      output: { id: string }
+    }
     'youtrack.start': { input: { id: string; workspaceId: string }; output: { terminalId: string } }
   }
 }
@@ -83,6 +96,8 @@ export const openError = atom<string | null>(null)
 export const pageError = atom<string | null>(null)
 export const loading = atom(false)
 export const selected = atom<string | null>(null)
+export const saving = atom(false)
+export const confirmDelete = atom<string | null>(null)
 export const detail = atom<IssueDetail | { error: string } | 'loading' | null>(null)
 /** The focused workspace, where Start agent launches. */
 export const workspace = atom<Workspace>(null)
@@ -180,14 +195,73 @@ export function search(text: string): void {
   void load()
 }
 
+let detailRequest = 0
+
 export function select(id: string): void {
+  const request = ++detailRequest
+  set(confirmDelete, null)
   set(selected, id)
   set(detail, 'loading')
   set(notice, null)
   void plugin
     .request('youtrack.issue', { id })
-    .then((next) => read(selected) === id && set(detail, next))
-    .catch((error) => read(selected) === id && set(detail, { error: message(error) }))
+    .then((next) => request === detailRequest && read(selected) === id && set(detail, next))
+    .catch(
+      (error) =>
+        request === detailRequest && read(selected) === id && set(detail, { error: message(error) })
+    )
+}
+
+async function save(issue: IssueDetail, change: () => Promise<IssueDetail | null>): Promise<void> {
+  if (read(saving) || read(selected) !== issue.id || read(detail) !== issue) {
+    return
+  }
+  set(saving, true)
+  set(confirmDelete, null)
+  set(notice, null)
+  try {
+    const updated = await change()
+    if (read(selected) === issue.id) {
+      detailRequest++
+      set(detail, updated)
+      if (!updated) {
+        set(selected, null)
+      }
+    }
+    const current = read(page)
+    if (current) {
+      const issues = current.issues.flatMap((row) =>
+        row.id !== issue.id ? [row] : updated ? [{ ...updated, epic: row.epic }] : []
+      )
+      set(page, { ...current, issues })
+      void load()
+    }
+  } catch (error) {
+    if (read(selected) === issue.id) {
+      set(notice, { tone: 'danger', text: message(error) })
+    } else {
+      set(openError, `${issue.id}: ${message(error)}`)
+    }
+  } finally {
+    set(saving, false)
+  }
+}
+
+export function updateField(issue: IssueDetail, key: EditableKey, value: string): void {
+  void save(issue, () =>
+    plugin.request('youtrack.updateField', { id: issue.id, key, value, previous: issue[key] })
+  )
+}
+
+export function deleteIssue(issue: IssueDetail): void {
+  const { id, deleteId, updated } = issue
+  if (!deleteId || read(confirmDelete) !== id) {
+    return
+  }
+  void save(issue, async () => {
+    await plugin.request('youtrack.delete', { id, deleteId, updated })
+    return null
+  })
 }
 
 export function start(id: string): void {
