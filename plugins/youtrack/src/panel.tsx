@@ -263,11 +263,16 @@ function Issues() {
   if (!current) {
     return <Skeleton shape="text" lines={6} label="Reading issues" />
   }
-  if (current.issues.length === 0 && current.nextSkip === null) {
-    return <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
-  }
   return (
     <Stack gap="sm">
+      {current.reviewError ? (
+        <Callout tone="warning" title="Could not load reviews">
+          {current.reviewError}
+        </Callout>
+      ) : null}
+      {!current.reviewError && current.issues.length === 0 && current.nextSkip === null ? (
+        <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
+      ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}
       <Stack gap="none">
         {current.issues.map((i) => (

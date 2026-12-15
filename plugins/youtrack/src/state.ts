@@ -19,7 +19,7 @@ export type Issue = {
   url: string
 }
 export type IssueDetail = Issue & { description: string }
-export type Page = { issues: Issue[]; nextSkip: number | null }
+export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
 export type Workspace = { workspaceId?: string; displayName: string } | null
 
 declare module 'orca' {
@@ -121,7 +121,15 @@ export async function load(more = false): Promise<void> {
       login: read(status)?.me?.login
     })
     if (id === loadId) {
-      set(page, more && previous ? { ...next, issues: [...previous.issues, ...next.issues] } : next)
+      if (more && previous) {
+        const issues = [...previous.issues, ...next.issues]
+        if (read(query) === PRESETS[0].value) {
+          issues.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
+        }
+        set(page, { ...next, issues, reviewError: previous.reviewError ?? next.reviewError })
+      } else {
+        set(page, next)
+      }
     }
   } catch (error) {
     if (id === loadId) {

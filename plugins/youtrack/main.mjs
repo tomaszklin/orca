@@ -78,7 +78,9 @@ async function yt(site, token, path, params, signal) {
   }
   if (!response.ok && body) {
     const detail = body.error_description ?? body.error ?? ''
-    throw fail(`YouTrack ${response.status}${detail ? `: ${detail}` : ''}`)
+    throw Object.assign(fail(`YouTrack ${response.status}${detail ? `: ${detail}` : ''}`), {
+      status: response.status
+    })
   }
   if (!response.ok || (text && !body)) {
     throw fail(`No YouTrack at ${site} (HTTP ${response.status}). Check the address.`)
@@ -103,9 +105,11 @@ function awaitingVerification(site, id, state) {
   )
 }
 
-function hasUser(issue, field, login) {
-  const value = issue.customFields?.find((f) => f.name.toLowerCase() === field)?.value
-  return [value].flat().some((user) => user?.login === login)
+function isReviewer(issue, login) {
+  return issue.customFields?.some(
+    ({ name, value }) =>
+      /^reviewers?$/i.test(name) && [value].flat().some((user) => user?.login === login)
+  )
 }
 
 function toIssue(site, issue) {
@@ -188,35 +192,77 @@ async function connect({ url, token }, { signal }) {
   return status(signal)
 }
 
+async function reviewCandidates(search) {
+  for (const query of [
+    'project: DIV Reviewer: me',
+    'project: DIV Reviewers: me',
+    'project: DIV State: {To Verify}'
+  ]) {
+    try {
+      return await search(query)
+    } catch (error) {
+      if (error.status !== 400) {
+        throw error
+      }
+    }
+  }
+  return search('project: DIV')
+}
+
 async function issues({ query, skip = 0, login }, { signal }) {
   const { site, token } = await requireConnection()
   const text = `${query ?? ''}`.trim()
   const includeReviews = site === REVIEW_SITE && text === 'for: me #Unresolved' && login
-  const filter = includeReviews ? `(${text}) or (project: DIV Reviewer: me)` : text
-  const sorted = /\bsort by\s*:/i.test(filter) ? filter : `${filter} sort by: updated desc`.trim()
   const unresolvedOnly = /(^|\s)#unresolved(?=\s|$)/i.test(text) && !/\bor\b|[()"]/i.test(text)
   let offset = skip
-  while (true) {
-    const list = await yt(
+  const search = (filter) => {
+    const sorted = /\bsort by\s*:/i.test(filter) ? filter : `${filter} sort by: updated desc`.trim()
+    return yt(
       site,
       token,
       'issues',
-      { query: sorted, fields: ISSUE_FIELDS, $skip: `${offset}`, $top: `${PAGE + 1}` },
+      {
+        query: sorted,
+        fields: ISSUE_FIELDS,
+        $skip: String(offset),
+        $top: String(PAGE + 1)
+      },
       signal
     )
-    const rows = list.slice(0, PAGE).map((issue) => toIssue(site, issue))
-    const visible = rows.filter((row, index) => {
-      if (includeReviews && awaitingVerification(site, row.id, row.state)) {
-        return hasUser(list[index], 'reviewer', login)
+  }
+  while (true) {
+    let reviewError
+    const [list, candidates] = await Promise.all([
+      search(text),
+      includeReviews
+        ? reviewCandidates(search).catch((error) => {
+            reviewError = error.message
+            return []
+          })
+        : []
+    ])
+    const rows = list
+      .slice(0, PAGE)
+      .map((issue) => toIssue(site, issue))
+      .filter((row) => !unresolvedOnly || !row.resolved)
+    for (const issue of candidates.slice(0, PAGE)) {
+      const row = toIssue(site, issue)
+      if (awaitingVerification(site, row.id, row.state) && isReviewer(issue, login)) {
+        rows.push(row)
       }
-      if (unresolvedOnly && row.resolved) {
-        return false
-      }
-      return !includeReviews || hasUser(list[index], 'assignee', login)
-    })
+    }
+    if (includeReviews) {
+      rows.sort((a, b) => b.updated - a.updated)
+    }
     offset += PAGE
-    if (visible.length || list.length <= PAGE) {
-      return { issues: visible, nextSkip: list.length > PAGE ? offset : null }
+    const hasMore = Math.max(list.length, candidates.length) > PAGE
+    if (rows.length === 0 && hasMore && !reviewError && offset - skip < PAGE * 4) {
+      continue
+    }
+    return {
+      issues: rows,
+      nextSkip: hasMore ? offset : null,
+      ...(reviewError ? { reviewError } : {})
     }
   }
 }
