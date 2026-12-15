@@ -228,10 +228,8 @@ function Detail({ issue }: { issue: Issue }) {
                 variant="solid"
                 icon="agent"
                 size="sm"
-                tooltip={
-                  target?.workspaceId ? `In ${target.displayName}` : 'Open a workspace first'
-                }
-                disabled={!target?.workspaceId || read(starting)}
+                tooltip={target ? `In ${target.displayName}` : 'Open a workspace first'}
+                disabled={!target || read(starting)}
                 onPress={() => start(issue.id)}
               >
                 {read(starting) ? 'Starting…' : 'Start agent'}
@@ -258,7 +256,7 @@ function Detail({ issue }: { issue: Issue }) {
             </Row>
           )}
           <Text size="xs" muted>
-            {target?.workspaceId
+            {target
               ? `Starts in ${target.displayName}, in a new terminal.`
               : 'Open a workspace: the agent starts there.'}
           </Text>

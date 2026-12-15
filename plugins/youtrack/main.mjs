@@ -417,12 +417,27 @@ export function fillPrompt(template, issue) {
     .trim()
 }
 
-async function start({ id, workspaceId }, { signal }) {
-  const { site, token, settings } = await requireConnection()
-  if (!workspaceId) {
+async function activeWorkspaceId(target) {
+  // Only the worker gets path-based IDs for workspaces such as Perforce.
+  const active = await orca.host.call('workspace.readContext', {})
+  if (!active?.workspaceId) {
     throw fail('Open a workspace first: the agent starts there.', 'invalid_params')
   }
+  if (
+    target.workspaceId
+      ? target.workspaceId !== active.workspaceId
+      : target.displayName !== active.displayName || target.branch !== active.branch
+  ) {
+    throw fail('The active workspace changed. Check the target and try again.')
+  }
+  return active.workspaceId
+}
+
+async function start({ id, target }, { signal }) {
+  const { site, token, settings } = await requireConnection()
+  const workspaceId = target.workspaceId ?? (await activeWorkspaceId(target))
   const read = await readIssue(site, token, id, signal)
+  await activeWorkspaceId({ workspaceId })
   const { terminalId } = await orca.host.call('agent.launch', {
     workspaceId,
     agent: `${settings.agent ?? ''}`.trim() || 'claude',

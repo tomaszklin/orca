@@ -54,7 +54,7 @@ export type IssueDetail = Issue & {
   options: Record<EditableKey, { value: string; label: string }[]>
 }
 export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
-export type Workspace = { workspaceId?: string; displayName: string } | null
+type Workspace = { workspaceId?: string; displayName: string; branch: string }
 
 declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
@@ -72,7 +72,7 @@ declare module 'orca' {
       input: { id: string; deleteId: string; updated: number | null }
       output: { id: string }
     }
-    'youtrack.start': { input: { id: string; workspaceId: string }; output: { terminalId: string } }
+    'youtrack.start': { input: { id: string; target: Workspace }; output: { terminalId: string } }
   }
 }
 
@@ -100,7 +100,7 @@ export const saving = atom(false)
 export const confirmDelete = atom<string | null>(null)
 export const detail = atom<IssueDetail | { error: string } | 'loading' | null>(null)
 /** The focused workspace, where Start agent launches. */
-export const workspace = atom<Workspace>(null)
+export const workspace = atom<Workspace | null>(null)
 export const starting = atom(false)
 export const notice = atom<{ tone: 'success' | 'danger'; text: string } | null>(null)
 
@@ -265,14 +265,16 @@ export function deleteIssue(issue: IssueDetail): void {
 }
 
 export function start(id: string): void {
-  const target = read(workspace)
-  if (!target?.workspaceId) {
+  const active = read(workspace)
+  if (!active || read(starting)) {
     return
   }
+  const { workspaceId, displayName, branch } = active
+  const target = { displayName, branch, ...(workspaceId ? { workspaceId } : {}) }
   set(starting, true)
   set(notice, null)
   void plugin
-    .request('youtrack.start', { id, workspaceId: target.workspaceId }, { timeoutMs: 120_000 })
+    .request('youtrack.start', { id, target }, { timeoutMs: 120_000 })
     .then(() =>
       set(notice, { tone: 'success', text: `Started an agent on ${id} in ${target.displayName}.` })
     )
