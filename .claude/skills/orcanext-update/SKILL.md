@@ -1,11 +1,11 @@
 ---
 name: orcanext-update
-description: Update OrcaNext (the user's own Orca, branch orcanext of their fork tomaszklin/orca) from upstream - merge upstream main, build the Windows app, push the orcanext branch, and offer the new build in Orca's own update card. Use when the user says "zaktualizuj Orkę", "update Orki", "zrób update orki", "ściągnij nowości z oryginalnej Orki", "merge upstream", "update OrcaNext".
+description: Update OrcaNext (the user's own Orca, branch orcanext of their fork tomaszklin/orca) from upstream - merge the newest Orca release (tag vX.Y.Z), build the Windows app, push the orcanext branch, and offer the new build in Orca's own update card. Use when the user says "zaktualizuj Orkę", "update Orki", "zrób update orki", "ściągnij nowości z oryginalnej Orki", "merge upstream", "update OrcaNext".
 ---
 
 # Update OrcaNext from upstream
 
-Repo `D:\Projects\OrcaNext`, branch `orcanext`. Remotes: `upstream` = stablyai/orca (fetches only `main`), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
+Repo `D:\Projects\OrcaNext`, branch `orcanext`. Remotes: `upstream` = stablyai/orca (fetches only `main`; release tags are fetched one by one), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
 The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself.
 The user installs a new build themselves: Orca's update card ("Update Available") offers every published build, and its restart swaps the install. Never restart Orca yourself unless the user asks: it kills every agent session, this one included.
 
@@ -13,23 +13,30 @@ The user installs a new build themselves: Orca's update card ("Update Available"
 
 - Branch `orcanext`, in sync with `origin/orcanext` (`git fetch --no-tags origin`). Other sessions' uncommitted work in `D:\Projects\OrcaNext` doesn't block the update: the merge runs in a clean build worktree (step 2) and never touches it.
 
-## 2. Merge upstream (in the build worktree)
+## 2. Merge the newest release (in the build worktree)
+
+OrcaNext follows Orca's releases, not `main` (user's decision 2026-12-15, as Orca Voice does). Release tags sit on side branches: each is a `main` commit plus release-only commits (cherry-picks, sometimes reverts, the version bump), so a tag is not an ancestor of the next one or of `main`.
 
 Merge in the build worktree that is NOT the published one (`latest-build.json`'s `path`; see step 5), so a merge never shifts files under other sessions:
 
 ```bash
 git fetch --no-tags upstream main
-git log --oneline orcanext..upstream/main | wc -l      # nothing new -> tell the user and stop
+TAG=v$(git ls-remote --tags --refs upstream 'v*' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
+git fetch --no-tags upstream "refs/tags/$TAG:refs/tags/$TAG"
+# New only if not merged yet and its main base is at or past what orcanext already has from main.
+git merge-base --is-ancestor $TAG orcanext && echo "already on $TAG"
+git merge-base --is-ancestor "$(git merge-base orcanext upstream/main)" "$(git merge-base $TAG upstream/main)" || echo "orcanext is past $TAG"
 git branch -f orcanext-before-update orcanext          # local safety copy (from Orca Voice's update-orca-base)
 cd D:/Projects/OrcaNext-build                          # or OrcaNext-build2
 git status --short                                     # must be empty: it is a build-only worktree
 git checkout --detach orcanext
-git merge --no-edit -m "Merge remote-tracking branch 'upstream/main' into orcanext" upstream/main
+git merge --no-edit -m "Merge upstream release $TAG into orcanext" $TAG
 ```
 
-- `could not fetch ... from promisor remote`: the repo was a partial clone. Fill the gap once with `git rev-list --objects --missing=print upstream/main ^orcanext | grep '^?' | cut -c2- | git -c fetch.negotiationAlgorithm=noop fetch upstream --no-tags --no-write-fetch-head --filter=blob:none --stdin`, keep `remote.upstream.partialclonefilter` unset, `git reset --hard` the build worktree and merge again.
-- Conflicts: see what the fork changed with `git log --oneline upstream/main..orcanext` / `git diff upstream/main...orcanext --stat`. Keep upstream's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
-- A file the fork never changed (not in `git diff --name-only upstream/main...orcanext`): take upstream's version (`git checkout --theirs`). A lockfile conflict: take upstream's lockfile and rerun `pnpm install`.
+- Either `echo` fires: nothing new, tell the user and stop. Never merge an older release over newer `main` code: its release-only reverts would undo fixes orcanext already has (on 2026-12-15 orcanext held `main` past v1.4.310, whose release reverted a daemon fix, so the switch waits for the first release cut after that).
+- `could not fetch ... from promisor remote`: the repo was a partial clone. Fill the gap once with `git rev-list --objects --missing=print $TAG ^orcanext | grep '^?' | cut -c2- | git -c fetch.negotiationAlgorithm=noop fetch upstream --no-tags --no-write-fetch-head --filter=blob:none --stdin`, keep `remote.upstream.partialclonefilter` unset, `git reset --hard` the build worktree and merge again.
+- Fork-only commits: `git log --oneline --no-merges orcanext --not upstream/main --tags` (every merged release tag stays local). Conflicts in a file with fork commits (add `-- <file>`): keep the release's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
+- A conflicted file with no fork commits: take the release's version (`git checkout --theirs`). A lockfile conflict: take the release's lockfile and rerun `pnpm install`.
 - Fork size budgets (`config/build-plugins/main-chunk-budget-guard.ts`): take upstream's number first; raise it only when the build's budget guard fails, with a one-line `OrcaNext:` comment.
 - After the build and typecheck pass (step 3), move `orcanext` onto the merge in the main checkout: `git -C D:/Projects/OrcaNext merge --ff-only <merge sha>`. Git refuses rather than overwrite other sessions' uncommitted files; then stop and ask. Undo before push: `git -C D:/Projects/OrcaNext reset --keep orcanext-before-update`.
 - Fork patches to re-check after every merge:
@@ -46,7 +53,7 @@ git merge --no-edit -m "Merge remote-tracking branch 'upstream/main' into orcane
 ```bash
 export PATH="$USERPROFILE/.cargo/bin:$PATH"
 pnpm install --frozen-lockfile && pnpm -C mobile install --frozen-lockfile
-# Stamp the newest upstream release so version-matched remote/runtime assets resolve.
+# Stamp the newest upstream release so version-matched remote/runtime assets resolve (= the merged $TAG once orcanext is on releases).
 export ORCA_LOCAL_BUILD_VERSION=$(git ls-remote --tags --refs upstream 'v*' | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
 pnpm build:unpack
 ```
@@ -67,7 +74,7 @@ pnpm build:unpack
 
 It stamps the build (`resources/orcanext-build.json`) and points `%LOCALAPPDATA%\OrcaNext\latest-build.json` at it. The running Orca (`src/main/updater/lifecycle/updater-orcanext-builds.ts`) reads that at start, every 10 minutes and on Check for Updates, and shows the update card for a build newer than its own. Update, then the restart, runs `install-and-restart.ps1 -Now` in a scheduled task: it waits up to 30 s for Orca to quit, kills what is left in the install folder, moves `%LOCALAPPDATA%\Programs\orca` to `orca.prev`, copies the build in, rolls back on failure, relaunches Orca and reinstalls the plugins. Log: `%LOCALAPPDATA%\OrcaNext-update.log`. Don't rebuild `dist/` after publishing until the user has installed it: the install copies what is there then. If the offered build (`latest-build.json`'s `path`) is still waiting and you need a newer one, build `orcanext` in the other worktree (`D:\Projects\OrcaNext-build2`, `git worktree add --detach D:/Projects/OrcaNext-build2 orcanext`, then `pnpm install` and `pnpm -C mobile install`) and publish from there; next time alternate back.
 
-Tell the user in a few sentences: how many upstream commits came in, the notable ones, conflicts resolved, build version, and that Orca's update card offers it (within 10 minutes, or at once from Check for Updates).
+Tell the user in a few sentences: which release came in and how many upstream commits, the notable ones, conflicts resolved, build version, and that Orca's update card offers it (within 10 minutes, or at once from Check for Updates).
 
 Without `-Now` the script is the old unattended path (waits until no agent has worked for two minutes, then restarts Orca): use it only when the user asks for it, or for an installed Orca older than the update card (fork commit with `updater-orcanext-builds.ts`).
 
