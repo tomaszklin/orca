@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 
 export const AUTO_READ_REPLIES_KEY = 'orca:autoReadReplies'
 export const BACKGROUND_READING_KEY = 'orca:voiceBackgroundReading'
+// Orca Voice fork: the auto-read pause, kept across restarts (owner's request, 2026-12-15).
+export const AUTO_READ_PAUSED_KEY = 'orca:voiceAutoReadPaused'
 const BUILT_IN_PAGE_KEY = 'orca:voiceBuiltInPage'
 
 /** An on/off setting, stored as text. */

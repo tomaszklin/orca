@@ -2274,3 +2274,13 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   go do głównego pola czatu, żeby zdjęcie nie trafiło do szkicu innej rozmowy niż edytowana
   wiadomość z kolejki. Tak, bo `MobileNativeChatOverlay`, `MobileNativeChatView` i
   `MobileNativeChatComposer` są na granicy limitu `max-lines` i nie zmieszczą nowego propa.
+
+## Pauza czytania automatycznego zostaje po restarcie (2026-12-15)
+
+- Prośba właściciela: pauza czytania automatycznego ma przetrwać restart Orki. Dotąd żyła tylko w
+  pamięci i po restarcie czytanie zawsze ruszało.
+- `speech/auto-read-pause.ts` zapisuje pauzę w AsyncStorage (`orca:voiceAutoReadPaused`) przy każdej
+  zmianie: z powiadomienia, z auta i z pilotów. Przy starcie wczytuje ją i ustawia czytnik oraz
+  powiadomienie. Wybór zrobiony, zanim zapis się wczyta, wygrywa z zapisem.
+- Auto pauzuje czytanie na czas dyktowania. Gdy Orka padnie w trakcie dyktowania, po restarcie
+  czytanie zostanie wstrzymane; wznawia je przycisk w powiadomieniu albo kafelek w aucie.
