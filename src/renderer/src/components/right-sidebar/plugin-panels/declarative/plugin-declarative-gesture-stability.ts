@@ -38,7 +38,18 @@ function textOf(children: PluginDeclarativeChild[]): string {
 /** What the person sees and what a press does; any change restarts the settle window. */
 function signatureOf(node: PluginDeclarativeNode, path: string): string {
   const props: Record<string, unknown> = node.props
-  const visible = ['label', 'title', 'description', 'icon', 'href', 'variant', 'tone', 'content']
+  const visible = [
+    'label',
+    'title',
+    'description',
+    'icon',
+    'badge',
+    'labelStyle',
+    'href',
+    'variant',
+    'tone',
+    'content'
+  ]
     .map((name) => String(props[name] ?? ''))
     .join('\u0000')
   return `${path}\u0001${node.type}\u0001${visible}\u0001${textOf(node.children)}`
@@ -81,11 +92,10 @@ export function createPluginDeclarativeGestureStability(): PluginDeclarativeGest
         : []
       for (let item = stack.pop(); item; item = stack.pop()) {
         const { node, path } = item
-        const gestureId = pluginDeclarativeGestureIdOf(node)
-        if (gestureId !== null) {
-          const signature = signatureOf(node, path)
-          const previous = records.get(path)
-          next.set(path, {
+        const record = (key: string, gestureId: string) => {
+          const signature = signatureOf(node, key)
+          const previous = records.get(key)
+          next.set(key, {
             gestureId,
             signature,
             since:
@@ -93,6 +103,21 @@ export function createPluginDeclarativeGestureStability(): PluginDeclarativeGest
                 ? previous.since
                 : now
           })
+        }
+        const gestureId = pluginDeclarativeGestureIdOf(node)
+        if (gestureId !== null) {
+          record(path, gestureId)
+          if (
+            node.type === 'ListItem' &&
+            node.props.badge &&
+            node.props.title &&
+            node.props.onBadgePress
+          ) {
+            record(
+              `badge:${path}`,
+              pluginDeclarativeGestureId.callback(node.props.onBadgePress.$callback)
+            )
+          }
         }
         node.children.forEach((child, index) => {
           if (typeof child !== 'string') {

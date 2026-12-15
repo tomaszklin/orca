@@ -158,6 +158,7 @@ function QueryBar() {
   )
 }
 
+const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
 const supportsBarColor = ui.has('ListItem', 'barColor')
 const supportsLabels = ui.has('Badge', 'labelStyle')
 const supportsSwatches = ui.has('Text', 'dotColor')
@@ -166,12 +167,23 @@ function swatch(color: string | null) {
   return supportsSwatches && color ? { dotColor: color } : {}
 }
 
-function IssueId({ issue }: { issue: Issue }) {
-  const extra = issue.id.startsWith('DIVX-')
+function issueLabelStyle(issue: Issue): 'violet' | 'neutral' {
+  return issue.id.startsWith('DIVX-') ? 'violet' : 'neutral'
+}
+
+function IssueTitle({ issue }: { issue: Issue }) {
+  const style = issueLabelStyle(issue)
   const label = supportsLabels
-    ? { labelStyle: extra ? ('violet' as const) : ('neutral' as const) }
-    : { tone: extra ? ('accent' as const) : ('neutral' as const) }
-  return <Badge {...label}>{issue.id}</Badge>
+    ? { labelStyle: style }
+    : { tone: style === 'violet' ? ('accent' as const) : ('neutral' as const) }
+  return (
+    <Row gap="xs">
+      <Badge {...label}>{issue.id}</Badge>
+      <Text weight="medium" truncate>
+        {issue.summary}
+      </Text>
+    </Row>
+  )
 }
 
 function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boolean }) {
@@ -225,12 +237,7 @@ function Detail({ issue }: { issue: Issue }) {
       gap="xs"
     >
       <Box direction="row" justify="between" shrink={false} gap="xs">
-        <Row gap="xs">
-          <IssueId issue={issue} />
-          <Text weight="medium" truncate>
-            {issue.summary}
-          </Text>
-        </Row>
+        <IssueTitle issue={issue} />
         <IconButton
           icon="close"
           label="Close issue details"
@@ -316,30 +323,24 @@ function Issues() {
           <Collapsible title={`${group.title} (${group.issues.length})`} defaultOpen>
             <Stack gap="none">
               {group.issues.map((i) => (
-                <Row key={i.id} gap="none" align="start">
-                  <Box shrink={false}>
-                    <List label={`Open ${i.id} in YouTrack`}>
-                      <ListItem
-                        {...(supportsBarColor && i.priorityColor
-                          ? { barColor: i.priorityColor }
-                          : {})}
-                        onPress={() => openIssue(i)}
-                      >
-                        <IssueId issue={i} />
-                      </ListItem>
-                    </List>
-                  </Box>
-                  <Box grow minWidth={0}>
-                    <List label={i.id}>
-                      <ListItem current={i.id === picked} onPress={() => select(i.id)}>
-                        <Text weight="medium" truncate>
-                          {i.summary}
-                        </Text>
-                        <IssueMeta issue={i} />
-                      </ListItem>
-                    </List>
-                  </Box>
-                </Row>
+                <List key={i.id} label={i.id}>
+                  <ListItem
+                    {...(supportsBarColor && i.priorityColor ? { barColor: i.priorityColor } : {})}
+                    {...(supportsBadgePress
+                      ? {
+                          badge: i.id,
+                          labelStyle: issueLabelStyle(i),
+                          onBadgePress: () => openIssue(i),
+                          title: i.summary.slice(0, 1024)
+                        }
+                      : {})}
+                    current={i.id === picked}
+                    onPress={() => select(i.id)}
+                  >
+                    {!supportsBadgePress ? <IssueTitle issue={i} /> : null}
+                    <IssueMeta issue={i} />
+                  </ListItem>
+                </List>
               ))}
             </Stack>
           </Collapsible>

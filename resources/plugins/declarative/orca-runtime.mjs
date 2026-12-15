@@ -436,6 +436,9 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
   ListItem: [
     "accentBar",
     "barColor",
+    "badge",
+    "labelStyle",
+    "onBadgePress",
     "title",
     "description",
     "icon",

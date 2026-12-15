@@ -112,18 +112,19 @@ const cardProps = lazyZodSchema(() =>
 )
 const listProps = lazyZodSchema(() => z.object({ label: label.optional() }).strict())
 const listItemProps = lazyZodSchema(() =>
-  z
-    .object({
-      accentBar: flag,
-      barColor: rgbColor,
-      title: label.optional(),
-      description: label.optional(),
-      icon: icon.optional(),
-      current: flag,
-      disabled: flag,
-      onPress: callback
-    })
-    .strict()
+  z.strictObject({
+    accentBar: flag,
+    barColor: rgbColor,
+    badge: label.optional(),
+    labelStyle: z.enum(['neutral', 'violet']).optional(),
+    onBadgePress: callback,
+    title: label.optional(),
+    description: label.optional(),
+    icon: icon.optional(),
+    current: flag,
+    disabled: flag,
+    onPress: callback
+  })
 )
 const inputProps = lazyZodSchema(() =>
   z

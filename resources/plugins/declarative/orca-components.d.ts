@@ -132,6 +132,10 @@ declare module 'orca' {
     accentBar?: boolean
     /** Leading stripe in #RRGGBB, overriding accentBar. */
     barColor?: string
+    /** A separate action before the title, leaving the full row width for children below it. */
+    badge?: string
+    labelStyle?: BadgeProps['labelStyle']
+    onBadgePress?: Press
     title?: string
     description?: string
     icon?: IconName

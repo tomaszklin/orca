@@ -289,6 +289,8 @@ function PluginDeclarativeNodeView({
         <PluginDeclarativeListItem
           props={node.props}
           onPress={press('ListItem', node.props.onPress)}
+          onBadgePress={press('ListItem', node.props.onBadgePress)}
+          badgeRef={trackPress(node.props.onBadgePress)}
           trackRef={trackPress(node.props.onPress)}
         >
           {children}
