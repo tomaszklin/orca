@@ -114,6 +114,7 @@ const listProps = lazyZodSchema(() => z.object({ label: label.optional() }).stri
 const listItemProps = lazyZodSchema(() =>
   z
     .object({
+      accentBar: flag,
       title: label.optional(),
       description: label.optional(),
       icon: icon.optional(),

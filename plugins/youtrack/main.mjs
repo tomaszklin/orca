@@ -101,7 +101,7 @@ const REVIEW_SITE = 'https://nextepisode.youtrack.cloud'
 function awaitingVerification(site, id, state) {
   return (
     site === REVIEW_SITE &&
-    id.startsWith('DIV-') &&
+    (id.startsWith('DIV-') || id.startsWith('DIVX-')) &&
     /^to\s+ver[yi]f(?:y|ie)$/i.test(state?.trim() ?? '')
   )
 }
@@ -225,20 +225,17 @@ async function connect({ url, token }, { signal }) {
 }
 
 async function reviewCandidates(search) {
-  for (const query of [
-    'project: DIV Reviewer: me',
-    'project: DIV Reviewers: me',
-    'project: DIV State: {To Verify}'
-  ]) {
+  const projects = 'project: DIV, DIVX'
+  for (const filter of ['Reviewer: me', 'Reviewers: me', 'State: {To Verify}']) {
     try {
-      return await search(query)
+      return await search(`${projects} ${filter}`)
     } catch (error) {
       if (error.status !== 400) {
         throw error
       }
     }
   }
-  return search('project: DIV')
+  return search(projects)
 }
 
 async function issues({ query, skip = 0, login }, { signal }) {

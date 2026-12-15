@@ -34,7 +34,7 @@ export function PluginDeclarativeListItem({
     </>
   )
   return (
-    <li className="min-w-0">
+    <li className="relative min-w-0">
       {onPress ? (
         <button
           ref={trackRef}
@@ -56,6 +56,12 @@ export function PluginDeclarativeListItem({
           {content}
         </div>
       )}
+      {props.accentBar ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-y-1 start-0 w-[3px] rounded-full bg-ai-action-accent"
+        />
+      ) : null}
     </li>
   )
 }

@@ -128,6 +128,8 @@ declare module 'orca' {
   export type ListProps = WithChildren & { label?: string }
   /** With `onPress` the whole row is the press target, so it cannot contain other controls. */
   export type ListItemProps = WithChildren & {
+    /** Draw a violet stripe on the leading edge without indenting the row. */
+    accentBar?: boolean
     title?: string
     description?: string
     icon?: IconName

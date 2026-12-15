@@ -156,6 +156,7 @@ function QueryBar() {
   )
 }
 
+const supportsAccentBar = ui.has('ListItem', 'accentBar')
 const supportsSwatches = ui.has('Text', 'dotColor')
 
 function swatch(color: string | null) {
@@ -337,7 +338,13 @@ function Issues() {
               {group.issues.map((i) => (
                 <Row key={i.id} justify="between" gap="xs">
                   <List label={i.id}>
-                    <ListItem current={i.id === picked} onPress={() => select(i.id)}>
+                    <ListItem
+                      {...(supportsAccentBar && i.id.startsWith('DIVX-')
+                        ? { accentBar: true }
+                        : {})}
+                      current={i.id === picked}
+                      onPress={() => select(i.id)}
+                    >
                       <IssueTitle issue={i} />
                       <IssueMeta issue={i} />
                     </ListItem>

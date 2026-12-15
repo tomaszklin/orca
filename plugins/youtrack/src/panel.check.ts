@@ -39,7 +39,7 @@ const page = {
       epic: { id: 'DEMO-2', summary: 'Tutorial' }
     },
     {
-      ...issue('DEMO-15', 'Adjust jump height', 'Open', 'Demo User'),
+      ...issue('DIVX-15', 'Adjust jump height', 'Open', 'Demo User'),
       epic: { id: 'DEMO-1', summary: 'Player' }
     }
   ],

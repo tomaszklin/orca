@@ -61,7 +61,7 @@ export const PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
   Badge: ['tone'],
   Card: ['title', 'description'],
   List: ['label'],
-  ListItem: ['title', 'description', 'icon', 'current', 'disabled', 'onPress'],
+  ListItem: ['accentBar', 'title', 'description', 'icon', 'current', 'disabled', 'onPress'],
   Input: [
     'label',
     'labelHidden',
