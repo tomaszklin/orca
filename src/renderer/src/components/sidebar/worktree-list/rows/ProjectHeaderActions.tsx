@@ -10,6 +10,8 @@ import {
   WorktreeCardPortsTrigger
 } from '../../workspace-card/details/WorktreeCardPorts'
 import { cn } from '@/lib/class-names'
+import { useAppStore } from '@/store'
+import { selectListsProjectSessions } from '@/store/appearance/worktree-card-style'
 
 // Hover actions overlay titles; touch keeps them in flow. Pointer/self-stretch prevent action gutters becoming drag handles.
 export const PROJECT_HEADER_ACTIONS_CLASS_NAME = cn(
@@ -22,9 +24,14 @@ export const PROJECT_HEADER_ACTIONS_CLASS_NAME = cn(
   'has-[button[aria-expanded=true]]:pointer-events-auto has-[button[aria-expanded=true]]:opacity-100'
 )
 
+function useProjectListsSessions(workspaceId: string): boolean {
+  const nameHidden = usePluginWorkspaceNameHidden(workspaceId)
+  return useAppStore(selectListsProjectSessions) || nameHidden
+}
+
 export function ProjectHeaderPorts({ repo }: { repo: Repo }): React.JSX.Element | null {
   const workspaceId = getRepoMainWorktreeId(repo)
-  const nameHidden = usePluginWorkspaceNameHidden(workspaceId)
+  const nameHidden = useProjectListsSessions(workspaceId)
   const ports = useAppStoreKeys2When(
     nameHidden,
     'worktreeCardProperties',
@@ -62,8 +69,8 @@ export function ProjectHeaderActions({
   collapseAffordance: React.ReactNode
   children: React.ReactNode
 }): React.JSX.Element {
-  const nameHidden = usePluginWorkspaceNameHidden(repo ? getRepoMainWorktreeId(repo) : '')
-  const persistentToggle = nameHidden && Boolean(collapseAffordance)
+  const listsSessions = useProjectListsSessions(repo ? getRepoMainWorktreeId(repo) : '')
+  const persistentToggle = Boolean(repo) && listsSessions && Boolean(collapseAffordance)
   return (
     <>
       <div

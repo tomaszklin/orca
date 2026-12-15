@@ -160,8 +160,10 @@ export function useWorktreeCardController(props: ResolvedWorktreeCardProps) {
     showDeleteQuickAction
   })
 
+  const listsProjectSessions =
+    foundation.settings?.sidebarProjectSessions !== false && foundation.cardDetails.inlineAgents
   const projectSessions =
-    review.pluginNameHidden &&
+    (review.pluginNameHidden || listsProjectSessions) &&
     props.hideRepoBadge === true &&
     !props.inPinnedSection &&
     !compactLine &&

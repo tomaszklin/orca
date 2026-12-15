@@ -144,4 +144,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     openTabInEmptyWorkspace?: boolean
     /** Compact sidebar agent rows show only the session name, without its latest activity. */
     agentRowNameOnly?: boolean
+    /** On unless false: cards under their project header list only their sessions, not their names. */
+    sidebarProjectSessions?: boolean
   }

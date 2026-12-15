@@ -53,6 +53,10 @@ function AgentDisplayProperties(): React.JSX.Element {
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   const nameOnly = useAppStoreKey('settings', (settings) => settings?.agentRowNameOnly === true)
   const compactRows = useAppStoreKey('agentActivityDisplayMode') !== 'full'
+  const projectSessions = useAppStoreKey(
+    'settings',
+    (settings) => settings?.sidebarProjectSessions !== false
+  )
   return (
     <>
       <DropdownMenuCheckboxItem
@@ -80,6 +84,15 @@ function AgentDisplayProperties(): React.JSX.Element {
         onSelect={(e) => e.preventDefault()}
       >
         {t('sidebar.cardProperties.sessionNameOnly', 'Session name only')}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={projectSessions}
+        onCheckedChange={(checked) =>
+          void getAppStoreState().updateSettings({ sidebarProjectSessions: checked === true })
+        }
+        onSelect={(e) => e.preventDefault()}
+      >
+        {t('sidebar.cardProperties.projectSessions', 'Only sessions under projects')}
       </DropdownMenuCheckboxItem>
     </>
   )

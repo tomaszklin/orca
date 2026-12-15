@@ -23,7 +23,7 @@ function watchPluginWorkspaceSubtitles(): void {
   )
   void plugins
     .workspaceDecorations()
-    .then((overrides) => usePluginWorkspaceSubtitleStore.setState({ overrides }))
+    .then((overrides) => usePluginWorkspaceSubtitleStore.setState({ overrides: overrides ?? {} }))
     // Why ignored: an older host has no decorations; cards keep Orca's own line.
     .catch(() => undefined)
 }

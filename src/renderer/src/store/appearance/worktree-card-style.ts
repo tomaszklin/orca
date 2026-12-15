@@ -1,5 +1,6 @@
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type { AppState } from '../types'
+import { getWorktreeCardDetails } from '../../../../shared/worktree/row-display/card-properties'
 
 export type WorktreeCardStyle = 'classic' | 'v1' | 'v2'
 
@@ -42,6 +43,19 @@ export function selectDrawnWorktreeCardStyle(
 /** Whether the sidebar draws either experimental card style (v1 or v2). */
 export function selectDrawsNewWorktreeCards(state: DrawnWorktreeCardStyleState): boolean {
   return selectDrawnWorktreeCardStyle(state) !== 'classic'
+}
+
+/** Cards under their project header list only their sessions; they need agent rows to show any. */
+export function selectListsProjectSessions(
+  state: DrawnWorktreeCardStyleState & Pick<AppState, 'worktreeCardProperties'>
+): boolean {
+  return (
+    state.settings?.sidebarProjectSessions !== false &&
+    getWorktreeCardDetails(state.worktreeCardProperties, {
+      compactWorktreeCards: state.settings?.compactWorktreeCards === true,
+      newCardStyle: selectDrawsNewWorktreeCards(state)
+    }).inlineAgents
+  )
 }
 
 /** Whether the sidebar draws Minimal (v2) cards. */

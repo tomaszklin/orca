@@ -281,7 +281,8 @@
     "cardProperties": {
       "agentIcon": "Agent icon",
       "agentModel": "Agent model",
-      "sessionNameOnly": "Session name only"
+      "sessionNameOnly": "Session name only",
+      "projectSessions": "Only sessions under projects"
     },
     "wslHostOffer": {
       "title": "Run {{distro}} as a host (recommended)",
