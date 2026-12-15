@@ -68,15 +68,16 @@ export function NativeChatPluginBars({
   )
 }
 
-/** The composer card's column: its gutter sits outside the column's max width, as the composer's does. */
+/** The composer card's column: its gutter sits outside the column's max width, as the composer's does.
+ *  The dock floats over the transcript and ignores clicks, so the bar takes them back on an opaque strip. */
 export function NativeChatPluginBarColumn({
   children
 }: {
   children: React.ReactNode
 }): React.JSX.Element {
   return (
-    <div className="px-3 pb-1.5 sm:px-4">
-      <div className="mx-auto flex w-full max-w-(--chat-content-max-width) flex-col">
+    <div className="px-[max(calc(var(--spacing)*3),var(--native-chat-scrollbar-track-reserve,0px))] pb-1.5 sm:px-[max(calc(var(--spacing)*4),var(--native-chat-scrollbar-track-reserve,0px))]">
+      <div className="pointer-events-auto mx-auto flex w-full max-w-(--chat-content-max-width) flex-col rounded-md bg-chat-canvas">
         {children}
       </div>
     </div>
