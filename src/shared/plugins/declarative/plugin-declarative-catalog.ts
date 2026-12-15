@@ -12,6 +12,7 @@ import {
   icon,
   label,
   requiredLabel,
+  rgbColor,
   size,
   svgMarkup,
   text,
@@ -52,10 +53,7 @@ const rowProps = lazyZodSchema(() =>
 const textProps = lazyZodSchema(() =>
   z
     .object({
-      dotColor: z
-        .string()
-        .regex(/^#[0-9a-f]{6}$/i)
-        .optional(),
+      dotColor: rgbColor,
       tone,
       muted: flag,
       size,
@@ -106,7 +104,9 @@ const iconButtonProps = lazyZodSchema(() =>
     })
     .strict()
 )
-const badgeProps = lazyZodSchema(() => z.object({ tone }).strict())
+const badgeProps = lazyZodSchema(() =>
+  z.object({ tone, labelStyle: z.enum(['neutral', 'violet']).optional() }).strict()
+)
 const cardProps = lazyZodSchema(() =>
   z.object({ title: label.optional(), description: label.optional() }).strict()
 )
@@ -115,6 +115,7 @@ const listItemProps = lazyZodSchema(() =>
   z
     .object({
       accentBar: flag,
+      barColor: rgbColor,
       title: label.optional(),
       description: label.optional(),
       icon: icon.optional(),

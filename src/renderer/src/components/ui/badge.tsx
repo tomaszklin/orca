@@ -30,6 +30,8 @@ const badgeVariants = cva(
           'min-h-4 overflow-visible overflow-x-clip rounded border-border bg-[var(--host-badge,var(--accent))] px-1.5 py-0 text-[10px] leading-3.5 text-[var(--host-badge-foreground,var(--muted-foreground))] dark:border-border/50 dark:bg-[var(--host-badge,color-mix(in_oklab,var(--accent)_80%,transparent))]',
         /** A task label inside a dense reference row's metadata line. */
         referenceLabel: 'h-3.5 border-border px-1 py-0 text-3xs font-normal text-muted-foreground',
+        projectLabel:
+          'rounded px-1.5 py-0 text-2xs font-semibold text-foreground bg-foreground/10 data-[label-style=violet]:bg-ai-action-accent/30',
         /** An uppercase kind label set before a banner title; takes its color from the parent. */
         paneLabel:
           'h-4 border-current/30 px-1.5 py-0 align-[1px] text-3xs font-semibold tracking-wider uppercase',

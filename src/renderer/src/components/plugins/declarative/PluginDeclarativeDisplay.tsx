@@ -11,11 +11,20 @@ import type { PluginLinkClick } from '../../../../../shared/plugins/view/plugin-
 /** Badge tone: success and warning have no badge colour, so they carry a status dot. */
 export function PluginDeclarativeBadge({
   tone,
+  labelStyle,
   children
 }: {
   tone: PluginDeclarativeTone | undefined
+  labelStyle?: PluginDeclarativeProps<'Badge'>['labelStyle']
   children: React.ReactNode
 }): React.JSX.Element {
+  if (labelStyle) {
+    return (
+      <Badge variant="projectLabel" data-label-style={labelStyle}>
+        {children}
+      </Badge>
+    )
+  }
   switch (tone) {
     case 'accent':
       return <Badge variant="default">{children}</Badge>

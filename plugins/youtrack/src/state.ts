@@ -22,6 +22,31 @@ export type Issue = {
   updated: number | null
   url: string
 }
+type EpicGroup = { id: string; title: string; issues: Issue[] }
+
+export function groupByEpic(issues: Issue[]): EpicGroup[] {
+  const groups = new Map<string, EpicGroup>()
+  const ungrouped: EpicGroup = { id: 'without-epic', title: 'Without Epic', issues: [] }
+  for (const issue of issues) {
+    const epic = issue.epic
+    if (!epic) {
+      ungrouped.issues.push(issue)
+      continue
+    }
+    let group = groups.get(epic.id)
+    if (!group) {
+      group = { id: epic.id, title: epic.summary, issues: [] }
+      groups.set(epic.id, group)
+    }
+    group.issues.push(issue)
+  }
+  const result = Array.from(groups.values())
+  if (ungrouped.issues.length) {
+    result.push(ungrouped)
+  }
+  return result
+}
+
 export type IssueDetail = Issue & { description: string }
 export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
 export type Workspace = { workspaceId?: string; displayName: string } | null

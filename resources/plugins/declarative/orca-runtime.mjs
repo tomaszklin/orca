@@ -430,10 +430,19 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     "onSelect"
   ],
   IconButton: ["icon", "label", "tooltip", "variant", "tone", "size", "disabled", "onPress"],
-  Badge: ["tone"],
+  Badge: ["tone", "labelStyle"],
   Card: ["title", "description"],
   List: ["label"],
-  ListItem: ["accentBar", "title", "description", "icon", "current", "disabled", "onPress"],
+  ListItem: [
+    "accentBar",
+    "barColor",
+    "title",
+    "description",
+    "icon",
+    "current",
+    "disabled",
+    "onPress"
+  ],
   Input: [
     "label",
     "labelHidden",

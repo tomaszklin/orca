@@ -28,6 +28,12 @@ export const PLUGIN_DECLARATIVE_TONES = [
   'danger'
 ] as const
 
+export const rgbColor = lazyZodSchema(() =>
+  z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional()
+)
 export const label = lazyZodSchema(() => z.string().max(LIMITS.maxLabelLength))
 export const requiredLabel = label.min(1)
 export const callback = lazyZodSchema(() => pluginDeclarativeCallbackSchema.optional())

@@ -56,9 +56,10 @@ export function PluginDeclarativeListItem({
           {content}
         </div>
       )}
-      {props.accentBar ? (
+      {props.barColor || props.accentBar ? (
         <span
           aria-hidden
+          style={props.barColor ? { backgroundColor: props.barColor } : undefined}
           className="pointer-events-none absolute inset-y-1 start-0 w-[3px] rounded-full bg-ai-action-accent"
         />
       ) : null}

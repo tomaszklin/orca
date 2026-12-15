@@ -2,6 +2,7 @@
 // agent on the picked issue in the workspace that is open.
 import {
   atom,
+  Badge,
   Button,
   Callout,
   Box,
@@ -36,6 +37,7 @@ import {
   draftQuery,
   draftToken,
   draftUrl,
+  groupByEpic,
   load,
   loading,
   message,
@@ -156,7 +158,8 @@ function QueryBar() {
   )
 }
 
-const supportsAccentBar = ui.has('ListItem', 'accentBar')
+const supportsBarColor = ui.has('ListItem', 'barColor')
+const supportsLabels = ui.has('Badge', 'labelStyle')
 const supportsSwatches = ui.has('Text', 'dotColor')
 
 function swatch(color: string | null) {
@@ -164,13 +167,17 @@ function swatch(color: string | null) {
 }
 
 function IssueTitle({ issue }: { issue: Issue }) {
+  const extra = issue.id.startsWith('DIVX-')
+  const label = supportsLabels
+    ? { labelStyle: extra ? ('violet' as const) : ('neutral' as const) }
+    : { tone: extra ? ('accent' as const) : ('neutral' as const) }
   return (
-    <Text weight="medium" truncate>
-      <Text size="xs" muted>
-        {issue.id}
-      </Text>{' '}
-      {issue.summary}
-    </Text>
+    <Row gap="xs">
+      <Badge {...label}>{issue.id}</Badge>
+      <Text weight="medium" truncate>
+        {issue.summary}
+      </Text>
+    </Row>
   )
 }
 
@@ -188,7 +195,7 @@ function IssueMeta({ issue, expanded = false }: { issue: Issue; expanded?: boole
         </Text>
       ) : null}
       {issue.priority ? (
-        <Text size="xs" {...swatch(issue.priorityColor)}>
+        <Text size="xs" {...swatch(expanded || !supportsBarColor ? issue.priorityColor : null)}>
           {issue.priority}
         </Text>
       ) : null}
@@ -275,31 +282,6 @@ function Detail({ issue }: { issue: Issue }) {
   )
 }
 
-type EpicGroup = { id: string; title: string; issues: Issue[] }
-
-function groupByEpic(issues: Issue[]): EpicGroup[] {
-  const groups = new Map<string, EpicGroup>()
-  const ungrouped: EpicGroup = { id: 'without-epic', title: 'Without Epic', issues: [] }
-  for (const issue of issues) {
-    const epic = issue.epic
-    if (!epic) {
-      ungrouped.issues.push(issue)
-      continue
-    }
-    let group = groups.get(epic.id)
-    if (!group) {
-      group = { id: epic.id, title: epic.summary, issues: [] }
-      groups.set(epic.id, group)
-    }
-    group.issues.push(issue)
-  }
-  const result = Array.from(groups.values())
-  if (ungrouped.issues.length) {
-    result.push(ungrouped)
-  }
-  return result
-}
-
 function Issues() {
   const current = read(page)
   const error = read(pageError)
@@ -339,8 +321,8 @@ function Issues() {
                 <Row key={i.id} justify="between" gap="xs">
                   <List label={i.id}>
                     <ListItem
-                      {...(supportsAccentBar && i.id.startsWith('DIVX-')
-                        ? { accentBar: true }
+                      {...(supportsBarColor && i.priorityColor
+                        ? { barColor: i.priorityColor }
                         : {})}
                       current={i.id === picked}
                       onPress={() => select(i.id)}
