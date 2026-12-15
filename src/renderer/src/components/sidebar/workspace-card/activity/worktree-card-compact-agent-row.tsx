@@ -11,6 +11,7 @@ import type { DashboardAgentRow as DashboardAgentRowData } from '@/components/da
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
 import { cn } from '@/lib/class-names'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { viewClaudeAgentFromRow } from '@/lib/agent-session/navigation/claude-agent-row-view'
 import { useClaudeAgentRowView } from '@/components/dashboard/rows/use-claude-agent-row-view'
 import { useAgentSendTargetRow } from '@/components/dashboard/rows/use-agent-send-target-row'
@@ -176,7 +177,10 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
   }
   const stableMessage =
     turnHoldable && !currentMessage && held?.turn === turn ? held.message : undefined
-  const secondary = getCompactAgentSecondary(agent, now, stableMessage, presentation, t)
+  const nameOnly = useAppStoreKey('settings', (settings) => settings?.agentRowNameOnly === true)
+  const secondary = nameOnly
+    ? ''
+    : getCompactAgentSecondary(agent, now, stableMessage, presentation, t)
   const { leadingText, trailingText } = getCompactAgentLineOrder(agent, primary, secondary, t)
   const shownText = (text: string): string =>
     forkNamed && text === primary ? forkMarkedNameText(t, text) : text
@@ -276,6 +280,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
             leadClassName={leadClassName}
             trailClassName={highlighted ? 'text-foreground/80' : 'text-muted-foreground'}
             separator=" - "
+            nameOnly={nameOnly}
             dotTitle={sendTargetDisabledReason ? null : undefined}
             tooltipSide="right"
             lineTitle={!sendTargetDisabledReason}

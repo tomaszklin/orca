@@ -51,6 +51,8 @@ function AgentDisplayProperties(): React.JSX.Element {
   const showAgentIcons = useAppStoreKey('showAgentIcons')
   const showAgentModels = useAppStoreKey('showAgentModels', (value) => value === true)
   const persistedUIReady = useAppStoreKey('persistedUIReady')
+  const nameOnly = useAppStoreKey('settings', (settings) => settings?.agentRowNameOnly === true)
+  const compactRows = useAppStoreKey('agentActivityDisplayMode') !== 'full'
   return (
     <>
       <DropdownMenuCheckboxItem
@@ -68,6 +70,16 @@ function AgentDisplayProperties(): React.JSX.Element {
         onSelect={(e) => e.preventDefault()}
       >
         {t('sidebar.cardProperties.agentModel', 'Agent model')}
+      </DropdownMenuCheckboxItem>
+      <DropdownMenuCheckboxItem
+        checked={nameOnly}
+        disabled={!compactRows}
+        onCheckedChange={(checked) =>
+          void getAppStoreState().updateSettings({ agentRowNameOnly: checked === true })
+        }
+        onSelect={(e) => e.preventDefault()}
+      >
+        {t('sidebar.cardProperties.sessionNameOnly', 'Session name only')}
       </DropdownMenuCheckboxItem>
     </>
   )

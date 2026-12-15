@@ -142,4 +142,6 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
     skipClaudeRateLimitResetConfirm: boolean
     /** False (the default) leaves a workspace with no tabs on the new-tab picker instead of seeding a shell or the default agent. */
     openTabInEmptyWorkspace?: boolean
+    /** Compact sidebar agent rows show only the session name, without its latest activity. */
+    agentRowNameOnly?: boolean
   }

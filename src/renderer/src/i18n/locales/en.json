@@ -280,7 +280,8 @@
     },
     "cardProperties": {
       "agentIcon": "Agent icon",
-      "agentModel": "Agent model"
+      "agentModel": "Agent model",
+      "sessionNameOnly": "Session name only"
     },
     "wslHostOffer": {
       "title": "Run {{distro}} as a host (recommended)",

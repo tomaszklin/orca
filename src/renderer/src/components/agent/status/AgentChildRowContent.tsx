@@ -3,7 +3,7 @@ import type { AgentChildRowModel } from '../../../../../shared/agent-status/pres
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { cn } from '@/lib/class-names'
 import type { StateIndicatorTooltipSide } from '@/components/agent/status/StateIndicatorTooltip'
-import { agentChildRowText } from './agent-child-row-text'
+import { agentChildRowName, agentChildRowText } from './agent-child-row-text'
 
 type AgentChildRowContentProps = {
   row: AgentChildRowModel
@@ -22,6 +22,8 @@ type AgentChildRowContentProps = {
   icon?: React.ReactNode
   /** A kind label after the name, such as "Subagent" where rows of several kinds mix. */
   badge?: React.ReactNode
+  /** Drop the detail so the line shows only the child's name. */
+  nameOnly?: boolean
 }
 
 /** Keep sidebar-child and chat-strip state/name/detail rendering consistent. */
@@ -36,9 +38,12 @@ export const AgentChildRowContent = React.memo(function AgentChildRowContent({
   tooltipSide,
   lineTitle = false,
   icon,
-  badge
+  badge,
+  nameOnly = false
 }: AgentChildRowContentProps): React.JSX.Element {
-  const { lead, trail } = agentChildRowText(row, now)
+  const { lead, trail } = nameOnly
+    ? { lead: agentChildRowName(row), trail: '' }
+    : agentChildRowText(row, now)
   return (
     <>
       <AgentStateDot
