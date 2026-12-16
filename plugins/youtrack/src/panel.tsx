@@ -10,8 +10,6 @@ import {
   IconButton,
   Input,
   Link,
-  List,
-  ListItem,
   Markdown,
   on,
   read,
@@ -19,7 +17,6 @@ import {
   Select,
   Separator,
   set,
-  shell,
   Skeleton,
   Slider,
   ui,
@@ -38,10 +35,10 @@ import {
   draftQuery,
   draftToken,
   draftUrl,
+  filterText,
   groupByEpic,
   load,
   loading,
-  message,
   notice,
   openError,
   page,
@@ -51,7 +48,6 @@ import {
   refreshStatus,
   saving,
   search,
-  select,
   selected,
   start,
   starting,
@@ -61,7 +57,8 @@ import {
   type Issue,
   type Status
 } from './state'
-import { IssueMeta, IssueTitle, issueLabelStyle, supportsBarColor } from './issue-meta'
+import { IssueMeta, IssueTitle } from './issue-meta'
+import { IssueRows, openIssue } from './issue-list'
 
 export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(on('workspace.changed', ({ context }) => set(workspace, context)))
@@ -157,16 +154,29 @@ function QueryBar() {
         onChange={(value) => set(draftQuery, value)}
         onSubmit={search}
       />
+      <Row gap="xs">
+        <Box grow minWidth={0}>
+          <Input
+            label="Filter loaded issues"
+            labelHidden
+            type="search"
+            placeholder="Filter loaded issues…"
+            value={read(filterText)}
+            onChange={(value) => set(filterText, value)}
+          />
+        </Box>
+        {read(filterText) ? (
+          <IconButton
+            icon="close"
+            label="Clear filter"
+            size="xs"
+            variant="ghost"
+            onPress={() => set(filterText, '')}
+          />
+        ) : null}
+      </Row>
     </Stack>
   )
-}
-
-const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
-function openIssue(issue: Issue): void {
-  set(openError, null)
-  void shell
-    .openExternal(issue.url)
-    .catch((error) => set(openError, `Could not open ${issue.id}: ${message(error)}`))
 }
 
 const supportsResize = ui.has('Box', 'resizeTop')
@@ -281,7 +291,6 @@ function Detail({ issue }: { issue: Issue }) {
 function Issues() {
   const current = read(page)
   const error = read(pageError)
-  const picked = read(selected)
   if (error) {
     return (
       <Stack gap="sm">
@@ -297,6 +306,8 @@ function Issues() {
   if (!current) {
     return <Skeleton shape="text" lines={6} label="Reading issues" />
   }
+  const filter = read(filterText).trim()
+  const groups = groupByEpic(current.issues, filter)
   return (
     <Stack gap="sm">
       {current.reviewError ? (
@@ -304,36 +315,19 @@ function Issues() {
           {current.reviewError}
         </Callout>
       ) : null}
-      {!current.reviewError && current.issues.length === 0 && current.nextSkip === null ? (
+      {filter && !groups.length ? (
+        <Text muted size="xs">
+          No matches in loaded issues.
+        </Text>
+      ) : !current.reviewError && current.issues.length === 0 && current.nextSkip === null ? (
         <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
       ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}
-      {groupByEpic(current.issues).map((group) => (
-        <Stack key={group.id} gap="xs">
+      {groups.map((group) => (
+        <Stack key={filter ? `filtered-${group.id}` : group.id} gap="xs">
           <Separator />
           <Collapsible title={`${group.title} (${group.issues.length})`} defaultOpen>
-            <Stack gap="none">
-              {group.issues.map((i) => (
-                <List key={i.id} label={i.id}>
-                  <ListItem
-                    {...(supportsBarColor && i.priorityColor ? { barColor: i.priorityColor } : {})}
-                    {...(supportsBadgePress
-                      ? {
-                          badge: i.id,
-                          labelStyle: issueLabelStyle(i),
-                          onBadgePress: () => openIssue(i),
-                          title: i.summary.slice(0, 1024)
-                        }
-                      : {})}
-                    current={i.id === picked}
-                    onPress={() => select(i.id)}
-                  >
-                    {!supportsBadgePress ? <IssueTitle issue={i} /> : null}
-                    <IssueMeta issue={i} />
-                  </ListItem>
-                </List>
-              ))}
-            </Stack>
+            <IssueRows issues={group.issues} />
           </Collapsible>
         </Stack>
       ))}

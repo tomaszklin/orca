@@ -8,7 +8,7 @@ const BASE_FIELDS = 'idReadable,summary,updated,resolved'
 const FIELD_VALUE = '$type,name,value(name,fullName,login,isResolved,color(background,foreground))'
 const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
 const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived))))`
-const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(3)}`
+const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5)}`
 const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
 
 let orca
@@ -137,14 +137,25 @@ function parentFields(depth) {
   return `parent(issues(idReadable,summary,customFields(name,value(name))${next}))`
 }
 
-function findEpic(issue) {
+function hierarchy(issue) {
+  const parents = []
+  const seen = new Set()
   for (let current = issue; current; current = current.parent?.issues?.[0]) {
+    const id = current.idReadable
+    if (!id || seen.has(id)) {
+      break
+    }
+    seen.add(id)
+    const ref = { id, summary: current.summary || id }
     const type = current.customFields?.find((field) => field.name === 'Type')
-    if (current.idReadable && valueName(type?.value)?.toLowerCase() === 'epic') {
-      return { id: current.idReadable, summary: current.summary || current.idReadable }
+    if (valueName(type?.value)?.toLowerCase() === 'epic') {
+      return { epic: ref, parents }
+    }
+    if (current !== issue) {
+      parents.unshift(ref)
     }
   }
-  return null
+  return { epic: null, parents }
 }
 
 function stateFields(fields) {
@@ -169,7 +180,7 @@ function toIssue(site, issue) {
   const assignee = named('Assignee') ?? fields.find((f) => f.$type === 'SingleUserIssueCustomField')
   return {
     id: issue.idReadable,
-    epic: findEpic(issue),
+    ...hierarchy(issue),
     summary: issue.summary ?? '',
     state: stateName,
     assignee: valueName(assignee?.value),

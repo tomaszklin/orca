@@ -7,10 +7,10 @@ export type Status = {
   me: { login: string; name: string } | null
   error: string | null
 }
-export type Issue = {
-  id: string
-  summary: string
-  epic: { id: string; summary: string } | null
+export type IssueRef = { id: string; summary: string }
+export type Issue = IssueRef & {
+  epic: IssueRef | null
+  parents: IssueRef[]
   state: string | null
   assignee: string | null
   priority: string | null
@@ -24,10 +24,33 @@ export type Issue = {
 }
 type EpicGroup = { id: string; title: string; issues: Issue[] }
 
-export function groupByEpic(issues: Issue[]): EpicGroup[] {
+function matchesFilter(issue: Issue, terms: string[]): boolean {
+  const text = [
+    issue.id,
+    issue.summary,
+    issue.state,
+    issue.priority,
+    issue.type,
+    issue.assignee ?? 'Unassigned',
+    issue.epic?.id,
+    issue.epic?.summary ?? 'Without Epic',
+    ...issue.parents.flatMap((parent) => [parent.id, parent.summary])
+  ]
+    .join(' ')
+    .toLowerCase()
+  return terms.every((term) => text.includes(term))
+}
+
+export function groupByEpic(issues: Issue[], filter: string): EpicGroup[] {
+  const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
+  const seen = new Set<string>()
   const groups = new Map<string, EpicGroup>()
   const ungrouped: EpicGroup = { id: 'without-epic', title: 'Without Epic', issues: [] }
   for (const issue of issues) {
+    if (seen.has(issue.id) || (terms.length && !matchesFilter(issue, terms))) {
+      continue
+    }
+    seen.add(issue.id)
     const epic = issue.epic
     if (!epic) {
       ungrouped.issues.push(issue)
@@ -91,6 +114,7 @@ export const draftToken = atom('')
 export const connecting = atom(false)
 export const query = atom('youtrack.query', PRESETS[0].value, { persist: 'plugin' })
 export const draftQuery = atom<string | null>(null)
+export const filterText = atom('')
 export const page = atom<Page | null>(null)
 export const openError = atom<string | null>(null)
 export const pageError = atom<string | null>(null)
@@ -138,6 +162,7 @@ export function connect(): void {
 }
 
 export function disconnect(): void {
+  set(filterText, '')
   loadId++
   set(loading, false)
   set(page, null)
@@ -187,6 +212,7 @@ export async function load(more = false): Promise<void> {
 }
 
 export function search(text: string): void {
+  set(filterText, '')
   set(page, null)
   set(query, text.trim())
   set(draftQuery, null)
@@ -231,7 +257,11 @@ async function save(issue: IssueDetail, change: () => Promise<IssueDetail | null
     const current = read(page)
     if (current) {
       const issues = current.issues.flatMap((row) =>
-        row.id !== issue.id ? [row] : updated ? [{ ...updated, epic: row.epic }] : []
+        row.id !== issue.id
+          ? [row]
+          : updated
+            ? [{ ...updated, epic: row.epic, parents: row.parents }]
+            : []
       )
       set(page, { ...current, issues })
       void load()

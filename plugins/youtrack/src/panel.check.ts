@@ -10,6 +10,7 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
   id,
   summary,
   epic: null,
+  parents: [],
   state,
   assignee,
   priority: 'Normal',
@@ -40,6 +41,7 @@ const page = {
     },
     {
       ...issue('DIVX-15', 'Adjust jump height', 'Open', 'Demo User'),
+      parents: [{ id: 'DEMO-12', summary: 'Dash ability with a cooldown' }],
       epic: { id: 'DEMO-1', summary: 'Player' }
     }
   ],
