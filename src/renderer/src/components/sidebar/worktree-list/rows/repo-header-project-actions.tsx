@@ -15,6 +15,7 @@ import type {
 } from '../../../../../../shared/repository/repo-types'
 import { REPO_HEADER_ACTION_BUTTON_CLASS } from './repo-header-action-button-class'
 import { requestNewTabMenu } from '@/components/tab-bar/create-menu/new-tab-menu-request'
+import { warmTabBarNewTabMenu } from '@/components/tab-bar/create-menu/tab-bar-new-tab-menu-preload'
 import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
 import {
   handleRepoHeaderActionPointerDown,
@@ -296,13 +297,15 @@ const RepoHeaderNewSessionButton = React.memo(function RepoHeaderNewSessionButto
           aria-label={newSessionLabel}
           onKeyDown={stopRepoHeaderKeyboardToggle}
           onPointerDown={handleRepoHeaderActionPointerDown}
+          onPointerEnter={() => warmTabBarNewTabMenu({ worktreeId: getRepoMainWorktreeId(repo) })}
           onClick={(event) => {
             event.preventDefault()
             event.stopPropagation()
+            const { left, top, width, height } = event.currentTarget.getBoundingClientRect()
             const worktreeId = getRepoMainWorktreeId(repo)
             const executionHostId = repo.executionHostId ?? undefined
             if (activateAndRevealWorkspace(worktreeId, { executionHostId }) !== false) {
-              requestNewTabMenu(worktreeId)
+              requestNewTabMenu(worktreeId, { left, top, width, height })
             }
           }}
         >

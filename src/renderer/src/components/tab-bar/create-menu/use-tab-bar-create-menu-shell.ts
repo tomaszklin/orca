@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { focusTerminalTabSurface } from '@/components/terminal-pane/input/focus/focus-terminal-tab-surface'
 import { useAppStore } from '../../../store/index'
 import { useTabCreateMenuOpenBodyFlag } from './use-tab-create-menu-body-flag'
+import type { NewTabMenuAnchor } from './new-tab-menu-request'
 
 const NEW_TAB_MENU_TERMINAL_FOCUS_RETRY_MS = 50
 const NEW_TAB_MENU_TERMINAL_FOCUS_TIMEOUT_MS = 5000
@@ -9,6 +10,9 @@ const NEW_TAB_MENU_TERMINAL_FOCUS_TIMEOUT_MS = 5000
 export type TabBarCreateMenuShell = {
   newTabMenuOpen: boolean
   setNewTabMenuOpen: (open: boolean) => void
+  /** Set while the menu opened for a control outside the tab bar, which it then hangs under. */
+  newTabMenuAnchor: NewTabMenuAnchor | null
+  setNewTabMenuAnchor: (anchor: NewTabMenuAnchor | null) => void
   runPendingNewTabMenuFocusAfterClose: () => void
   clearPendingNewTabMenuFocusOnUnmount: (node: HTMLDivElement | null) => void
   queueNewActiveTerminalFocusAfterNewTabMenuClose: () => void
@@ -20,6 +24,7 @@ export type TabBarCreateMenuShell = {
 export function useTabBarCreateMenuShell(): TabBarCreateMenuShell {
   // Why: <webview> clicks are out-of-process, so Radix's document-pointerdown outside-click check misses them; use window blur.
   const [newTabMenuOpen, setNewTabMenuOpen] = useState(false)
+  const [newTabMenuAnchor, setNewTabMenuAnchor] = useState<NewTabMenuAnchor | null>(null)
   useTabCreateMenuOpenBodyFlag(newTabMenuOpen)
 
   const pendingNewTabMenuFocusRef = useRef<{ focus: () => void; synchronous?: true } | null>(null)
@@ -121,6 +126,8 @@ export function useTabBarCreateMenuShell(): TabBarCreateMenuShell {
     () => ({
       newTabMenuOpen,
       setNewTabMenuOpen,
+      newTabMenuAnchor,
+      setNewTabMenuAnchor,
       runPendingNewTabMenuFocusAfterClose,
       clearPendingNewTabMenuFocusOnUnmount,
       queueNewActiveTerminalFocusAfterNewTabMenuClose,
@@ -129,6 +136,7 @@ export function useTabBarCreateMenuShell(): TabBarCreateMenuShell {
     }),
     [
       clearPendingNewTabMenuFocusOnUnmount,
+      newTabMenuAnchor,
       newTabMenuOpen,
       queueFocusAfterNewTabMenuClose,
       queueNewActiveTerminalFocusAfterNewTabMenuClose,

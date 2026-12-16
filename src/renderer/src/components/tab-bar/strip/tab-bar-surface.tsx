@@ -1,4 +1,5 @@
 import React from 'react'
+import { createPortal } from 'react-dom'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
 import { translate } from '@/i18n/i18n'
@@ -13,6 +14,7 @@ import type { useTabStripDragScrollHandlers } from './tab-strip-drag-scroll'
 import type { TabBarProps } from '../tab-bar-props'
 import type { TabBarRuntimeModel } from '../model/use-tab-bar-runtime-model'
 import type { TabBarCreateMenuShell } from '../create-menu/use-tab-bar-create-menu-shell'
+import type { NewTabMenuAnchor } from '../create-menu/new-tab-menu-request'
 import type { TabBarItemProjection } from '../model/use-tab-bar-item-projection'
 import type { TabBarItemActions } from '../model/use-tab-bar-item-actions'
 import { renderTabBarItems } from '../model/tab-bar-item-surface'
@@ -44,6 +46,36 @@ function TabBarNewTabMenuContentHost(
     <React.Suspense fallback={null}>
       <LazyTabBarNewTabMenuContent {...menuProps} />
     </React.Suspense>
+  )
+}
+
+// Why portaled: the tab strip's container query would make it the containing block of a fixed trigger.
+function AnchoredNewTabMenu({
+  anchor,
+  open,
+  onOpenChange,
+  children
+}: {
+  anchor: NewTabMenuAnchor
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <DropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
+      {createPortal(
+        <DropdownMenuTrigger asChild>
+          <button
+            aria-hidden
+            tabIndex={-1}
+            className="pointer-events-none fixed opacity-0"
+            style={anchor}
+          />
+        </DropdownMenuTrigger>,
+        document.body
+      )}
+      {children}
+    </DropdownMenu>
   )
 }
 
@@ -86,7 +118,7 @@ export function renderTabBarSurface(
 ): React.JSX.Element {
   const { worktreeId } = props
   const { resolvedGroupId } = runtime
-  const { newTabMenuOpen, setNewTabMenuOpen } = createMenu
+  const { newTabMenuOpen, setNewTabMenuOpen, newTabMenuAnchor, setNewTabMenuAnchor } = createMenu
   const { activeVisibleTabId } = itemProjection
   const {
     orderedItems,
@@ -97,6 +129,18 @@ export function renderTabBarSurface(
   } = strip
   const { tabStripRef, tabStripOverflowState, scrollTabStrip, subscribeToStripResize } =
     tabStripNavigation
+  const newTabMenuContent = (
+    <TabBarNewTabMenuContentHost
+      props={props}
+      runtime={runtime}
+      createMenu={createMenu}
+      activeUnifiedTabId={itemProjection.activeUnifiedTabId}
+      activeClientHostedBrowserRowId={activeClientHostedBrowserRowId}
+      bot={bot}
+      sharedBot={sharedBot}
+      botGroup={botGroup}
+    />
+  )
   const renderItems = (
     segments: readonly TabStripSegment[],
     itemOffset = pinnedCount
@@ -212,8 +256,13 @@ export function renderTabBarSurface(
         </Tooltip>
       ) : null}
       <DropdownMenu
-        open={newTabMenuOpen}
-        onOpenChange={setNewTabMenuOpen}
+        open={newTabMenuOpen && !newTabMenuAnchor}
+        onOpenChange={(open) => {
+          if (open) {
+            setNewTabMenuAnchor(null)
+          }
+          setNewTabMenuOpen(open)
+        }}
         // Why: modal would disable body pointer events, making the Mobile Emulator "Hide" re-enable toast unclickable.
         modal={false}
       >
@@ -247,17 +296,17 @@ export function renderTabBarSurface(
             <Plus className="w-3.5 h-3.5" />
           </button>
         </DropdownMenuTrigger>
-        <TabBarNewTabMenuContentHost
-          props={props}
-          runtime={runtime}
-          createMenu={createMenu}
-          activeUnifiedTabId={itemProjection.activeUnifiedTabId}
-          activeClientHostedBrowserRowId={activeClientHostedBrowserRowId}
-          bot={bot}
-          sharedBot={sharedBot}
-          botGroup={botGroup}
-        />
+        {newTabMenuAnchor ? null : newTabMenuContent}
       </DropdownMenu>
+      {newTabMenuAnchor ? (
+        <AnchoredNewTabMenu
+          anchor={newTabMenuAnchor}
+          open={newTabMenuOpen}
+          onOpenChange={setNewTabMenuOpen}
+        >
+          {newTabMenuContent}
+        </AnchoredNewTabMenu>
+      ) : null}
     </div>
   )
 }
