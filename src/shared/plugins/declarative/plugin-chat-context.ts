@@ -4,6 +4,8 @@ export type PluginChatContext = {
   sessionId: string
   /** The chat's agent, e.g. `claude` or `codex`. */
   agent: string
+  /** OrcaNext: the chat's name as its tab shows it; null when Orca has none yet. */
+  title: string | null
   /** null until Orca has heard a status from the agent. */
   status: 'working' | 'blocked' | 'waiting' | 'done' | null
   /** null while the agent has reported no context use yet. */
@@ -50,6 +52,7 @@ export function readPluginChatContext(raw: unknown): PluginChatContext | null {
   return {
     sessionId: raw.sessionId,
     agent: raw.agent,
+    title: typeof raw.title === 'string' ? raw.title : null,
     status: isStatus(raw.status) ? raw.status : null,
     context:
       context && percentage !== null

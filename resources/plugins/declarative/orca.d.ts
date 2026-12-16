@@ -80,6 +80,8 @@ declare module 'orca' {
     sessionId: string
     /** e.g. `claude` or `codex` */
     agent: string
+    /** OrcaNext: the chat's name as its tab shows it; null when Orca has none yet. */
+    title: string | null
     /** null until Orca has heard a status from the agent. */
     status: 'working' | 'blocked' | 'waiting' | 'done' | null
     /** null while the agent has reported no context use yet. */

@@ -10,6 +10,8 @@ import { usePluginFrameEntry } from '../../plugins/frames/use-plugin-frame-entry
 import { usablePluginFrameGuest } from '../../plugins/frames/plugin-frame-element'
 import { PluginDeclarativePanel } from '../../right-sidebar/plugin-panels/declarative/PluginDeclarativePanel'
 import { useNativeChatTabOwnerWorktreeId } from '../pane/ownership/use-native-chat-tab-owner'
+import { structuredChatTabById } from '@/lib/agent-session/tab-identity/structured-chat-tab-index'
+import { useStructuredChatTabNaming } from '@/runtime/native-chat/naming/structured-conversation-name'
 import { setChatMarkedState, useChatUserState } from '../hold/chat-user-state'
 import { putStructuredChatOnHold } from '../hold/structured-chat-hold'
 import type { NativeChatStructuredComposerTransport } from '../composer/submit/native-chat-structured-composer-transport'
@@ -36,12 +38,20 @@ export function NativeChatPluginBars({
     (s) => s.agentStatusByPaneKey.get(chatPaneKey(sessionId))?.state ?? null
   )
   const workspaceId = useNativeChatTabOwnerWorktreeId(tabId)
+  const tab = useAppStore((s) =>
+    workspaceId ? structuredChatTabById(s.unifiedTabsByWorktree, workspaceId, tabId) : undefined
+  )
+  const naming = useStructuredChatTabNaming(tab)
+  // The tab strip's order: a name the user gave in the chat wins over the tab's own custom label.
+  const title =
+    (naming.userNamed && naming.name ? null : tab?.customLabel) || naming.name || tab?.label || null
   const userState = useChatUserState(sessionId)
   const usage = transport?.contextUsage ?? null
   const chat = useMemo<PluginChatContext>(
     () => ({
       sessionId,
       agent,
+      title,
       status,
       context: usage
         ? {
@@ -54,7 +64,7 @@ export function NativeChatPluginBars({
       workspaceId,
       userState
     }),
-    [agent, sessionId, status, usage, workspaceId, userState]
+    [agent, sessionId, title, status, usage, workspaceId, userState]
   )
   if (bars.length === 0) {
     return null

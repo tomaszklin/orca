@@ -59,12 +59,12 @@ async function readSettings() {
   }
 }
 
-function run(file, args, cwd, timeout) {
+function run(file, args, cwd, timeout, env) {
   return new Promise((resolve, reject) => {
     execFile(
       file,
       args,
-      { cwd, timeout, windowsHide: true, maxBuffer: 256 * 1024 * 1024 },
+      { cwd, env, timeout, windowsHide: true, maxBuffer: 256 * 1024 * 1024 },
       (error, stdout, stderr) => {
         if (!error) {
           return resolve(stdout)
@@ -80,7 +80,23 @@ function run(file, args, cwd, timeout) {
   })
 }
 
-function editorScript(action) {
+// The editor names its window by the chat that launched it (Divide's DivideWindowIdentity): the
+// variables of a Claude or Codex session, and the chat's name as Orca shows it.
+function chatEnv(chat) {
+  if (typeof chat?.sessionId !== 'string' || !chat.sessionId) {
+    return undefined
+  }
+  const id =
+    chat.agent === 'claude'
+      ? { CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: chat.sessionId }
+      : chat.agent === 'codex'
+        ? { CODEX_THREAD_ID: chat.sessionId }
+        : {}
+  const title = typeof chat.title === 'string' ? chat.title.replace(/\0/g, '').slice(0, 200) : ''
+  return { ...process.env, ...id, ...(title ? { DIVIDE_CHAT_TITLE: title } : {}) }
+}
+
+function editorScript(action, env) {
   const args = [
     '-NoProfile',
     '-ExecutionPolicy',
@@ -92,7 +108,7 @@ function editorScript(action) {
     '-Root',
     root
   ]
-  return run('powershell.exe', args, root, 60_000).then((out) => JSON.parse(out))
+  return run('powershell.exe', args, root, 60_000, env).then((out) => JSON.parse(out))
 }
 
 /** What the chat bar draws; null fields are not known (yet) or not a Divide workspace. */
@@ -319,7 +335,7 @@ async function focus(context) {
   await refreshEditor()
 }
 
-async function editorAction(action, done) {
+async function editorAction(action, done, chat) {
   if (!root) {
     return 'No Divide workspace is focused.'
   }
@@ -329,7 +345,7 @@ async function editorAction(action, done) {
     editor = { ...editor, State: 'building', BuildError: null }
     notify()
   }
-  const result = await editorScript(action)
+  const result = await editorScript(action, launching ? chatEnv(chat) : undefined)
     .catch((e) => ({ Ok: false, Error: e.message }))
     .finally(() => (launching = false))
   editorAt = 0
@@ -337,12 +353,12 @@ async function editorAction(action, done) {
   return result.Ok ? done : `Unreal Editor: ${result.Error}`
 }
 
-function pressEditor() {
+function pressEditor(chat) {
   if (editor?.State === 'building') {
     return editorAction('cancel', 'Build cancelled.')
   }
   if (editor?.State === 'off') {
-    return editorAction('launch', 'Building the editor; it starts after the build.')
+    return editorAction('launch', 'Building the editor; it starts after the build.', chat)
   }
   fastUntil = Date.now() + PRESS_MS
   void refreshEditor()
@@ -351,7 +367,7 @@ function pressEditor() {
 
 const EDITOR_ACTIONS = {
   press: pressEditor,
-  launch: () => editorAction('launch', 'Building the editor; it starts after the build.'),
+  launch: (chat) => editorAction('launch', 'Building the editor; it starts after the build.', chat),
   cancel: () => editorAction('cancel', 'Build cancelled.'),
   close: () => editorAction('close', 'Asked the editor to close. It asks to save unsaved work.'),
   force: () => editorAction('force', 'Editor process ended.')
@@ -362,7 +378,7 @@ export async function activateDivide(api) {
   await readSettings().catch((e) => orca.log(`settings: ${e.message}`))
   await hideEditor()
 
-  orca.commands.register('editor.press', EDITOR_ACTIONS.press)
+  orca.commands.register('editor.press', () => EDITOR_ACTIONS.press())
   orca.commands.register('editor.close', EDITOR_ACTIONS.close)
   orca.commands.register('editor.force', EDITOR_ACTIONS.force)
 
@@ -374,7 +390,7 @@ export async function activateDivide(api) {
     if (!action) {
       throw Object.assign(new Error('unknown editor action'), { code: 'invalid_params' })
     }
-    return action()
+    return action(input.chat)
   })
 
   orca.events.on('workspace.changed', ({ context }) => focus(context))

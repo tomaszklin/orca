@@ -7,6 +7,10 @@ import type { ReadonlyAtom } from 'orca'
 type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger'
 type UserState = 'hold' | 'closed' | 'dropped'
 type Chat = {
+  sessionId: string
+  agent: string
+  // Older Orcas send no title.
+  title?: string | null
   status: 'working' | 'blocked' | 'waiting' | 'done' | null
   userState: UserState | null
   context: { percentage: number } | null
@@ -29,14 +33,16 @@ declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginRequests {
     'divide.state': { input: null; output: Divide }
-    // press, launch, cancel, close or force; the worker checks it.
-    'divide.editor': { input: { action: string }; output: string }
+    // press, launch, cancel, close or force; the worker checks it. A launch names the editor by the chat.
+    'divide.editor': { input: { action: string; chat: EditorChat | null }; output: string }
   }
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginPanelEvents {
     'divide.state': Divide
   }
 }
+
+type EditorChat = { sessionId: string; agent: string; title: string | null }
 
 // Same levels as the Claude band: yellow from 70%, red from 90%.
 const WARN = 70
@@ -106,6 +112,9 @@ export default function Bar() {
   const { divide: inDivide, editor, context, status } = read(divide)
   const percentage = current?.context?.percentage
   const percent = percentage === undefined ? undefined : Math.round(percentage)
+  const launcher: EditorChat | null = current
+    ? { sessionId: current.sessionId, agent: current.agent, title: current.title ?? null }
+    : null
   return (
     <Row justify="between" gap="sm">
       <Row gap="md" align="center">
@@ -137,8 +146,8 @@ export default function Bar() {
               muted={editor.muted}
               tooltip={editor.tooltip}
               menu={editor.menu.length > 0 ? editor.menu : undefined}
-              onPress={() => plugin.request('divide.editor', { action: 'press' })}
-              onSelect={(action) => plugin.request('divide.editor', { action })}
+              onPress={() => plugin.request('divide.editor', { action: 'press', chat: launcher })}
+              onSelect={(action) => plugin.request('divide.editor', { action, chat: launcher })}
             >
               Editor
             </Button>
