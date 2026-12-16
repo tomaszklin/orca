@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { useRepoSshGate } from '@/lib/workspace/catalog/use-repo-ssh-gate'
+import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { Ellipsis, Plus } from 'lucide-react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useLatchedOpen } from '@/app-shell/root-surfaces/use-latched-open'
@@ -14,7 +14,8 @@ import type {
   WorktreeVisibilityDefaults
 } from '../../../../../../shared/repository/repo-types'
 import { REPO_HEADER_ACTION_BUTTON_CLASS } from './repo-header-action-button-class'
-import { getRepoHeaderCreateState } from './repo-header-create-state'
+import { requestNewTabMenu } from '@/components/tab-bar/create-menu/new-tab-menu-request'
+import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
 import {
   handleRepoHeaderActionPointerDown,
   stopRepoHeaderKeyboardToggle
@@ -40,8 +41,6 @@ export type RepoHeaderProjectActions = {
   onMoveProjectToGroup: (repo: Repo, groupId: string) => void
   onRemoveProjectFromGroup: (repo: Repo) => void
   onRemoveProject: (repo: Repo) => void
-  /** `pinHost`: the header's rows all sit on its repo's host; `hostLocalized`: header is scoped under a host section. */
-  onCreateForRepo: (repo: Repo, options: { pinHost: boolean; hostLocalized?: boolean }) => void
 }
 
 type RepoHeaderMenuContextValue = {
@@ -248,16 +247,12 @@ export function RepoHeaderRepoButtons({
   repo,
   hostRepos,
   label,
-  pinHost,
-  hostLocalized,
   projectGroups,
   actions
 }: {
   repo: Repo
   hostRepos?: ReadonlyMap<string, Repo>
   label: string
-  pinHost: boolean
-  hostLocalized: boolean
   projectGroups: readonly ProjectGroup[]
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
@@ -270,87 +265,52 @@ export function RepoHeaderRepoButtons({
         projectGroups={projectGroups}
         actions={actions}
       />
-      <RepoHeaderCreateWorkspaceButton
-        key={`${repo.executionHostId ?? 'local'}:${repo.connectionId ?? ''}`}
-        repo={repo}
-        label={label}
-        pinHost={pinHost}
-        hostLocalized={hostLocalized}
-        onCreateForRepo={actions.onCreateForRepo}
-      />
+      <RepoHeaderNewSessionButton repo={repo} label={label} />
     </>
   )
 }
 
-export const RepoHeaderCreateWorkspaceButton = React.memo(function RepoHeaderCreateWorkspaceButton({
+/** Opens the new-tab menu (agents, terminal, browser) in the project's main workspace. */
+const RepoHeaderNewSessionButton = React.memo(function RepoHeaderNewSessionButton({
   repo,
-  label,
-  pinHost = false,
-  hostLocalized = false,
-  onCreateForRepo
+  label
 }: {
   repo: Repo
   label: string
-  pinHost?: boolean
-  hostLocalized?: boolean
-  onCreateForRepo: RepoHeaderProjectActions['onCreateForRepo']
 }): React.JSX.Element {
   const t = useTranslate()
   // Memoized: subscribe so a language change still repaints its labels.
   useTranslation()
-  const sshGate = useRepoSshGate(repo)
-  const createState = getRepoHeaderCreateState({ repo, label, sshGate }, t)
-  const fallbackLabel = t(
-    'auto.components.sidebar.WorktreeList.bb85cd86ba',
-    'Create workspace for {{value0}}',
-    { value0: label }
-  )
+  const newSessionLabel = t('sidebar.repoHeader.newSession', 'New session in {{value0}}', {
+    value0: label
+  })
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        {createState?.disabled ? (
-          <span
-            className="inline-flex size-5 shrink-0 cursor-not-allowed"
-            data-repo-header-action=""
-            tabIndex={0}
-            aria-label={createState.ariaLabel}
-            onKeyDown={stopRepoHeaderKeyboardToggle}
-            onClick={(event) => event.stopPropagation()}
-            onPointerDown={handleRepoHeaderActionPointerDown}
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              className="pointer-events-none size-5 shrink-0 rounded-md text-muted-foreground transition-opacity opacity-60"
-              aria-label={createState.ariaLabel}
-              disabled
-            >
-              <Plus className="size-3" />
-            </Button>
-          </span>
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            className={REPO_HEADER_ACTION_BUTTON_CLASS}
-            data-repo-header-action=""
-            aria-label={createState?.ariaLabel ?? fallbackLabel}
-            onKeyDown={stopRepoHeaderKeyboardToggle}
-            onPointerDown={handleRepoHeaderActionPointerDown}
-            onClick={(event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              onCreateForRepo(repo, { pinHost, hostLocalized })
-            }}
-          >
-            <Plus className="size-3" />
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xs"
+          className={REPO_HEADER_ACTION_BUTTON_CLASS}
+          data-repo-header-action=""
+          aria-label={newSessionLabel}
+          onKeyDown={stopRepoHeaderKeyboardToggle}
+          onPointerDown={handleRepoHeaderActionPointerDown}
+          onClick={(event) => {
+            event.preventDefault()
+            event.stopPropagation()
+            const worktreeId = getRepoMainWorktreeId(repo)
+            const executionHostId = repo.executionHostId ?? undefined
+            if (activateAndRevealWorkspace(worktreeId, { executionHostId }) !== false) {
+              requestNewTabMenu(worktreeId)
+            }
+          }}
+        >
+          <Plus className="size-3" />
+        </Button>
       </TooltipTrigger>
       <TooltipContent side="bottom" sideOffset={6}>
-        {createState?.tooltip ?? fallbackLabel}
+        {newSessionLabel}
       </TooltipContent>
     </Tooltip>
   )

@@ -9249,7 +9249,6 @@
           "4d7b73658c": "Renommer le groupe",
           "79465e9034": "Actions du groupe pour {{value0}}",
           "bfbedc547b": "Worktrees",
-          "bb85cd86ba": "Créer un espace de travail pour {{value0}}",
           "bd37a57ac8": "Créer un espace de travail pour {{value0}}",
           "b667b59632": "Certains projets n'ont pas pu être retirés d'Orca",
           "groupDeleteFailed": "Échec de la suppression du groupe",
@@ -9412,18 +9411,6 @@
               "helpers": {
                 "4dbd72a7d7": "{{value0}} n'est pas un dossier dans {{value1}}",
                 "be266af66c": "{{value0}} correspond à plusieurs dossiers dans {{value1}}"
-              }
-            }
-          }
-        },
-        "repo": {
-          "header": {
-            "create": {
-              "state": {
-                "992cfbc44b": "Créer un nouveau worktree pour {{value0}}",
-                "3a70acd808": "Reconnectez la cible SSH avant de créer des espaces de travail pour {{value0}}",
-                "6d022563a8": "Reconnectez la cible SSH avant de créer des espaces de travail",
-                "62e71f2d5d": "Créer un espace de travail pour {{value0}}"
               }
             }
           }

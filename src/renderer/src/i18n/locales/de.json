@@ -9484,7 +9484,6 @@
           "4d7b73658c": "Gruppe umbenennen",
           "79465e9034": "Gruppenaktionen für {{value0}}",
           "bfbedc547b": "Worktrees",
-          "bb85cd86ba": "Arbeitsbereich für {{value0}} erstellen",
           "bd37a57ac8": "Arbeitsbereich für {{value0}} erstellen",
           "b667b59632": "Einige Projekte konnten nicht aus Orca entfernt werden",
           "groupDeleteFailed": "Gruppe konnte nicht gelöscht werden",
@@ -9641,18 +9640,6 @@
               "helpers": {
                 "4dbd72a7d7": "{{value0}} ist kein Verzeichnis in {{value1}}",
                 "be266af66c": "{{value0}} stimmt mit mehreren Verzeichnissen in {{value1}} überein"
-              }
-            }
-          }
-        },
-        "repo": {
-          "header": {
-            "create": {
-              "state": {
-                "992cfbc44b": "Neuen Worktree für {{value0}} erstellen",
-                "3a70acd808": "SSH-Ziel erneut verbinden, bevor Arbeitsbereiche für {{value0}} erstellt werden",
-                "6d022563a8": "SSH-Ziel erneut verbinden, bevor Arbeitsbereiche erstellt werden",
-                "62e71f2d5d": "Arbeitsbereich für {{value0}} erstellen"
               }
             }
           }

@@ -93,6 +93,9 @@
     "failed": "Failed to open the file."
   },
   "sidebar": {
+    "repoHeader": {
+      "newSession": "New session in {{value0}}"
+    },
     "botsSplit": {
       "resize": "Resize bots and projects"
     },
@@ -9505,7 +9508,6 @@
           "4d7b73658c": "Rename group",
           "79465e9034": "Group actions for {{value0}}",
           "bfbedc547b": "Worktrees",
-          "bb85cd86ba": "Create workspace for {{value0}}",
           "bd37a57ac8": "Create workspace for {{value0}}",
           "b667b59632": "Some projects could not be removed from Orca",
           "groupDeleteFailed": "Failed to delete group",
@@ -9662,18 +9664,6 @@
               "helpers": {
                 "4dbd72a7d7": "{{value0}} isn't a directory in {{value1}}",
                 "be266af66c": "{{value0}} matches multiple directories in {{value1}}"
-              }
-            }
-          }
-        },
-        "repo": {
-          "header": {
-            "create": {
-              "state": {
-                "992cfbc44b": "Create new worktree for {{value0}}",
-                "3a70acd808": "Reconnect SSH target before creating workspaces for {{value0}}",
-                "6d022563a8": "Reconnect SSH target before creating workspaces",
-                "62e71f2d5d": "Create workspace for {{value0}}"
               }
             }
           }

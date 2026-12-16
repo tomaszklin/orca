@@ -5,6 +5,7 @@ import type { TabBarProps } from './tab-bar-props'
 import type { TabBarItem } from './model/tab-bar-item-model'
 import { useTabBarRuntimeModel } from './model/use-tab-bar-runtime-model'
 import { useTabBarCreateMenuShell } from './create-menu/use-tab-bar-create-menu-shell'
+import { useOpenRequestedNewTabMenu } from './create-menu/new-tab-menu-request'
 import { useTabBarItemProjection } from './model/use-tab-bar-item-projection'
 import { renderTabBarSurface } from './strip/tab-bar-surface'
 import { useTabBarItemActions } from './model/use-tab-bar-item-actions'
@@ -65,6 +66,7 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
   const botGroup = useBotGroupForWorkspace(worktreeId)
   useSharedBotHosts()
   const createMenu = useTabBarCreateMenuShell()
+  useOpenRequestedNewTabMenu(worktreeId, runtime.resolvedGroupId, createMenu.setNewTabMenuOpen)
   const projectedItems = useTabBarItemProjection({
     props,
     resolvedGroupId: runtime.resolvedGroupId,

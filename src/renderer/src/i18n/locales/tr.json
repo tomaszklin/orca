@@ -9482,7 +9482,6 @@
           "4d7b73658c": "Grubu yeniden adlandır",
           "79465e9034": "{{value0}} için grup işlemleri",
           "bfbedc547b": "Worktree'ler",
-          "bb85cd86ba": "{{value0}} için çalışma alanı oluştur",
           "bd37a57ac8": "{{value0}} için çalışma alanı oluştur",
           "b667b59632": "Bazı projeler Orca'dan kaldırılamadı",
           "groupDeleteFailed": "Grup silinemedi",
@@ -9639,18 +9638,6 @@
               "helpers": {
                 "4dbd72a7d7": "{{value0}}, {{value1}} içinde bir dizin değil",
                 "be266af66c": "{{value0}}, {{value1}} içinde birden fazla dizinle eşleşiyor"
-              }
-            }
-          }
-        },
-        "repo": {
-          "header": {
-            "create": {
-              "state": {
-                "992cfbc44b": "{{value0}} için yeni worktree oluştur",
-                "3a70acd808": "{{value0}} için çalışma alanları oluşturmadan önce SSH hedefine yeniden bağlanın",
-                "6d022563a8": "Çalışma alanları oluşturmadan önce SSH hedefine yeniden bağlanın",
-                "62e71f2d5d": "{{value0}} için çalışma alanı oluştur"
               }
             }
           }

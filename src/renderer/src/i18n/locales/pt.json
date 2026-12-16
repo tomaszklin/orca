@@ -15040,7 +15040,6 @@
           "4d7b73658c": "Renomear grupo",
           "79465e9034": "Ações do grupo para {{value0}}",
           "bfbedc547b": "Worktrees",
-          "bb85cd86ba": "Criar espaço de trabalho para {{value0}}",
           "bd37a57ac8": "Criar espaço de trabalho para {{value0}}",
           "b667b59632": "Alguns projetos não puderam ser removidos do Orca",
           "groupDeleteFailed": "Falha ao excluir o grupo",
@@ -16125,18 +16124,6 @@
           "selectedCount_one": "{{count}} selecionado",
           "selectedCount_other": "{{count}} selecionados",
           "selectedCount_many": "{{count}} selecionados"
-        },
-        "repo": {
-          "header": {
-            "create": {
-              "state": {
-                "992cfbc44b": "Criar nova worktree para {{value0}}",
-                "3a70acd808": "Reconecte o destino SSH antes de criar espaços de trabalho para {{value0}}",
-                "6d022563a8": "Reconecte o destino SSH antes de criar espaços de trabalho",
-                "62e71f2d5d": "Criar espaço de trabalho para {{value0}}"
-              }
-            }
-          }
         },
         "NoticeHostGlyph": {
           "hostDisconnected": "{{hostName}} desconectado",

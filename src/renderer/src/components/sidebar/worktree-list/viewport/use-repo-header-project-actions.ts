@@ -15,7 +15,6 @@ export function useRepoHeaderProjectActions(
     | 'handleMoveProjectToGroup'
     | 'handleRemoveProjectFromGroup'
     | 'handleRemoveProject'
-    | 'handleCreateForRepo'
   >,
   settings: GlobalSettings | null
 ): RepoHeaderProjectActions {
@@ -29,8 +28,7 @@ export function useRepoHeaderProjectActions(
       onCreateGroupFromRepo: props.handleCreateGroupFromRepo,
       onMoveProjectToGroup: props.handleMoveProjectToGroup,
       onRemoveProjectFromGroup: props.handleRemoveProjectFromGroup,
-      onRemoveProject: props.handleRemoveProject,
-      onCreateForRepo: props.handleCreateForRepo
+      onRemoveProject: props.handleRemoveProject
     }),
     [
       settings,
@@ -40,8 +38,7 @@ export function useRepoHeaderProjectActions(
       props.handleCreateGroupFromRepo,
       props.handleMoveProjectToGroup,
       props.handleRemoveProjectFromGroup,
-      props.handleRemoveProject,
-      props.handleCreateForRepo
+      props.handleRemoveProject
     ]
   )
 }

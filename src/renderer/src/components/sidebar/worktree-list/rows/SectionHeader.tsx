@@ -14,7 +14,6 @@ import '@/store/project-groups/project-group-owner-routing'
 import { getRepoExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import {
   getHeaderDragRepo,
-  isSingleHostProjectHeader,
   type GroupHeaderRow
 } from '../../../../../../shared/sidebar-list/row-types'
 import { PINNED_GROUP_KEY } from '../../../../../../shared/sidebar-list/sections/group-keys'
@@ -395,8 +394,6 @@ export function renderWorktreeSectionHeaderRow(
                     repo={row.repo}
                     hostRepos={row.hostRepos}
                     label={label}
-                    pinHost={isSingleHostProjectHeader(row)}
-                    hostLocalized={row.hostId !== undefined}
                     projectGroups={ctx.projectGroups}
                     actions={ctx.projectActions}
                   />
