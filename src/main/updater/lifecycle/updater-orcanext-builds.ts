@@ -7,6 +7,7 @@ import type {
 import {
   findNewerOrcaNextBuild,
   startOrcaNextInstall,
+  watchOrcaNextBuilds,
   type OrcaNextBuild
 } from '../orcanext/orcanext-build-feed'
 import { releaseSessionsForInstaller } from './updater-installer-session-release'
@@ -14,7 +15,6 @@ import { upstreamUpdatesBlocked } from './updater-status'
 import { UpdaterDownloadInstall } from './updater-download-install'
 import type { UpdateInstallTrigger } from './updater-state'
 
-const CHECK_EVERY_MS = 10 * 60_000
 const FIRST_CHECK_MS = 30_000
 
 /**
@@ -24,14 +24,15 @@ const FIRST_CHECK_MS = 30_000
  */
 export abstract class UpdaterOrcaNextBuilds extends UpdaterDownloadInstall {
   private orcaNextBuild: OrcaNextBuild | null = null
-  private orcaNextTimer: ReturnType<typeof setInterval> | null = null
+  private orcaNextWatching = false
 
   protected startOrcaNextBuildChecks(): void {
-    if (!upstreamUpdatesBlocked() || process.platform !== 'win32' || this.orcaNextTimer) {
+    if (!upstreamUpdatesBlocked() || process.platform !== 'win32' || this.orcaNextWatching) {
       return
     }
+    this.orcaNextWatching = true
     setTimeout(() => void this.checkOrcaNextBuild(false), FIRST_CHECK_MS)
-    this.orcaNextTimer = setInterval(() => void this.checkOrcaNextBuild(false), CHECK_EVERY_MS)
+    watchOrcaNextBuilds(() => void this.checkOrcaNextBuild(false))
   }
 
   private orcaNextLabel(build: OrcaNextBuild): string {

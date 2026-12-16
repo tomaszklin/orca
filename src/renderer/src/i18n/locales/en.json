@@ -35092,6 +35092,8 @@
       "retry": "Retry",
       "open": "Open",
       "orca": "Orca",
+      "updateAvailable": "Update available",
+      "updateAvailableTooltip": "Orca {{version}} is available",
       "servers": "Servers",
       "skills": "Skills",
       "wslHosts": "WSL hosts",

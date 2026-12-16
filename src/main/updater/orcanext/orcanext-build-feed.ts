@@ -1,6 +1,7 @@
 import { runProcess } from '@orca/process-host'
-import { access, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { watch } from 'node:fs'
+import { access, mkdir, readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 
 /**
  * OrcaNext fork: the update feed is the newest local build. The orcanext-update skill writes
@@ -70,6 +71,29 @@ export async function findNewerOrcaNextBuild(): Promise<OrcaNextBuild | null> {
     return null
   }
   return build
+}
+
+/** Calls back once the skill (re)publishes `latest-build.json`, so a new build shows at once. */
+export function watchOrcaNextBuilds(onPublish: () => void): void {
+  if (process.platform !== 'win32' || !process.env.LOCALAPPDATA) {
+    return
+  }
+  const folder = dirname(LATEST)
+  let settle: ReturnType<typeof setTimeout> | undefined
+  void mkdir(folder, { recursive: true })
+    .then(() => {
+      const watcher = watch(folder, (_event, file) => {
+        if (file && file.toLowerCase() !== 'latest-build.json') {
+          return
+        }
+        // Why: one publish writes the file in several events.
+        clearTimeout(settle)
+        settle = setTimeout(onPublish, 1000)
+      })
+      watcher.on('error', () => watcher.close())
+      watcher.unref()
+    })
+    .catch(() => undefined)
 }
 
 /** Starts the swap in a scheduled task, outside Orca's process tree; it waits for Orca to quit. */

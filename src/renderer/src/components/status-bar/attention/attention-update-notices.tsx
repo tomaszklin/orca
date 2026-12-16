@@ -1,5 +1,13 @@
 import type React from 'react'
-import { AlertCircle, CheckCircle2, Clock3, Download, Loader2, RefreshCw } from 'lucide-react'
+import {
+  AlertCircle,
+  ArrowUpCircle,
+  CheckCircle2,
+  Clock3,
+  Download,
+  Loader2,
+  RefreshCw
+} from 'lucide-react'
 import type { Translate } from '@/i18n/use-translate'
 import type { AppState } from '@/store/types'
 import { getUpdateInstallBlockGuidance } from '../../maintenance/update-card/update-install-block-guidance'
@@ -24,11 +32,31 @@ export type AttentionUpdateNotice = Readonly<{
 
 const ICON = 'size-3.5 shrink-0'
 
-/** The app update card's states the status bar has always surfaced: downloading, ready, failed. */
+/** The app update card's states the status bar surfaces: offered, downloading, ready, failed. */
 export function appUpdateNotice(
   status: AppState['updateStatus'],
   t: Translate
 ): AttentionUpdateNotice | null {
+  // OrcaNext fork: an offered build stays here after its card is closed, so a click reopens it.
+  if (status.state === 'available') {
+    return status.automaticDownload
+      ? null
+      : {
+          id: 'app',
+          name: t('statusBar.attention.orca', 'Orca'),
+          icon: <ArrowUpCircle className={`${ICON} text-status-warning-text`} />,
+          status: t('statusBar.attention.updateAvailable', 'Update available'),
+          tooltip: t(
+            'statusBar.attention.updateAvailableTooltip',
+            'Orca {{version}} is available',
+            {
+              version: status.version
+            }
+          ),
+          attention: true,
+          count: 1
+        }
+  }
   if (status.state !== 'downloading' && status.state !== 'downloaded' && status.state !== 'error') {
     return null
   }

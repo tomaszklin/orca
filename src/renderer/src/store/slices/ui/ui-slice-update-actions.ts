@@ -114,7 +114,13 @@ export function createUiUpdateActions(set: UISliceSet, get: UISliceGet): Partial
         return { dismissedUpdateVersion, updateUserInitiatedCycle: false }
       }),
     updateCardCollapsed: false,
-    setUpdateCardCollapsed: (collapsed) => set({ updateCardCollapsed: collapsed }),
+    // Showing the card on request also brings back one closed for this version.
+    setUpdateCardCollapsed: (collapsed) =>
+      set(
+        collapsed
+          ? { updateCardCollapsed: true }
+          : { updateCardCollapsed: false, dismissedUpdateVersion: null }
+      ),
     updateReassuranceSeen: false,
     markUpdateReassuranceSeen: () => {
       void window.api.ui.set({ updateReassuranceSeen: true }).catch(console.error)
