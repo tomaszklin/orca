@@ -321,6 +321,23 @@ export const PLUGIN_WORKSPACE_ACTIONS_API = {
     params: terminalReadParams,
     result: terminalReadResult
   }),
+  'agent.launchChat': spec({
+    summary:
+      'Starts a new native chat in the background and submits its first message. Requires chat support for the agent and workspace.',
+    since: 12,
+    scope: 'any-workspace',
+    capability: 'agent:launch',
+    mutation: true,
+    surfaces: WORKER_ONLY,
+    params: lazyZodSchema(() =>
+      z.strictObject({
+        workspaceId,
+        agent: pluginAgentSchema,
+        prompt: z.string().trim().min(1).max(TEXT_MAX)
+      })
+    ),
+    result: lazyZodSchema(() => z.object({ sessionId: z.string().min(1) }))
+  }),
   'agent.launch': spec({
     summary:
       "Starts an agent's CLI in a new terminal of a workspace, in the background, and returns as soon as it starts; a `prompt` is sent once the agent is ready.",

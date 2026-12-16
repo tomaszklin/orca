@@ -268,7 +268,7 @@ function Detail({ issue }: { issue: Issue }) {
           )}
           <Text size="xs" muted>
             {target
-              ? `Starts in ${target.displayName}, in a new terminal.`
+              ? `New chat in ${target.displayName} · /resolve-youtrack ${issue.id}`
               : 'Open a workspace: the agent starts there.'}
           </Text>
           {said ? <Callout tone={said.tone}>{said.text}</Callout> : null}

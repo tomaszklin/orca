@@ -9,7 +9,6 @@ const FIELD_VALUE = '$type,name,value(name,fullName,login,isResolved,color(backg
 const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
 const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived))))`
 const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5)}`
-const FALLBACK_PROMPT = '{id}: {summary}\n{url}\n\n{description}'
 
 let orca
 
@@ -416,18 +415,6 @@ async function issue({ id }, { signal }) {
   return readIssue(site, token, id, signal)
 }
 
-export function fillPrompt(template, issue) {
-  const values = {
-    id: issue.id,
-    summary: issue.summary,
-    url: issue.url,
-    description: issue.description || '(no description)'
-  }
-  return (`${template ?? ''}`.trim() || FALLBACK_PROMPT)
-    .replace(/\{(id|summary|url|description)\}/g, (_, key) => values[key])
-    .trim()
-}
-
 async function activeWorkspaceId(target) {
   // Only the worker gets path-based IDs for workspaces such as Perforce.
   const active = await orca.host.call('workspace.readContext', {})
@@ -444,17 +431,20 @@ async function activeWorkspaceId(target) {
   return active.workspaceId
 }
 
-async function start({ id, target }, { signal }) {
-  const { site, token, settings } = await requireConnection()
-  const workspaceId = target.workspaceId ?? (await activeWorkspaceId(target))
-  const read = await readIssue(site, token, id, signal)
-  await activeWorkspaceId({ workspaceId })
-  const { terminalId } = await orca.host.call('agent.launch', {
+async function start({ id, target }) {
+  if (!orca.host.has('agent.launchChat')) {
+    throw fail('Update OrcaNext to start an agent in chat.')
+  }
+  if (typeof id !== 'string' || !/^[\p{L}\p{N}_-]+-\d+$/u.test(id)) {
+    throw fail('Invalid YouTrack issue ID.', 'invalid_params')
+  }
+  const { settings } = await requireConnection()
+  const workspaceId = await activeWorkspaceId(target)
+  return orca.host.call('agent.launchChat', {
     workspaceId,
     agent: `${settings.agent ?? ''}`.trim() || 'claude',
-    prompt: fillPrompt(settings.prompt, read)
+    prompt: `/resolve-youtrack ${id}`
   })
-  return { terminalId }
 }
 
 export default function activate(api) {

@@ -45,6 +45,12 @@ const agentLaunchAnswer = lazyZodSchema(() =>
     prompt: z.object({ outcome: z.string() }).optional()
   })
 )
+const chatLaunchAnswer = lazyZodSchema(() =>
+  z.object({
+    outcome: z.object({ kind: z.literal('structured'), sessionId: z.string() }),
+    prompt: z.object({ outcome: z.string() }).optional()
+  })
+)
 
 function failureDetail(error: unknown): string {
   if (error instanceof PluginHostCallError) {
@@ -139,6 +145,25 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
       // `limited`: the runtime itself kept only the newest lines.
       truncated: truncated === true || limited === true || tail.length > limit
     }
+  }),
+  'agent.launchChat': bind(api['agent.launchChat'], async (params, ctx) => {
+    const result = chatLaunchAnswer.parse(
+      await effect(ctx, 'agent.launch', {
+        target: { kind: 'existing', worktree: workspaceSelector(params.workspaceId) },
+        agent: params.agent,
+        surface: 'chat',
+        prompt: { text: params.prompt, delivery: 'submit' },
+        presentation: 'background',
+        launchSource: 'plugin'
+      })
+    )
+    if (result.prompt?.outcome !== 'journaled') {
+      throw new PluginHostCallError(
+        'action_failed',
+        'Check the new chat before retrying. Prompt delivery was not confirmed.'
+      )
+    }
+    return { sessionId: result.outcome.sessionId }
   }),
   'agent.launch': bind(api['agent.launch'], async (params, ctx) => {
     const prompt = params.prompt?.trim() ? params.prompt : undefined

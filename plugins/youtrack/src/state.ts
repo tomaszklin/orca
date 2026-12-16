@@ -95,7 +95,7 @@ declare module 'orca' {
       input: { id: string; deleteId: string; updated: number | null }
       output: { id: string }
     }
-    'youtrack.start': { input: { id: string; target: Workspace }; output: { terminalId: string } }
+    'youtrack.start': { input: { id: string; target: Workspace }; output: { sessionId: string } }
   }
 }
 
@@ -306,7 +306,7 @@ export function start(id: string): void {
   void plugin
     .request('youtrack.start', { id, target }, { timeoutMs: 120_000 })
     .then(() =>
-      set(notice, { tone: 'success', text: `Started an agent on ${id} in ${target.displayName}.` })
+      set(notice, { tone: 'success', text: `Started a chat for ${id} in ${target.displayName}.` })
     )
     .catch((error) => set(notice, { tone: 'danger', text: message(error) }))
     .finally(() => set(starting, false))

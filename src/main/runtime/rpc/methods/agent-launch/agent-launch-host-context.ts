@@ -17,12 +17,12 @@ export function pluginAgentLaunchPolicy(
 ): HostLaunchContext['agentLaunchPolicy'] {
   const plugin = context.plugin
   const onSurfacePublished = plugin?.onAgentLaunchPublished
-  return onSurfacePublished
-    ? {
-        onSurfacePublished,
-        signal: context.signal,
-        deliverTerminalPromptAfterStart: true,
-        assertActive: plugin?.assertActive
-      }
-    : undefined
+  if (!plugin) {
+    return undefined
+  }
+  return {
+    signal: context.signal,
+    assertActive: plugin.assertActive,
+    ...(onSurfacePublished ? { onSurfacePublished, deliverTerminalPromptAfterStart: true } : {})
+  }
 }

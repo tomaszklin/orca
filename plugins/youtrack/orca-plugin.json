@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "youtrack",
   "name": "YouTrack",
-  "version": "0.2.21",
+  "version": "0.2.22",
   "description": "YouTrack issues in Orca: list them by YouTrack query and start an agent on one in the workspace you have open.",
   "engines": {
     "orca": ">=1.4.309"
@@ -36,19 +36,10 @@
       {
         "key": "agent",
         "title": "Agent",
-        "description": "The agent Start agent launches: claude, codex, gemini, opencode, cursor...",
+        "description": "Chat agent for /resolve-youtrack, for example claude or codex.",
         "type": "string",
         "default": "claude",
         "maxLength": 64
-      },
-      {
-        "key": "prompt",
-        "title": "Prompt",
-        "description": "What that agent is asked. {id}, {summary}, {url} and {description} take the issue's values.",
-        "type": "string",
-        "multiline": true,
-        "maxLength": 4000,
-        "default": "Implement the following YouTrack issue. Inspect the existing code, make the changes, and verify them.\n\n{id}: {summary}\n{url}\n\n{description}"
       }
     ]
   },

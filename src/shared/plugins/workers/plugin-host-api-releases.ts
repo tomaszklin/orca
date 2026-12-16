@@ -28,7 +28,8 @@ export const PLUGIN_HOST_API_MINOR_SINCE: readonly string[] = [
   PLUGIN_HOST_API_1_8_SINCE,
   PLUGIN_HOST_API_1_9_SINCE,
   PLUGIN_HOST_API_1_10_SINCE,
-  PLUGIN_HOST_API_1_11_SINCE
+  PLUGIN_HOST_API_1_11_SINCE,
+  '1.4.312' // OrcaNext: agent.launchChat
 ]
 
 /** `orca.host.has` arrived with manifest format 2; on older Orca a guard throws instead of answering. */
