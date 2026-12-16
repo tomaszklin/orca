@@ -106,7 +106,7 @@ function snapshot() {
 }
 
 // The chat bar's control, drawn as the Claude band drew it: the engine's U in a ring whose colour and
-// motion tell the state (dim off, amber arc building, blue arc loading, white running, green with MCP),
+// motion tell the state (dim off, amber building, blue loading, white running, green with MCP, red closing),
 // then a dim or bright "Editor" whose menu holds what the state allows.
 const ring = (color, width, extra = '') =>
   `<circle cx="50" cy="50" r="${48 - width / 2}" fill="none" stroke="${color}" stroke-width="${width}"${extra}/>`
@@ -120,7 +120,7 @@ const RINGS = {
   loading: turningArc('#378add'),
   running: ring('#fff', 5),
   mcp: ring('#3fd13f', 7),
-  closing: DIM_RING,
+  closing: turningArc('#e5484d'),
   unknown: DIM_RING
 }
 const CROSS =
