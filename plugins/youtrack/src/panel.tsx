@@ -57,7 +57,7 @@ import {
   type Issue,
   type Status
 } from './state'
-import { IssueMeta, IssueTitle } from './issue-meta'
+import { CardFieldToggles, IssueMeta, IssueTitle } from './issue-meta'
 import { IssueRows, openIssue } from './issue-list'
 
 export function setup(ctx: PanelContext) {
@@ -155,7 +155,7 @@ function QueryBar() {
         onSubmit={search}
       />
       <Row gap="xs">
-        <Box grow minWidth={0}>
+        <Box grow width={0} minWidth={0}>
           <Input
             label="Filter loaded issues"
             labelHidden
@@ -174,6 +174,7 @@ function QueryBar() {
             onPress={() => set(filterText, '')}
           />
         ) : null}
+        <CardFieldToggles />
       </Row>
     </Stack>
   )

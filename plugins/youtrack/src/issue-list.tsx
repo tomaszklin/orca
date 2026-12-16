@@ -49,7 +49,7 @@ function IssueRow({ i }: { i: Issue }) {
         onPress={() => select(i.id)}
       >
         {!supportsBadgePress ? <IssueTitle issue={i} /> : null}
-        <IssueMeta issue={i} />
+        <IssueMeta issue={i} card />
       </ListItem>
     </List>
   )
