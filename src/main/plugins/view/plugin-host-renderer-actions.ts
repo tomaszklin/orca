@@ -8,6 +8,7 @@ import { PluginHostCallError } from '../workers/host-api/plugin-host-call-scope'
 
 /** What a worker's `editor.open`, `editor.openDiff` and `commands.run` ask of Orca's window. */
 export type PluginHostRendererActions = {
+  openChatDraft(worktreeId: string, sessionId: string, prompt: string): Promise<void>
   /** With `diffBase`, Orca's diff of the file against that text. */
   openFile(worktreeId: string, relativePath: string, diffBase?: string): Promise<void>
   runAction(action: PluginCommandAliasActionId): Promise<void>
@@ -47,6 +48,8 @@ async function ask(body: PluginViewRequestBody): Promise<void> {
 export function getPluginHostRendererActions(): PluginHostRendererActions | null {
   return request
     ? {
+        openChatDraft: (worktreeId, sessionId, prompt) =>
+          ask({ kind: 'open-chat-draft', worktreeId, sessionId, prompt }),
         openFile: (worktreeId, relativePath, diffBase) =>
           ask({
             kind: 'open-file',

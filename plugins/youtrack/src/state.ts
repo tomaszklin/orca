@@ -307,7 +307,7 @@ export function start(id: string): void {
   void plugin
     .request('youtrack.start', { id, target }, { timeoutMs: 120_000 })
     .then(() =>
-      set(notice, { tone: 'success', text: `Started a chat for ${id} in ${target.displayName}.` })
+      set(notice, { tone: 'success', text: `Draft ready for ${id}. Press Enter in chat to send.` })
     )
     .catch((error) => set(notice, { tone: 'danger', text: message(error) }))
     .finally(() => set(starting, false))

@@ -59,7 +59,7 @@ export function seedStructuredAgentLaunchDraft(
   })
 }
 
-function seedEmptyLaunchDraft(
+export function seedEmptyLaunchDraft(
   destination: DraftDestination,
   change: NativeChatComposerDraftChange
 ): boolean {

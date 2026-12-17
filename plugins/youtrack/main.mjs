@@ -1,4 +1,4 @@
-// YouTrack for Orca: the panel lists issues by a YouTrack query, and Start agent launches an agent
+// YouTrack for Orca: the panel lists issues by a YouTrack query, and Start agent drafts a prompt
 // on the picked issue in the focused workspace (no new branch or worktree: Perforce workspaces too).
 
 const PAGE = 50
@@ -515,6 +515,7 @@ async function start({ id, target }) {
   return orca.host.call('agent.launchChat', {
     workspaceId,
     agent: `${settings.agent ?? ''}`.trim() || 'claude',
+    delivery: 'draft',
     prompt: `/resolve-youtrack ${id}`
   })
 }

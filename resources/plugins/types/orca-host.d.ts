@@ -208,9 +208,9 @@ declare module 'orca/host' {
       result: { lines: string[]; truncated: boolean }
       surfaces: "worker"
     }
-    /** Starts a new native chat in the background and submits its first message. Requires chat support for the agent and workspace. Since host API 1.12. */
+    /** Starts a native chat. By default submits the prompt in the background. With delivery "draft", opens the chat in the desktop app with the prompt ready to edit and send. Since host API 1.12. */
     "agent.launchChat": {
-      params: { workspaceId: string; agent: string; prompt: string }
+      params: { workspaceId: string; agent: string; delivery?: "draft" | "submit"; prompt: string }
       result: { sessionId: string }
       surfaces: "worker"
     }

@@ -147,17 +147,21 @@ export const PLUGIN_WORKSPACE_ACTION_HANDLERS = {
     }
   }),
   'agent.launchChat': bind(api['agent.launchChat'], async (params, ctx) => {
+    const view = params.delivery === 'draft' ? renderer(ctx.services) : null
     const result = chatLaunchAnswer.parse(
       await effect(ctx, 'agent.launch', {
         target: { kind: 'existing', worktree: workspaceSelector(params.workspaceId) },
         agent: params.agent,
         surface: 'chat',
-        prompt: { text: params.prompt, delivery: 'submit' },
+        ...(view ? {} : { prompt: { text: params.prompt, delivery: 'submit' } }),
         presentation: 'background',
         launchSource: 'plugin'
       })
     )
-    if (result.prompt?.outcome !== 'journaled') {
+    if (view) {
+      ctx.scope.assertActive()
+      await view.openChatDraft(params.workspaceId, result.outcome.sessionId, params.prompt)
+    } else if (result.prompt?.outcome !== 'journaled') {
       throw new PluginHostCallError(
         'action_failed',
         'Check the new chat before retrying. Prompt delivery was not confirmed.'

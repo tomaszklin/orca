@@ -37,6 +37,7 @@ import { planEditorShotCleanup, runEditorShotCleanup } from './plugin-view-edito
 import { captureChrome } from './plugin-view-chrome-capture'
 import { pickWorkspaceToShow } from './plugin-view-workspace-pick'
 import {
+  openChatDraft,
   openFolderWorkspace,
   openWorkspaceFile,
   runBuiltInAction
@@ -229,6 +230,8 @@ export async function handlePluginViewRequest(
 ): Promise<PluginViewReply> {
   try {
     switch (request.kind) {
+      case 'open-chat-draft':
+        return await openChatDraft(request)
       case 'open-panel':
         return await openPanel(request)
       case 'open-editor':

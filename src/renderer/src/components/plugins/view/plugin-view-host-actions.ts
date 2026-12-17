@@ -4,6 +4,16 @@ import type {
 } from '../../../../../shared/plugins/view/plugin-view-protocol'
 import { detectLanguage } from '../../../../../shared/editor-language/editor-language-detect'
 import { dispatchAppCommand } from '@/lib/app-commands/app-command-dispatch'
+import { seedEmptyLaunchDraft } from '@/lib/agent-session/launch/structured-agent-session-launch-draft'
+import {
+  activateStructuredAgentSessionTab,
+  findStructuredAgentSessionTab
+} from '@/lib/agent-session/structured-agent-session-tab-activation'
+import { promptTextContent } from '@/components/native-chat/composer/editor/native-chat-prompt-document-text'
+import {
+  structuredAgentSessionOwnerForTab,
+  structuredAgentSessionTargetForHost
+} from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
 import { setPluginDiffBase } from '@/components/editor/loading/plugin-diff-base'
 import { openBotHome, readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
@@ -54,6 +64,56 @@ function resolveWorkspace(workspaceId: string): { id: string; root: string } | n
         .find((entry) => entry.identity?.key === identity)
     : getIndexedWorktreeMap(worktrees).get(workspaceId)
   return worktree ? { id: worktree.id, root: worktree.path } : null
+}
+
+export async function openChatDraft(
+  request: Extract<PluginViewRequest, { kind: 'open-chat-draft' }>
+): Promise<PluginViewReply> {
+  const { requestId, sessionId, prompt } = request
+  const workspace = resolveWorkspace(request.worktreeId)
+  if (!workspace) {
+    return fail(requestId, 'workspace_not_found', 'The chat workspace is no longer available.')
+  }
+  const worktreeId = workspace.id
+  const findTab = () =>
+    findStructuredAgentSessionTab(useAppStore.getState().unifiedTabsByWorktree, {
+      workspaceId: worktreeId,
+      sessionId
+    })
+  // The runtime can answer before the new tab reaches this window.
+  if (!findTab()) {
+    await new Promise<void>((resolve) => {
+      const finish = () => {
+        unsubscribe()
+        clearTimeout(timeout)
+        resolve()
+      }
+      const timeout = setTimeout(finish, 8000)
+      const unsubscribe = useAppStore.subscribe(() => {
+        if (findTab()) {
+          finish()
+        }
+      })
+    })
+  }
+  const tab = findTab()
+  const state = useAppStore.getState()
+  const executionHostId = tab && structuredAgentSessionOwnerForTab(state, tab)
+  const target = structuredAgentSessionTargetForHost(executionHostId)
+  if (!tab || !executionHostId || !target) {
+    return fail(requestId, 'action_failed', 'The new chat did not appear. No prompt was sent.')
+  }
+  const seeded = seedEmptyLaunchDraft(
+    { sessionId, worktreeId, executionHostId },
+    { text: prompt, document: promptTextContent(prompt) }
+  )
+  if (!seeded) {
+    return fail(requestId, 'action_failed', 'The chat already has a draft. It was left unchanged.')
+  }
+  if (state.activeWorktreeId === worktreeId) {
+    activateStructuredAgentSessionTab({ worktreeId, tabId: tab.id, target })
+  }
+  return { requestId, ok: true }
 }
 
 export function openWorkspaceFile(

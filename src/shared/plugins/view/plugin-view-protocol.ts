@@ -57,6 +57,7 @@ export type PluginViewEditorCapture = {
 }
 
 export type PluginViewRequestBody =
+  | { kind: 'open-chat-draft'; worktreeId: string; sessionId: string; prompt: string }
   | { kind: 'open-panel'; pluginKey: string; panelId: string; capture?: PluginViewCapture }
   | {
       kind: 'open-editor'

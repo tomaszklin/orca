@@ -21,7 +21,6 @@ export const PLUGIN_TERMINAL_READ_MAX_LINES = 2000
 export const PLUGIN_HOST_ID_MAX_LENGTH = 1024
 const ID_MAX = PLUGIN_HOST_ID_MAX_LENGTH
 export const PLUGIN_HOST_TEXT_MAX_LENGTH = 4096
-const TEXT_MAX = PLUGIN_HOST_TEXT_MAX_LENGTH
 
 export const pluginWorkspaceIdSchema = lazyZodSchema(() => z.string().min(1).max(ID_MAX))
 export const pluginTerminalIdSchema = lazyZodSchema(() => z.string().min(1).max(ID_MAX))
@@ -183,7 +182,7 @@ const terminalCreateParams = lazyZodSchema(() =>
     workspaceId,
     title: z.string().min(1).max(512).optional(),
     /** Run in the new terminal's shell once it starts. */
-    command: z.string().min(1).max(TEXT_MAX).optional()
+    command: z.string().min(1).max(PLUGIN_HOST_TEXT_MAX_LENGTH).optional()
   })
 )
 const terminalCreateResult = lazyZodSchema(() => z.object({ terminalId }))
@@ -214,7 +213,7 @@ const agentLaunchParams = lazyZodSchema(() =>
     workspaceId,
     agent: pluginAgentSchema,
     /** Sent to the agent as its first message. */
-    prompt: z.string().min(1).max(TEXT_MAX).optional()
+    prompt: z.string().min(1).max(PLUGIN_HOST_TEXT_MAX_LENGTH).optional()
   })
 )
 const agentLaunchResult = lazyZodSchema(() =>
@@ -323,7 +322,7 @@ export const PLUGIN_WORKSPACE_ACTIONS_API = {
   }),
   'agent.launchChat': spec({
     summary:
-      'Starts a new native chat in the background and submits its first message. Requires chat support for the agent and workspace.',
+      'Starts a native chat. By default submits the prompt in the background. With delivery "draft", opens the chat in the desktop app with the prompt ready to edit and send.',
     since: 12,
     scope: 'any-workspace',
     capability: 'agent:launch',
@@ -333,7 +332,8 @@ export const PLUGIN_WORKSPACE_ACTIONS_API = {
       z.strictObject({
         workspaceId,
         agent: pluginAgentSchema,
-        prompt: z.string().trim().min(1).max(TEXT_MAX)
+        delivery: z.enum(['draft', 'submit']).optional(),
+        prompt: z.string().trim().min(1).max(PLUGIN_HOST_TEXT_MAX_LENGTH)
       })
     ),
     result: lazyZodSchema(() => z.object({ sessionId: z.string().min(1) }))
