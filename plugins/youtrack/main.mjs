@@ -380,7 +380,11 @@ async function issues({ query, skip = 0 }, { signal }) {
   const text = `${query ?? ''}`.trim()
   const unresolvedOnly = /(^|\s)#unresolved(?=\s|$)/i.test(text) && !/\bor\b|[()"]/i.test(text)
   let offset = skip
-  const sorted = /\bsort by\s*:/i.test(text) ? text : `${text} sort by: updated desc`.trim()
+  // YouTrack rejects a trailing sort clause after a grouped expression.
+  const sorted =
+    /\bsort by\s*:/i.test(text) || text.endsWith(')')
+      ? text
+      : `${text} sort by: updated desc`.trim()
   while (true) {
     const list = await yt(
       site,

@@ -100,7 +100,7 @@ export const draftToken = atom('')
 export const connecting = atom(false)
 export const query = atom('youtrack.query', PRESETS[0].value, {
   persist: 'plugin',
-  version: 3,
+  version: 4,
   migrate: migrateQuery
 })
 export const draftQuery = atom<string | null>(null)
