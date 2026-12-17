@@ -30,11 +30,12 @@ export function useOpenRequestedNewTabMenu(
   { setNewTabMenuOpen, setNewTabMenuAnchor }: TabBarCreateMenuShell
 ): void {
   const requested = useSyncExternalStore(subscribe, () => request?.worktreeId === worktreeId)
+  // Why strict: a strip drawn before the workspace's group exists is replaced once it does, taking the menu with it.
   const focused = useAppStore(
     (s) =>
       s.activeView === 'terminal' &&
       s.activeWorktreeId === worktreeId &&
-      (s.activeGroupIdByWorktree[worktreeId] ?? groupId) === groupId
+      s.activeGroupIdByWorktree[worktreeId] === groupId
   )
   useEffect(() => {
     if (!requested || !focused || !request) {
