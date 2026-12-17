@@ -13,7 +13,7 @@ function movedRow(row: Issue, moved: IssueDetail): Issue {
   return index === -1 ? row : { ...row, epic: moved.epic, parents: row.parents.slice(index) }
 }
 
-export async function transferIssue(id: string, epic: Issue, expand: () => void) {
+export async function transferIssue(id: string, epic: Issue, onPlaced: () => void) {
   const current = read(page)
   const site = read(status)?.url
   if (read(saving)) {
@@ -25,7 +25,13 @@ export async function transferIssue(id: string, epic: Issue, expand: () => void)
   }
   const issue =
     current?.issues.find((row) => row.id === id) ?? current?.ancestors.find((row) => row.id === id)
-  if (!issue || issue.type?.toLowerCase() === 'epic' || issue.epic?.id === epic.id) {
+  if (!issue || issue.type?.toLowerCase() === 'epic') {
+    return
+  }
+  if (issue.epic?.id === epic.id) {
+    if (!issue.parents.length) {
+      onPlaced()
+    }
     return
   }
   set(saving, true)
@@ -45,7 +51,7 @@ export async function transferIssue(id: string, epic: Issue, expand: () => void)
       })
     }
     syncDetail(updated)
-    expand()
+    onPlaced()
     set(feedback, { tone: 'success', text: `${id} moved to ${epic.id} · ${epic.summary}` })
   } catch (error) {
     set(feedback, { tone: 'danger', text: `${id} → ${epic.id}: ${message(error)}` })

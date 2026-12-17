@@ -16,6 +16,7 @@ import {
   filterText,
   message,
   openError,
+  page,
   select,
   selected,
   status,
@@ -24,7 +25,7 @@ import {
 } from './state'
 import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
 import { cardBar, showEpicId } from './card-appearance'
-import { ordered, move } from './order'
+import { ordered, move, place } from './order'
 import { transferIssue } from './issue-transfer'
 
 const supportsReorder = ui.has('Stack', 'onReorder')
@@ -120,13 +121,18 @@ function Rows({
           transferTargets: rows
             .filter((row) => row.issue?.type?.toLowerCase() === 'epic')
             .map((row) => row.id),
-          onTransfer: (id: string, target: string) => {
+          onTransfer: (id: string, target: string, before?: string) => {
             const epic = nodes.get(target)?.issue
             if (epic) {
               const key = `${read(status)?.url}/${target}`
-              void transferIssue(id, epic, () =>
+              void transferIssue(id, epic, () => {
+                const current = read(page)
+                const children = current && branches(current.issues, current).get(target)?.children
+                if (children) {
+                  place(target, Array.from(children.keys()), id, before)
+                }
                 update(hidden, (keys) => keys.filter((entry) => entry !== key))
-              )
+              })
             }
           }
         }

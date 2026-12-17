@@ -1,4 +1,4 @@
-import { createContext, isValidElement, useContext, useId, type ReactNode } from 'react'
+import { createContext, isValidElement, useContext, useId, useMemo, type ReactNode } from 'react'
 import {
   closestCenter,
   DndContext,
@@ -23,7 +23,7 @@ import type { PluginDeclarativeProps } from '../../../../../shared/plugins/decla
 import type { PluginDeclarativeEmit } from './PluginDeclarativeControls'
 
 type Move = (from: number, to: number) => void
-const BranchRoot = createContext<string | null>(null)
+const BranchRoot = createContext<{ id: string; direct: boolean } | null>(null)
 
 const detectDrop: CollisionDetection = (args) => {
   const { active, droppableContainers } = args
@@ -37,8 +37,18 @@ const detectDrop: CollisionDetection = (args) => {
     if (!hit) {
       return []
     }
+    const accepts = hit.data?.droppableContainer.data.current?.accepts
+    const child = pointerWithin({
+      ...args,
+      droppableContainers: droppableContainers.filter(
+        (item) => item.data.current?.owner === hit.id && item.data.current.direct
+      )
+    })[0]
     if (hit.id !== owner) {
-      return hit.data?.droppableContainer.data.current?.accepts ? [hit] : []
+      return accepts ? [child ?? hit] : []
+    }
+    if (accepts && !child && active.data.current.direct) {
+      return [hit]
     }
   }
   const group = active.data.current.sortable.containerId
@@ -72,6 +82,7 @@ function SortableBranch({
 }) {
   const t = useTranslate()
   const owner = useContext(BranchRoot)
+  const branch = useMemo(() => ({ id: owner?.id ?? id, direct: share }), [owner, id, share])
   const {
     attributes,
     listeners,
@@ -83,7 +94,10 @@ function SortableBranch({
     isOver,
     activeIndex,
     index
-  } = useSortable({ id, data: { owner, itemKey, accepts } })
+  } = useSortable({
+    id,
+    data: { owner: owner?.id ?? null, direct: owner?.direct, itemKey, accepts }
+  })
   const hint = t(
     'components.native-chat.queuedMessages.reorderHint',
     'Drag to reorder, or use the Up and Down arrow keys.'
@@ -100,6 +114,9 @@ function SortableBranch({
       data-sortable-branch=""
       className={`${gutter} relative rounded-md data-[dragging=true]:z-20 data-[dragging=true]:bg-background data-[dragging=true]:opacity-70 data-[dragging=true]:shadow-floating data-[target=true]:bg-accent data-[target=true]:ring-2 data-[target=true]:ring-ring data-[target=true]:ring-inset`}
     >
+      {owner?.direct && isOver && activeIndex === -1 ? (
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-0.5 bg-ring" />
+      ) : null}
       <span
         data-dragging={isDragging}
         className="absolute start-0 top-1 opacity-0 has-[:focus-visible]:opacity-100 data-[dragging=true]:opacity-100 [@media(hover:none)]:opacity-100 [[data-sortable-branch]:hover:not(:has([data-sortable-branch]:hover))>&]:opacity-100"
@@ -128,7 +145,11 @@ function SortableBranch({
           <GripVertical className="size-3.5" />
         </Button>
       </span>
-      {share ? <BranchRoot.Provider value={id}>{children}</BranchRoot.Provider> : children}
+      {share || owner?.direct ? (
+        <BranchRoot.Provider value={branch}>{children}</BranchRoot.Provider>
+      ) : (
+        children
+      )}
     </div>
   )
 }
@@ -197,7 +218,7 @@ export function PluginSortableStack({
   const transfer = props.onTransfer?.$callback
   const targets =
     !owner && transfer && props.transferTargets?.length ? new Set(props.transferTargets) : undefined
-  if (ids.length < 2 && !owner) {
+  if (ids.length < 2 && !owner && !targets) {
     return (
       <div data-sortable-branch="" className={gutter}>
         {children}
@@ -227,16 +248,24 @@ export function PluginSortableStack({
       collisionDetection={detectDrop}
       onDragEnd={({ active, over }) => {
         const source: unknown = active.data.current?.itemKey
-        const destination: unknown = over?.data.current?.itemKey
+        const root: unknown = over?.data.current?.owner
+        const destination = keys[ids.indexOf(typeof root === 'string' ? root : String(over?.id))]
+        const before: unknown = over?.data.current?.itemKey
         if (
           transfer &&
           active.data.current?.owner &&
-          over?.data.current?.accepts &&
+          (over?.data.current?.accepts ||
+            (over?.data.current?.direct && root !== active.data.current.owner)) &&
           typeof source === 'string' &&
           typeof destination === 'string' &&
           targets?.has(destination)
         ) {
-          emit(transfer, [source, destination])
+          emit(
+            transfer,
+            root && typeof before === 'string'
+              ? [source, destination, before]
+              : [source, destination]
+          )
         }
       }}
     >
