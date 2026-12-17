@@ -7,7 +7,7 @@ const DESCRIPTION_MAX = 20_000
 const BASE_FIELDS = 'idReadable,summary,updated,resolved'
 const FIELD_VALUE = '$type,name,value(name,fullName,login,isResolved,color(background,foreground))'
 const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
-const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived))))`
+const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived,color(background,foreground)))))`
 const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5)}`
 
 let orca
@@ -124,11 +124,31 @@ function isReviewer(issue, login) {
 function fieldColor(value) {
   const color = value?.color
   for (const candidate of [color?.background, color?.foreground]) {
+    if (typeof candidate === 'string' && /^#?[a-f0-9]{3}$/i.test(candidate)) {
+      return `#${candidate.slice(-3).replace(/./g, '$&$&')}`
+    }
     if (typeof candidate === 'string' && /^#?[a-f0-9]{6}$/i.test(candidate)) {
       return candidate.startsWith('#') ? candidate : `#${candidate}`
     }
   }
   return null
+}
+
+function extraFields(fields, primary) {
+  return fields.flatMap((field) => {
+    if (
+      !field.name ||
+      primary.includes(field) ||
+      !/(Enum|State|StateMachine|User|Version|Build|Owned)IssueCustomField$/.test(field.$type)
+    ) {
+      return []
+    }
+    const values = [field.value].flat().flatMap((value) => {
+      const label = valueName(value)
+      return label ? [{ label, color: fieldColor(value) }] : []
+    })
+    return [{ name: field.name, colorable: !field.$type.endsWith('UserIssueCustomField'), values }]
+  })
 }
 
 function parentFields(depth) {
@@ -188,6 +208,7 @@ function toIssue(site, issue) {
     stateColor: fieldColor(state?.value),
     priorityColor: fieldColor(priority),
     typeColor: fieldColor(type),
+    extraFields: extraFields(fields, [state, named('Priority'), named('Type'), assignee]),
     resolved:
       issue.resolved != null ||
       awaitingVerification(site, issue.idReadable, stateName) ||
@@ -212,7 +233,7 @@ function choices(field) {
   const values = events ? field.possibleEvents : field?.projectCustomField?.bundle?.values
   return (values ?? [])
     .filter((v) => !v.archived && v.id && (events ? v.presentation : v.name))
-    .map((v) => ({ value: v.id, label: events ? v.presentation : v.name }))
+    .map((v) => ({ value: v.id, label: events ? v.presentation : v.name, color: fieldColor(v) }))
 }
 
 function isDivx(site, issue) {

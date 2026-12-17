@@ -1,6 +1,7 @@
 import { Box, Link, List, ListItem, Row, Text, read, set, shell, ui } from 'orca'
 import { message, openError, select, selected, status, type Issue, type IssueRef } from './state'
-import { IssueMeta, IssueTitle, issueLabelStyle, supportsBarColor } from './issue-meta'
+import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
+import { cardBar } from './card-appearance'
 
 const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
 export function openIssue(issue: Issue): void {
@@ -36,7 +37,7 @@ function IssueRow({ i }: { i: Issue }) {
   return (
     <List label={i.id}>
       <ListItem
-        {...(supportsBarColor && i.priorityColor ? { barColor: i.priorityColor } : {})}
+        {...cardBar(i)}
         {...(supportsBadgePress
           ? {
               badge: i.id,

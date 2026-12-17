@@ -18,6 +18,10 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
   typeColor: '#357acf',
   priorityColor: '#37ab87',
   stateColor: null,
+  extraFields: [
+    { name: 'Team', colorable: true, values: [{ label: 'Design', color: '#068287' }] },
+    { name: 'Reviewer', colorable: false, values: [{ label: 'Demo Reviewer', color: null }] }
+  ],
   resolved: false,
   updated: Date.now(),
   url: `https://example.youtrack.cloud/issue/${id}`

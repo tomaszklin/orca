@@ -57,7 +57,8 @@ import {
   type Issue,
   type Status
 } from './state'
-import { CardFieldToggles, IssueMeta, IssueTitle } from './issue-meta'
+import { IssueMeta, IssueTitle } from './issue-meta'
+import { appearanceOpen, CardAppearance } from './card-appearance'
 import { IssueRows, openIssue } from './issue-list'
 
 export function setup(ctx: PanelContext) {
@@ -174,8 +175,15 @@ function QueryBar() {
             onPress={() => set(filterText, '')}
           />
         ) : null}
-        <CardFieldToggles />
+        <IconButton
+          icon="settings"
+          label="Card appearance"
+          variant={read(appearanceOpen) ? 'solid' : 'ghost'}
+          size="xs"
+          onPress={() => set(appearanceOpen, !read(appearanceOpen))}
+        />
       </Row>
+      {read(appearanceOpen) ? <CardAppearance /> : null}
     </Stack>
   )
 }

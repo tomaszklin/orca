@@ -18,6 +18,11 @@ export type Issue = IssueRef & {
   stateColor: string | null
   priorityColor: string | null
   typeColor: string | null
+  extraFields: {
+    name: string
+    colorable: boolean
+    values: { label: string; color: string | null }[]
+  }[]
   resolved: boolean
   updated: number | null
   url: string
@@ -32,6 +37,7 @@ function matchesFilter(issue: Issue, terms: string[]): boolean {
     issue.priority,
     issue.type,
     issue.assignee ?? 'Unassigned',
+    ...issue.extraFields.flatMap((field) => field.values.map((value) => value.label)),
     issue.epic?.id,
     issue.epic?.summary ?? 'Without Epic',
     ...issue.parents.flatMap((parent) => [parent.id, parent.summary])
@@ -74,7 +80,7 @@ export type EditableKey = 'state' | 'priority'
 export type IssueDetail = Issue & {
   description: string
   deleteId: string | null
-  options: Record<EditableKey, { value: string; label: string }[]>
+  options: Record<EditableKey, { value: string; label: string; color: string | null }[]>
 }
 export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
 type Workspace = { workspaceId?: string; displayName: string; branch: string }

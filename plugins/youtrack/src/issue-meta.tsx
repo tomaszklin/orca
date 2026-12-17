@@ -1,4 +1,5 @@
-import { atom, Badge, Button, env, read, Row, Select, Text, ui, update } from 'orca'
+import { Badge, Button, read, Row, Select, Text, ui } from 'orca'
+import { isVisible } from './card-appearance'
 import {
   confirmDelete,
   saving,
@@ -8,44 +9,8 @@ import {
   type IssueDetail
 } from './state'
 
-export const supportsBarColor = ui.has('ListItem', 'barColor')
 const supportsLabels = ui.has('Badge', 'labelStyle')
 const supportsSwatches = ui.has('Text', 'dotColor')
-
-const allFields = { assignee: true, priority: true, type: true }
-const visibleFields = atom(
-  'youtrack.cardFields',
-  { ...allFields, assignee: false },
-  { persist: 'plugin' }
-)
-const fields = [
-  {
-    key: 'assignee',
-    label: 'assignee',
-    path: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2'
-  },
-  { key: 'priority', label: 'priority text', path: 'M5 22V4c6-5 9 5 16 0v11c-7 5-10-5-16 0' },
-  { key: 'type', label: 'issue type', path: 'M3 3h10l9 9-10 10-9-9ZM8 8h.1' }
-] as const
-
-export function CardFieldToggles() {
-  const visible = read(visibleFields)
-  const stroke = env.theme.colorScheme === 'dark' ? '#f0f0f0' : '#0a0a0a'
-  return (
-    <Row gap="xs">
-      {fields.map(({ key, label, path }) => (
-        <Button
-          key={key}
-          size="xs"
-          variant={visible[key] ? 'solid' : 'ghost'}
-          tooltip={`${visible[key] ? 'Hide' : 'Show'} ${label}`}
-          svg={`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="${visible[key] ? 1 : 0.55}"><path d="${path}"/></svg>`}
-          onPress={() => update(visibleFields, (current) => ({ ...current, [key]: !current[key] }))}
-        />
-      ))}
-    </Row>
-  )
-}
 
 function swatch(color: string | null) {
   return supportsSwatches && color ? { dotColor: color } : {}
@@ -70,10 +35,43 @@ export function IssueTitle({ issue }: { issue: Issue }) {
   )
 }
 
+function dot(color: string | null) {
+  return color
+    ? {
+        svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="${color}"/></svg>`
+      }
+    : {}
+}
+
 function FieldPicker({ issue, field }: { issue: IssueDetail; field: EditableKey }) {
   const options = issue.options[field]
   const label = field === 'state' ? 'Status' : 'Priority'
   const current = issue[field]
+  const disabled = read(saving) || read(confirmDelete) === issue.id
+  const color = field === 'state' ? issue.stateColor : issue.priorityColor
+  if (ui.has('Button', 'menu') && (color || options.some((option) => option.color))) {
+    return (
+      <Button
+        size="xs"
+        variant="outline"
+        {...dot(color)}
+        disabled={disabled}
+        menu={options.map((option) => ({
+          value: option.value,
+          label: option.label,
+          ...dot(option.color)
+        }))}
+        onSelect={(value) => {
+          if (options.find((option) => option.value === value)?.label !== current) {
+            updateField(issue, field, value)
+          }
+        }}
+      >
+        {current ?? label}
+        {' \u25be'}
+      </Button>
+    )
+  }
   return (
     <Select
       key={`${issue.id}-${field}-${current}`}
@@ -82,8 +80,8 @@ function FieldPicker({ issue, field }: { issue: IssueDetail; field: EditableKey 
       appearance="badge"
       placeholder={current ?? label}
       value={options.find((option) => option.label === current)?.value ?? ''}
-      options={options}
-      disabled={read(saving) || read(confirmDelete) === issue.id}
+      options={options.map(({ value, label }) => ({ value, label }))}
+      disabled={disabled}
       onChange={(value) => updateField(issue, field, value)}
     />
   )
@@ -98,33 +96,50 @@ export function IssueMeta({
   editor?: IssueDetail
   card?: boolean
 }) {
-  const visible = card ? read(visibleFields) : allFields
+  const visible = (key: string) => !card || isVisible(key)
+  const state = visible('state') && issue.state
+  const type = visible('type') && issue.type
+  const priority = visible('priority') && issue.priority
+  const assignee = visible('assignee')
+  const extras = issue.extraFields.flatMap((field) =>
+    isVisible(`extra:${field.name}`)
+      ? field.values.map(({ label, color }) => (
+          <Text key={`${field.name}:${label}`} size="xs" muted {...swatch(color)}>
+            {label}
+          </Text>
+        ))
+      : []
+  )
+  if (card && !state && !type && !priority && !assignee && !extras.length) {
+    return null
+  }
   return (
     <Row gap="sm" wrap>
       {editor?.options.state.length ? (
         <FieldPicker issue={editor} field="state" />
-      ) : issue.state ? (
-        <Text size="xs" weight="medium" {...swatch(issue.stateColor)}>
-          {issue.state}
+      ) : state ? (
+        <Text size="xs" muted {...swatch(issue.stateColor)}>
+          {state}
         </Text>
       ) : null}
-      {visible.type && issue.type ? (
-        <Text size="xs" {...swatch(issue.typeColor)}>
-          {issue.type}
+      {type ? (
+        <Text size="xs" muted {...swatch(issue.typeColor)}>
+          {type}
         </Text>
       ) : null}
       {editor?.options.priority.length ? (
         <FieldPicker issue={editor} field="priority" />
-      ) : visible.priority && issue.priority ? (
-        <Text size="xs" {...swatch(editor || !supportsBarColor ? issue.priorityColor : null)}>
-          {issue.priority}
+      ) : priority ? (
+        <Text size="xs" muted {...swatch(issue.priorityColor)}>
+          {priority}
         </Text>
       ) : null}
-      {visible.assignee ? (
+      {assignee ? (
         <Text size="xs" muted truncate={!editor}>
           {issue.assignee ?? 'Unassigned'}
         </Text>
       ) : null}
+      {extras}
     </Row>
   )
 }
