@@ -412,7 +412,7 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
 };
 var PLUGIN_DECLARATIVE_CATALOG_VERSION = 4;
 var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
-  Stack: ["gap", "align", "onReorder"],
+  Stack: ["gap", "align", "onReorder", "transferTargets", "onTransfer"],
   Row: ["gap", "align", "justify", "wrap"],
   Text: ["dotColor", "tone", "muted", "size", "weight", "truncate"],
   Heading: ["level"],

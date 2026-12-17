@@ -25,8 +25,10 @@ import {
 import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
 import { cardBar, showEpicId } from './card-appearance'
 import { ordered, move } from './order'
+import { previewTransfer } from './epic-picker'
 
 const supportsReorder = ui.has('Stack', 'onReorder')
+const supportsTransfer = ui.has('Stack', 'onTransfer')
 const supportsEmphasis = ui.has('ListItem', 'emphasized')
 const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
 const toggleWidth = 16
@@ -112,9 +114,27 @@ function Rows({
   const rows = ordered(parent, Array.from(nodes.values()))
   const ids = rows.map((row) => row.id)
   const hidden = read(filterText).trim() ? filteredCollapse : collapsed
+  const transfer =
+    depth === 0 && supportsTransfer
+      ? {
+          transferTargets: rows
+            .filter((row) => row.issue?.type?.toLowerCase() === 'epic')
+            .map((row) => row.id),
+          onTransfer: (id: string, target: string) => {
+            const epic = nodes.get(target)?.issue
+            if (epic) {
+              const key = `${read(status)?.url}/${target}`
+              previewTransfer(id, epic, () =>
+                update(hidden, (keys) => keys.filter((entry) => entry !== key))
+              )
+            }
+          }
+        }
+      : {}
   return (
     <Stack
       gap="none"
+      {...transfer}
       {...(supportsReorder
         ? { onReorder: (from: number, to: number) => move(parent, ids, from, to) }
         : {})}

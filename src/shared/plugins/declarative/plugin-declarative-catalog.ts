@@ -21,7 +21,7 @@ import {
 } from './plugin-declarative-prop-schemas'
 import type { PLUGIN_DECLARATIVE_TONES } from './plugin-declarative-prop-schemas'
 import { PLUGIN_DECLARATIVE_FORM_CATALOG } from './plugin-declarative-form-props'
-import { PLUGIN_DECLARATIVE_LAYOUT_CATALOG } from './plugin-declarative-layout-props'
+import { PLUGIN_DECLARATIVE_LAYOUT_CATALOG, stackProps } from './plugin-declarative-layout-props'
 import { PLUGIN_DECLARATIVE_DATA_CATALOG } from './plugin-declarative-data-props'
 import { PLUGIN_DECLARATIVE_CONTENT_CATALOG } from './plugin-declarative-content-props'
 import { PLUGIN_DECLARATIVE_BOX_CATALOG } from './plugin-declarative-box-props'
@@ -39,7 +39,6 @@ export const PLUGIN_DECLARATIVE_ICONS = PLUGIN_PANEL_ICONS
 export type PluginDeclarativeIconName = (typeof PLUGIN_DECLARATIVE_ICONS)[number]
 export const PLUGIN_DECLARATIVE_ICON_SET: ReadonlySet<string> = new Set(PLUGIN_DECLARATIVE_ICONS)
 
-const stackProps = lazyZodSchema(() => z.strictObject({ gap, align, onReorder: callback }))
 const rowProps = lazyZodSchema(() =>
   z.strictObject({
     gap,

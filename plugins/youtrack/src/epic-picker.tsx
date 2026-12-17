@@ -1,8 +1,34 @@
 import { atom, Box, Button, Input, plugin, read, Row, Select, set, Text } from 'orca'
-import { detail, message, save, notice, saving, type IssueDetail, type IssueRef } from './state'
+import {
+  detail,
+  message,
+  save,
+  notice,
+  saving,
+  select,
+  type IssueDetail,
+  type IssueRef
+} from './state'
 
-type Picker = { issue: IssueDetail; choices: IssueRef[] | null; search: string; target: string }
+type Picker = {
+  issue: IssueDetail
+  choices: IssueRef[] | null
+  search: string
+  target: string
+  onMoved?: () => void
+}
 const picker = atom<Picker | null>(null)
+
+export function previewTransfer(id: string, epic: IssueRef, onMoved: () => void) {
+  if (read(saving)) {
+    return
+  }
+  select(id, (issue) => {
+    if (issue.id === id && issue.epic?.id !== epic.id && issue.type?.toLowerCase() !== 'epic') {
+      set(picker, { issue, choices: [epic], search: '', target: epic.id, onMoved })
+    }
+  })
+}
 
 async function openPicker(issue: IssueDetail) {
   const pending = { issue, choices: null, search: '', target: '' }
@@ -21,16 +47,18 @@ async function openPicker(issue: IssueDetail) {
   }
 }
 
-function moveToEpic(issue: IssueDetail, epicId: string): void {
+function moveToEpic(issue: IssueDetail, epicId: string, onMoved?: () => void): void {
   const parent = issue.parents.at(-1) ?? issue.epic
-  void save(issue, () =>
-    plugin.request('youtrack.moveToEpic', {
+  void save(issue, async () => {
+    const updated = await plugin.request('youtrack.moveToEpic', {
       id: issue.id,
       epicId,
       parentId: parent?.id ?? null,
       updated: issue.updated
     })
-  )
+    onMoved?.()
+    return updated
+  })
 }
 
 export function ChangeEpic({ issue }: { issue: IssueDetail }) {
@@ -72,7 +100,9 @@ export function EpicPicker() {
           {`This will replace the direct parent ${parent.id} · ${parent.summary}. Only ${issue.id} and its subtasks will move.`}
         </Text>
       ) : null}
-      {choices ? (
+      {draft.onMoved ? (
+        <Text weight="medium">{chosen?.label}</Text>
+      ) : choices ? (
         <Input
           type="search"
           label="Find epic"
@@ -84,7 +114,7 @@ export function EpicPicker() {
       ) : (
         <Text muted>Loading epics…</Text>
       )}
-      {options.length ? (
+      {draft.onMoved ? null : options.length ? (
         <Select
           label="New epic"
           labelHidden
@@ -109,7 +139,7 @@ export function EpicPicker() {
           onPress={() => {
             if (chosen) {
               set(picker, null)
-              moveToEpic(issue, chosen.value)
+              moveToEpic(issue, chosen.value, draft.onMoved)
             }
           }}
         >

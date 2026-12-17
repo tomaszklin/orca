@@ -219,7 +219,7 @@ export function search(text: string): void {
 
 let detailRequest = 0
 
-export function select(id: string): void {
+export function select(id: string, onLoaded?: (issue: IssueDetail) => void): void {
   const request = ++detailRequest
   set(confirmDelete, null)
   set(selected, id)
@@ -227,7 +227,12 @@ export function select(id: string): void {
   set(notice, null)
   void plugin
     .request('youtrack.issue', { id })
-    .then((next) => request === detailRequest && read(selected) === id && set(detail, next))
+    .then((next) => {
+      if (request === detailRequest && read(selected) === id) {
+        set(detail, next)
+        onLoaded?.(next)
+      }
+    })
     .catch(
       (error) =>
         request === detailRequest && read(selected) === id && set(detail, { error: message(error) })

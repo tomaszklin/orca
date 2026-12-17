@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "youtrack",
   "name": "YouTrack",
-  "version": "0.2.29",
+  "version": "0.2.30",
   "description": "YouTrack issues in Orca: list them by YouTrack query and start an agent on one in the workspace you have open.",
   "engines": {
     "orca": ">=1.4.309"

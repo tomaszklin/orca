@@ -82,6 +82,9 @@ declare module 'orca' {
     align?: Align
     /** Drag keyed children within this stack. Both indices are zero-based. */
     onReorder?: (from: number, to: number) => void
+    /** Root child keys accepting drops from another branch's nested reorderable stack. */
+    transferTargets?: readonly string[]
+    onTransfer?: (itemKey: string, rootKey: string) => void
   }
   export type RowProps = WithChildren & {
     gap?: Gap

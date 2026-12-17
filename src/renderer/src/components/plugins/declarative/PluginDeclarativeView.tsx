@@ -141,8 +141,7 @@ function PluginDeclarativeNodeView({
     )
   }
   switch (node.type) {
-    case 'Stack': {
-      const callback = node.props.onReorder?.$callback
+    case 'Stack':
       return (
         <div
           data-gap={node.props.gap ?? 'md'}
@@ -150,8 +149,8 @@ function PluginDeclarativeNodeView({
           // Default: fields and tables fill the width, buttons keep their own; `stretch` stretches all.
           className="flex min-w-0 flex-col data-[align=center]:items-center data-[align=default]:items-stretch data-[align=default]:[&>[data-slot=button]]:self-start data-[align=end]:items-end data-[align=start]:items-start data-[align=stretch]:items-stretch data-[gap=lg]:gap-4 data-[gap=md]:gap-3 data-[gap=none]:gap-0 data-[gap=sm]:gap-2 data-[gap=xs]:gap-1"
         >
-          {callback ? (
-            <PluginSortableStack onMove={(from, to) => emit(callback, [from, to])}>
+          {node.props.onReorder ? (
+            <PluginSortableStack props={node.props} emit={emit}>
               {children}
             </PluginSortableStack>
           ) : (
@@ -159,7 +158,6 @@ function PluginDeclarativeNodeView({
           )}
         </div>
       )
-    }
     case 'Row':
       return (
         <div

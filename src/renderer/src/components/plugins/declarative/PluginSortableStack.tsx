@@ -1,28 +1,77 @@
-import { isValidElement, type ReactNode } from 'react'
-import { closestCenter, DndContext, PointerSensor, useSensor, useSensors } from '@dnd-kit/core'
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { createContext, isValidElement, useContext, useId, type ReactNode } from 'react'
+import {
+  closestCenter,
+  DndContext,
+  pointerWithin,
+  PointerSensor,
+  useDndMonitor,
+  useSensor,
+  useSensors,
+  type CollisionDetection
+} from '@dnd-kit/core'
+import {
+  hasSortableData,
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy
+} from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { GripVertical } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
+import type { PluginDeclarativeProps } from '../../../../../shared/plugins/declarative/plugin-declarative-catalog'
+import type { PluginDeclarativeEmit } from './PluginDeclarativeControls'
 
 type Move = (from: number, to: number) => void
+const BranchRoot = createContext<string | null>(null)
+
+const detectDrop: CollisionDetection = (args) => {
+  const { active, droppableContainers } = args
+  if (!hasSortableData(active)) {
+    return []
+  }
+  const owner: unknown = active.data.current.owner
+  if (typeof owner === 'string') {
+    const roots = droppableContainers.filter((item) => item.data.current?.owner === null)
+    const hit = pointerWithin({ ...args, droppableContainers: roots })[0]
+    if (!hit) {
+      return []
+    }
+    if (hit.id !== owner) {
+      return hit.data?.droppableContainer.data.current?.accepts ? [hit] : []
+    }
+  }
+  const group = active.data.current.sortable.containerId
+  return closestCenter({
+    ...args,
+    droppableContainers: droppableContainers.filter(
+      (item) => hasSortableData(item) && item.data.current.sortable.containerId === group
+    )
+  })
+}
 
 // Share one grip gutter across all nested levels. The plugin indents its own row content.
 const gutter = 'min-w-0 ps-4 [[data-sortable-branch]_&]:-ms-4'
 
 function SortableBranch({
   id,
+  itemKey,
+  accepts,
+  share,
   count,
   onMove,
   children
 }: {
   id: string
+  itemKey: string
+  accepts: boolean
+  share: boolean
   count: number
   onMove: Move
   children: ReactNode
 }) {
   const t = useTranslate()
+  const owner = useContext(BranchRoot)
   const {
     attributes,
     listeners,
@@ -31,8 +80,10 @@ function SortableBranch({
     transform,
     transition,
     isDragging,
+    isOver,
+    activeIndex,
     index
-  } = useSortable({ id })
+  } = useSortable({ id, data: { owner, itemKey, accepts } })
   const hint = t(
     'components.native-chat.queuedMessages.reorderHint',
     'Drag to reorder, or use the Up and Down arrow keys.'
@@ -45,8 +96,9 @@ function SortableBranch({
         transition
       }}
       data-dragging={isDragging}
+      data-target={accepts && isOver && activeIndex === -1}
       data-sortable-branch=""
-      className={`${gutter} relative data-[dragging=true]:z-20 data-[dragging=true]:rounded-md data-[dragging=true]:bg-background data-[dragging=true]:shadow-floating`}
+      className={`${gutter} relative rounded-md data-[dragging=true]:z-20 data-[dragging=true]:bg-background data-[dragging=true]:opacity-70 data-[dragging=true]:shadow-floating data-[target=true]:bg-accent data-[target=true]:ring-2 data-[target=true]:ring-ring data-[target=true]:ring-inset`}
     >
       <span
         data-dragging={isDragging}
@@ -76,40 +128,119 @@ function SortableBranch({
           <GripVertical className="size-3.5" />
         </Button>
       </span>
-      {children}
+      {share ? <BranchRoot.Provider value={id}>{children}</BranchRoot.Provider> : children}
     </div>
   )
 }
 
-export function PluginSortableStack({ children, onMove }: { children: ReactNode[]; onMove: Move }) {
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
-  const ids = children.map((child, index) =>
-    isValidElement(child) && child.key !== null ? `key:${child.key}` : `#${index}`
+function SortableRows({
+  ids,
+  keys,
+  targets,
+  onMove,
+  children
+}: {
+  ids: string[]
+  keys: string[]
+  targets?: Set<string>
+  onMove: Move
+  children: ReactNode[]
+}) {
+  useDndMonitor({
+    onDragEnd({ active, over }) {
+      if (!over || active.id === over.id) {
+        return
+      }
+      const from = ids.indexOf(String(active.id))
+      const to = ids.indexOf(String(over.id))
+      if (from !== -1 && to !== -1) {
+        onMove(from, to)
+      }
+    }
+  })
+  return (
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
+      {ids.map((id, index) => (
+        <SortableBranch
+          key={id}
+          id={id}
+          itemKey={keys[index]}
+          count={ids.length}
+          accepts={targets?.has(keys[index]) ?? false}
+          share={Boolean(targets)}
+          onMove={onMove}
+        >
+          {children[index]}
+        </SortableBranch>
+      ))}
+    </SortableContext>
   )
-  if (ids.length < 2) {
+}
+
+export function PluginSortableStack({
+  children,
+  props,
+  emit
+}: {
+  children: ReactNode[]
+  props: PluginDeclarativeProps<'Stack'>
+  emit: PluginDeclarativeEmit
+}) {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }))
+  const owner = useContext(BranchRoot)
+  const scope = useId()
+  const keys = children.map((child, index) =>
+    isValidElement(child) && child.key !== null ? String(child.key) : `#${index}`
+  )
+  const ids = keys.map((key) => `${scope}:${key}`)
+  const reorder = props.onReorder?.$callback
+  const transfer = props.onTransfer?.$callback
+  const targets =
+    !owner && transfer && props.transferTargets?.length ? new Set(props.transferTargets) : undefined
+  if (ids.length < 2 && !owner) {
     return (
       <div data-sortable-branch="" className={gutter}>
         {children}
       </div>
     )
   }
-  return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={closestCenter}
-      onDragEnd={({ active, over }) => {
-        if (over && active.id !== over.id) {
-          onMove(ids.indexOf(String(active.id)), ids.indexOf(String(over.id)))
+  const rows = (
+    <SortableRows
+      ids={ids}
+      keys={keys}
+      targets={targets}
+      onMove={(from, to) => {
+        if (reorder) {
+          emit(reorder, [from, to])
         }
       }}
     >
-      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        {ids.map((id, index) => (
-          <SortableBranch key={id} id={id} count={ids.length} onMove={onMove}>
-            {children[index]}
-          </SortableBranch>
-        ))}
-      </SortableContext>
+      {children}
+    </SortableRows>
+  )
+  if (owner) {
+    return rows
+  }
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={detectDrop}
+      onDragEnd={({ active, over }) => {
+        const source: unknown = active.data.current?.itemKey
+        const destination: unknown = over?.data.current?.itemKey
+        if (
+          transfer &&
+          active.data.current?.owner &&
+          over?.data.current?.accepts &&
+          typeof source === 'string' &&
+          typeof destination === 'string' &&
+          targets?.has(destination)
+        ) {
+          emit(transfer, [source, destination])
+        }
+      }}
+    >
+      {rows}
     </DndContext>
   )
 }

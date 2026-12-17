@@ -40,7 +40,7 @@ export const PLUGIN_DECLARATIVE_CATALOG_VERSION = 4
 
 /** Each catalog component's prop names, mirrored by the zod catalog (parity-tested). */
 export const PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
-  Stack: ['gap', 'align', 'onReorder'],
+  Stack: ['gap', 'align', 'onReorder', 'transferTargets', 'onTransfer'],
   Row: ['gap', 'align', 'justify', 'wrap'],
   Text: ['dotColor', 'tone', 'muted', 'size', 'weight', 'truncate'],
   Heading: ['level'],

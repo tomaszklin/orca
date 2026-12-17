@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import {
+  align,
   callback,
   component,
   editAck,
@@ -10,6 +11,18 @@ import {
   requiredLabel
 } from './plugin-declarative-prop-schemas'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+
+import { PLUGIN_DECLARATIVE_LIMITS as LIMITS } from './plugin-declarative-limits'
+
+export const stackProps = lazyZodSchema(() =>
+  z.strictObject({
+    gap,
+    align,
+    onReorder: callback,
+    transferTargets: z.array(requiredLabel).max(LIMITS.maxNodes).optional(),
+    onTransfer: callback
+  })
+)
 
 /** Layout components added in catalog 2 (Orca 1.4.247). */
 
