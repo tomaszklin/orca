@@ -61,7 +61,6 @@ export type Page = {
   issues: Issue[]
   ancestors: Issue[]
   nextSkip: number | null
-  reviewError?: string
 }
 type Workspace = { workspaceId?: string; displayName: string; branch: string }
 
@@ -71,7 +70,7 @@ declare module 'orca' {
     'youtrack.state': { input: null; output: Status }
     'youtrack.connect': { input: { url: string; token: string }; output: Status }
     'youtrack.disconnect': { input: null; output: Status }
-    'youtrack.issues': { input: { query: string; skip?: number; login?: string }; output: Page }
+    'youtrack.issues': { input: { query: string; skip?: number }; output: Page }
     'youtrack.issue': { input: { id: string }; output: IssueDetail }
     'youtrack.epics': { input: { id: string }; output: IssueRef[] }
     'youtrack.moveToEpic': {
@@ -91,7 +90,12 @@ declare module 'orca' {
 }
 
 export const PRESETS = [
-  { value: 'for: me #Unresolved', label: 'Assigned to me' },
+  { value: 'for: me', label: 'Assigned to me' },
+  {
+    value:
+      'for: me State: Open, Reopen, {In Progress}, {On Hold} or Reviewer: me State: {To Verify}',
+    label: 'To do for me'
+  },
   { value: 'reported by: me #Unresolved', label: 'Reported by me' },
   { value: '#Unresolved', label: 'All unresolved' },
   { value: 'for: me #Resolved', label: 'Done by me' }
@@ -103,7 +107,12 @@ export const statusError = atom<string | null>(null)
 export const draftUrl = atom('')
 export const draftToken = atom('')
 export const connecting = atom(false)
-export const query = atom('youtrack.query', PRESETS[0].value, { persist: 'plugin' })
+export const query = atom('youtrack.query', PRESETS[0].value, {
+  persist: 'plugin',
+  version: 2,
+  migrate: (stored) =>
+    typeof stored === 'string' && stored !== 'for: me #Unresolved' ? stored : PRESETS[0].value
+})
 export const draftQuery = atom<string | null>(null)
 export const filterText = atom('')
 export const page = atom<Page | null>(null)
@@ -177,20 +186,14 @@ export async function load(more = false): Promise<void> {
   try {
     const next = await plugin.request('youtrack.issues', {
       query: read(query),
-      skip,
-      login: read(status)?.me?.login
+      skip
     })
     if (id === loadId) {
       if (more && previous) {
-        const issues = [...previous.issues, ...next.issues]
-        if (read(query) === PRESETS[0].value) {
-          issues.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
-        }
         set(page, {
           ...next,
-          issues,
-          ancestors: [...previous.ancestors, ...next.ancestors],
-          reviewError: previous.reviewError ?? next.reviewError
+          issues: [...previous.issues, ...next.issues],
+          ancestors: [...previous.ancestors, ...next.ancestors]
         })
       } else {
         set(page, next)

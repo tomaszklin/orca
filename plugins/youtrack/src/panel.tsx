@@ -325,16 +325,11 @@ function Issues() {
   const matches = filterIssues(current.issues, filter)
   return (
     <Stack gap="sm">
-      {current.reviewError ? (
-        <Callout tone="warning" title="Could not load reviews">
-          {current.reviewError}
-        </Callout>
-      ) : null}
       {filter && !matches.length ? (
         <Text muted size="xs">
           No matches in loaded issues.
         </Text>
-      ) : !current.reviewError && current.issues.length === 0 && current.nextSkip === null ? (
+      ) : current.issues.length === 0 && current.nextSkip === null ? (
         <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
       ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}

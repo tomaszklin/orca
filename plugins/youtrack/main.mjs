@@ -115,13 +115,6 @@ function awaitingVerification(site, id, state) {
   )
 }
 
-function isReviewer(issue, login) {
-  return issue.customFields?.some(
-    ({ name, value }) =>
-      /^reviewers?$/i.test(name) && [value].flat().some((user) => user?.login === login)
-  )
-}
-
 function fieldColor(value) {
   const color = value?.color
   // YouTrack's unassigned style still returns a white background and dark text.
@@ -382,30 +375,14 @@ async function connect({ url, token }, { signal }) {
   return status(signal)
 }
 
-async function reviewCandidates(search) {
-  const projects = 'project: DIV, DIVX'
-  for (const filter of ['Reviewer: me', 'Reviewers: me', 'State: {To Verify}']) {
-    try {
-      return await search(`${projects} ${filter}`)
-    } catch (error) {
-      if (error.status !== 400) {
-        throw error
-      }
-    }
-  }
-  return search(projects)
-}
-
-async function issues({ query, skip = 0, login }, { signal }) {
+async function issues({ query, skip = 0 }, { signal }) {
   const { site, token } = await requireConnection()
   const text = `${query ?? ''}`.trim()
-  const assignedToMe = text === 'for: me #Unresolved'
-  const includeReviews = site === REVIEW_SITE && assignedToMe && login
   const unresolvedOnly = /(^|\s)#unresolved(?=\s|$)/i.test(text) && !/\bor\b|[()"]/i.test(text)
   let offset = skip
-  const search = (filter) => {
-    const sorted = /\bsort by\s*:/i.test(filter) ? filter : `${filter} sort by: updated desc`.trim()
-    return yt(
+  const sorted = /\bsort by\s*:/i.test(text) ? text : `${text} sort by: updated desc`.trim()
+  while (true) {
+    const list = await yt(
       site,
       token,
       'issues',
@@ -417,42 +394,19 @@ async function issues({ query, skip = 0, login }, { signal }) {
       },
       signal
     )
-  }
-  while (true) {
-    let reviewError
-    const [list, candidates] = await Promise.all([
-      search(text),
-      includeReviews
-        ? reviewCandidates(search).catch((error) => {
-            reviewError = error.message
-            return []
-          })
-        : []
-    ])
     const rows = list
       .slice(0, PAGE)
       .map((issue) => toIssue(site, issue))
       .filter((row) => !unresolvedOnly || !row.resolved)
-      .filter((row) => !assignedToMe || !/^on[\s-]*hold$/i.test(row.state?.trim() ?? ''))
-    for (const issue of candidates.slice(0, PAGE)) {
-      const row = toIssue(site, issue)
-      if (awaitingVerification(site, row.id, row.state) && isReviewer(issue, login)) {
-        rows.push(row)
-      }
-    }
-    if (includeReviews) {
-      rows.sort((a, b) => b.updated - a.updated)
-    }
     offset += PAGE
-    const hasMore = Math.max(list.length, candidates.length) > PAGE
-    if (rows.length === 0 && hasMore && !reviewError && offset - skip < PAGE * 4) {
+    const hasMore = list.length > PAGE
+    if (rows.length === 0 && hasMore && offset - skip < PAGE * 4) {
       continue
     }
     return {
       issues: rows,
-      ancestors: ancestorRows(site, [...list, ...candidates], rows),
-      nextSkip: hasMore ? offset : null,
-      ...(reviewError ? { reviewError } : {})
+      ancestors: ancestorRows(site, list, rows),
+      nextSkip: hasMore ? offset : null
     }
   }
 }
