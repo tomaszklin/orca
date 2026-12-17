@@ -27,7 +27,6 @@ export type Issue = IssueRef & {
   updated: number | null
   url: string
 }
-type EpicGroup = { id: string; title: string; issues: Issue[] }
 
 function matchesFilter(issue: Issue, terms: string[]): boolean {
   const text = [
@@ -47,33 +46,9 @@ function matchesFilter(issue: Issue, terms: string[]): boolean {
   return terms.every((term) => text.includes(term))
 }
 
-export function groupByEpic(issues: Issue[], filter: string): EpicGroup[] {
+export function filterIssues(issues: Issue[], filter: string): Issue[] {
   const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
-  const seen = new Set<string>()
-  const groups = new Map<string, EpicGroup>()
-  const ungrouped: EpicGroup = { id: 'without-epic', title: 'Without Epic', issues: [] }
-  for (const issue of issues) {
-    if (seen.has(issue.id) || (terms.length && !matchesFilter(issue, terms))) {
-      continue
-    }
-    seen.add(issue.id)
-    const epic = issue.epic
-    if (!epic) {
-      ungrouped.issues.push(issue)
-      continue
-    }
-    let group = groups.get(epic.id)
-    if (!group) {
-      group = { id: epic.id, title: epic.summary, issues: [] }
-      groups.set(epic.id, group)
-    }
-    group.issues.push(issue)
-  }
-  const result = Array.from(groups.values())
-  if (ungrouped.issues.length) {
-    result.push(ungrouped)
-  }
-  return result
+  return terms.length ? issues.filter((issue) => matchesFilter(issue, terms)) : issues
 }
 
 export type EditableKey = 'state' | 'priority'
@@ -82,7 +57,12 @@ export type IssueDetail = Issue & {
   deleteId: string | null
   options: Record<EditableKey, { value: string; label: string; color: string | null }[]>
 }
-export type Page = { issues: Issue[]; nextSkip: number | null; reviewError?: string }
+export type Page = {
+  issues: Issue[]
+  ancestors: Issue[]
+  nextSkip: number | null
+  reviewError?: string
+}
 type Workspace = { workspaceId?: string; displayName: string; branch: string }
 
 declare module 'orca' {
@@ -93,6 +73,11 @@ declare module 'orca' {
     'youtrack.disconnect': { input: null; output: Status }
     'youtrack.issues': { input: { query: string; skip?: number; login?: string }; output: Page }
     'youtrack.issue': { input: { id: string }; output: IssueDetail }
+    'youtrack.epics': { input: { id: string }; output: IssueRef[] }
+    'youtrack.moveToEpic': {
+      input: { id: string; epicId: string; parentId: string | null; updated: number | null }
+      output: IssueDetail
+    }
     'youtrack.updateField': {
       input: { id: string; key: EditableKey; value: string; previous: string | null }
       output: IssueDetail
@@ -201,7 +186,12 @@ export async function load(more = false): Promise<void> {
         if (read(query) === PRESETS[0].value) {
           issues.sort((a, b) => (b.updated ?? 0) - (a.updated ?? 0))
         }
-        set(page, { ...next, issues, reviewError: previous.reviewError ?? next.reviewError })
+        set(page, {
+          ...next,
+          issues,
+          ancestors: [...previous.ancestors, ...next.ancestors],
+          reviewError: previous.reviewError ?? next.reviewError
+        })
       } else {
         set(page, next)
       }
@@ -244,7 +234,10 @@ export function select(id: string): void {
     )
 }
 
-async function save(issue: IssueDetail, change: () => Promise<IssueDetail | null>): Promise<void> {
+export async function save(
+  issue: IssueDetail,
+  change: () => Promise<IssueDetail | null>
+): Promise<void> {
   if (read(saving) || read(selected) !== issue.id || read(detail) !== issue) {
     return
   }
@@ -262,14 +255,12 @@ async function save(issue: IssueDetail, change: () => Promise<IssueDetail | null
     }
     const current = read(page)
     if (current) {
-      const issues = current.issues.flatMap((row) =>
-        row.id !== issue.id
-          ? [row]
-          : updated
-            ? [{ ...updated, epic: row.epic, parents: row.parents }]
-            : []
-      )
-      set(page, { ...current, issues })
+      const replace = (row: Issue) => (row.id !== issue.id ? [row] : updated ? [updated] : [])
+      set(page, {
+        ...current,
+        issues: current.issues.flatMap(replace),
+        ancestors: current.ancestors.flatMap(replace)
+      })
       void load()
     }
   } catch (error) {

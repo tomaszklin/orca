@@ -8,8 +8,8 @@ const BASE_FIELDS = 'idReadable,summary,updated,resolved'
 const FIELD_COLOR = 'color(id,background,foreground)'
 const FIELD_VALUE = `$type,name,value(name,fullName,login,isResolved,${FIELD_COLOR})`
 const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
-const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived,${FIELD_COLOR}))))`
-const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5)}`
+const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived,${FIELD_COLOR})))),${parentFields(5)}`
+const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5, ISSUE_FIELDS)}`
 
 let orca
 
@@ -156,9 +156,29 @@ function extraFields(fields, primary) {
   })
 }
 
-function parentFields(depth) {
-  const next = depth > 1 ? `,${parentFields(depth - 1)}` : ''
-  return `parent(issues(idReadable,summary,customFields(name,value(name))${next}))`
+function parentFields(depth, fields = 'idReadable,summary,customFields(name,value(name))') {
+  const next = depth > 1 ? `,${parentFields(depth - 1, fields)}` : ''
+  return `parent(issues(${fields}${next}))`
+}
+
+function ancestorRows(site, sources, rows) {
+  const visible = new Map(rows.map((row) => [row.id, row]))
+  const result = new Map()
+  for (const source of sources) {
+    const row = visible.get(source.idReadable)
+    if (!row) {
+      continue
+    }
+    let node = source
+    while (node && node.idReadable !== row.epic?.id) {
+      node = node.parent?.issues?.[0]
+      if (!node?.idReadable || result.has(node.idReadable) || visible.has(node.idReadable)) {
+        break
+      }
+      result.set(node.idReadable, toIssue(site, node))
+    }
+  }
+  return Array.from(result.values())
 }
 
 function hierarchy(issue) {
@@ -430,6 +450,7 @@ async function issues({ query, skip = 0, login }, { signal }) {
     }
     return {
       issues: rows,
+      ancestors: ancestorRows(site, [...list, ...candidates], rows),
       nextSkip: hasMore ? offset : null,
       ...(reviewError ? { reviewError } : {})
     }
@@ -439,6 +460,75 @@ async function issues({ query, skip = 0, login }, { signal }) {
 async function issue({ id }, { signal }) {
   const { site, token } = await requireConnection()
   return readIssue(site, token, id, signal)
+}
+
+function projectKey(id) {
+  const project = typeof id === 'string' && /^([\p{L}\p{N}_-]+)-\d+$/u.exec(id)?.[1]
+  if (!project) {
+    throw fail('Invalid YouTrack issue ID.', 'invalid_params')
+  }
+  return project
+}
+
+function epicProjects(site, id) {
+  const project = projectKey(id)
+  return site === REVIEW_SITE && ['DIV', 'DIVX'].includes(project) ? ['DIV', 'DIVX'] : [project]
+}
+
+async function epics({ id }, { signal }) {
+  const { site, token } = await requireConnection()
+  const projects = epicProjects(site, id)
+  const list = await yt(
+    site,
+    token,
+    'issues',
+    {
+      query: `project: ${projects.join(', ')} Type: Epic`,
+      fields: 'idReadable,summary',
+      $top: '500'
+    },
+    signal
+  )
+  return list
+    .map((item) => ({ id: item.idReadable, summary: item.summary ?? '' }))
+    .sort((a, b) => a.summary.localeCompare(b.summary) || a.id.localeCompare(b.id))
+}
+
+async function moveToEpic({ id, epicId, parentId, updated }, { signal }) {
+  const { site, token } = await requireConnection()
+  if (id === epicId || !epicProjects(site, id).includes(projectKey(epicId))) {
+    throw fail('Invalid target epic.', 'invalid_params')
+  }
+  const [current, target] = await Promise.all([
+    readIssue(site, token, id, signal),
+    yt(
+      site,
+      token,
+      `issues/${encodeURIComponent(epicId)}`,
+      { fields: 'idReadable,customFields(name,value(name))' },
+      signal
+    )
+  ])
+  const parent = current.parents.at(-1) ?? current.epic
+  if (current.id !== id || current.updated !== updated || (parent?.id ?? null) !== parentId) {
+    throw fail('The issue changed. Reopen it before moving.')
+  }
+  if (
+    current.epic?.id === id ||
+    current.epic?.id === epicId ||
+    hierarchy(target).epic?.id !== epicId
+  ) {
+    throw fail('Choose a different epic.')
+  }
+  await yt(site, token, 'commands', null, signal, {
+    method: 'POST',
+    data: { query: `subtask of ${epicId}`, issues: [{ idReadable: id }] }
+  })
+  const result = await readIssue(site, token, id, signal)
+  if (result.epic?.id !== epicId || result.parents.length) {
+    throw fail('YouTrack did not confirm the new parent. Refresh the list.')
+  }
+  return result
 }
 
 async function activeWorkspaceId(target) {
@@ -461,9 +551,7 @@ async function start({ id, target }) {
   if (!orca.host.has('agent.launchChat')) {
     throw fail('Update OrcaNext to start an agent in chat.')
   }
-  if (typeof id !== 'string' || !/^[\p{L}\p{N}_-]+-\d+$/u.test(id)) {
-    throw fail('Invalid YouTrack issue ID.', 'invalid_params')
-  }
+  projectKey(id)
   const { settings } = await requireConnection()
   const workspaceId = await activeWorkspaceId(target)
   return orca.host.call('agent.launchChat', {
@@ -483,6 +571,8 @@ export default function activate(api) {
   })
   orca.panels.handle('youtrack.issues', issues)
   orca.panels.handle('youtrack.issue', issue)
+  orca.panels.handle('youtrack.epics', epics)
+  orca.panels.handle('youtrack.moveToEpic', moveToEpic)
   orca.panels.handle('youtrack.updateField', updateField)
   orca.panels.handle('youtrack.delete', deleteIssue)
   orca.panels.handle('youtrack.start', start)

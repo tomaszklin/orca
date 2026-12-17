@@ -5,7 +5,6 @@ import {
   Button,
   Callout,
   Box,
-  Collapsible,
   EmptyState,
   IconButton,
   Input,
@@ -15,7 +14,6 @@ import {
   read,
   Row,
   Select,
-  Separator,
   set,
   Skeleton,
   Slider,
@@ -36,7 +34,7 @@ import {
   draftToken,
   draftUrl,
   filterText,
-  groupByEpic,
+  filterIssues,
   load,
   loading,
   notice,
@@ -59,7 +57,9 @@ import {
 } from './state'
 import { IssueMeta, IssueTitle } from './issue-meta'
 import { appearanceOpen, CardAppearance } from './card-appearance'
-import { IssueRows, openIssue } from './issue-list'
+import { IssueTree, openIssue } from './issue-list'
+import { OrderToggle, reordering } from './order'
+import { ChangeEpic, editingEpic, EpicPicker } from './epic-picker'
 
 export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(on('workspace.changed', ({ context }) => set(workspace, context)))
@@ -175,6 +175,7 @@ function QueryBar() {
             onPress={() => set(filterText, '')}
           />
         ) : null}
+        <OrderToggle />
         <IconButton
           icon="settings"
           label="Card appearance"
@@ -196,6 +197,7 @@ function Detail({ issue }: { issue: Issue }) {
   const editor =
     full && full !== 'loading' && !('error' in full) && full.id === issue.id ? full : undefined
   const confirming = editor?.deleteId && read(confirmDelete) === issue.id
+  const moving = editor && editingEpic(editor)
   const target = read(workspace)
   const said = read(notice)
   return (
@@ -221,8 +223,10 @@ function Detail({ issue }: { issue: Issue }) {
       </Box>
       <Box key={issue.id} grow minHeight={0} scroll="y">
         <Stack gap="sm">
-          <IssueMeta issue={editor ?? issue} editor={editor} />
-          {confirming && editor ? (
+          {!moving ? <IssueMeta issue={editor ?? issue} editor={editor} /> : null}
+          {moving ? (
+            <EpicPicker />
+          ) : confirming && editor ? (
             <Callout tone="danger" title={`Delete ${issue.id} from YouTrack?`}>
               <Stack gap="xs">
                 <Text>{editor.summary}</Text>
@@ -261,6 +265,7 @@ function Detail({ issue }: { issue: Issue }) {
               >
                 Open in browser
               </Button>
+              {editor ? <ChangeEpic issue={editor} /> : null}
               {editor?.deleteId ? (
                 <Button
                   variant="ghost"
@@ -274,11 +279,13 @@ function Detail({ issue }: { issue: Issue }) {
               ) : null}
             </Row>
           )}
-          <Text size="xs" muted>
-            {target
-              ? `New chat in ${target.displayName} · /resolve-youtrack ${issue.id}`
-              : 'Open a workspace: the agent starts there.'}
-          </Text>
+          {!moving && !confirming ? (
+            <Text size="xs" muted>
+              {target
+                ? `New chat in ${target.displayName} · /resolve-youtrack ${issue.id}`
+                : 'Open a workspace: the agent starts there.'}
+            </Text>
+          ) : null}
           {said ? <Callout tone={said.tone}>{said.text}</Callout> : null}
           {full === 'loading' || full === null ? (
             <Skeleton shape="text" lines={3} label="Reading the issue" />
@@ -316,7 +323,7 @@ function Issues() {
     return <Skeleton shape="text" lines={6} label="Reading issues" />
   }
   const filter = read(filterText).trim()
-  const groups = groupByEpic(current.issues, filter)
+  const matches = filterIssues(current.issues, filter)
   return (
     <Stack gap="sm">
       {current.reviewError ? (
@@ -324,7 +331,7 @@ function Issues() {
           {current.reviewError}
         </Callout>
       ) : null}
-      {filter && !groups.length ? (
+      {filter && !matches.length ? (
         <Text muted size="xs">
           No matches in loaded issues.
         </Text>
@@ -332,14 +339,7 @@ function Issues() {
         <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
       ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}
-      {groups.map((group) => (
-        <Stack key={filter ? `filtered-${group.id}` : group.id} gap="xs">
-          <Separator />
-          <Collapsible title={`${group.title} (${group.issues.length})`} defaultOpen>
-            <IssueRows issues={group.issues} />
-          </Collapsible>
-        </Stack>
-      ))}
+      <IssueTree matches={matches} current={current} />
       {current.nextSkip !== null ? (
         <Row>
           <Button size="xs" variant="ghost" disabled={read(loading)} onPress={() => load(true)}>
@@ -357,7 +357,12 @@ export default function Panel() {
     return <ConnectForm state={state} />
   }
   const picked = read(selected)
-  const issue = state.error ? null : read(page)?.issues.find((i) => i.id === picked)
+  const current = read(page)
+  const issue =
+    state.error || !current
+      ? null
+      : (current.issues.find((i) => i.id === picked) ??
+        current.ancestors.find((i) => i.id === picked))
   return (
     <Box height="100%" minHeight={0} gap={supportsResize ? 'none' : 'sm'}>
       <Box grow minHeight={0} scroll="y">
@@ -378,7 +383,7 @@ export default function Panel() {
           </Link>
         </Stack>
       </Box>
-      {issue && !supportsResize ? (
+      {issue && !read(reordering) && !supportsResize ? (
         <Slider
           label="Issue details height"
           labelHidden
@@ -388,7 +393,7 @@ export default function Panel() {
           onChange={(value) => set(detailHeight, value)}
         />
       ) : null}
-      {issue ? <Detail issue={issue} /> : null}
+      {issue && !read(reordering) ? <Detail issue={issue} /> : null}
     </Box>
   )
 }

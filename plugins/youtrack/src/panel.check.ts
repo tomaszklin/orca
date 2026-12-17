@@ -27,6 +27,10 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
   url: `https://example.youtrack.cloud/issue/${id}`
 })
 const page = {
+  ancestors: [
+    { ...issue('DEMO-1', 'Player', 'Open', null), type: 'Epic' },
+    { ...issue('DEMO-2', 'Tutorial', 'Open', null), type: 'Epic' }
+  ],
   issues: [
     {
       ...issue('DEMO-12', 'Dash ability with a cooldown', 'In Progress', 'Demo User'),
