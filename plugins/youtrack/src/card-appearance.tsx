@@ -3,6 +3,7 @@ import { page, type Issue } from './state'
 
 export const appearanceOpen = atom(false)
 export const showEpicId = atom('youtrack.showEpicId', true, { persist: 'plugin' })
+const showEpicColorBar = atom('youtrack.showEpicColorBar', true, { persist: 'plugin' })
 const scheme = atom('youtrack.colorScheme', 'priority', { persist: 'plugin' })
 const defaults: Record<string, boolean> = {
   state: true,
@@ -19,7 +20,11 @@ export function isVisible(key: string) {
 
 export function cardBar(issue: Issue) {
   const key = read(scheme)
-  if (!supportsBarColor || key === 'none') {
+  if (
+    !supportsBarColor ||
+    key === 'none' ||
+    (issue.type?.toLowerCase() === 'epic' && !read(showEpicColorBar))
+  ) {
     return {}
   }
   const color =
@@ -73,6 +78,11 @@ export function CardAppearance() {
         label="Show epic ID"
         checked={read(showEpicId)}
         onChange={(checked) => set(showEpicId, checked)}
+      />
+      <Checkbox
+        label="Show epic color bar"
+        checked={read(showEpicColorBar)}
+        onChange={(checked) => set(showEpicColorBar, checked)}
       />
       <Text size="xs" muted>
         Fields below summary
