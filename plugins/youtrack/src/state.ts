@@ -219,7 +219,14 @@ export function search(text: string): void {
 
 let detailRequest = 0
 
-export function select(id: string, onLoaded?: (issue: IssueDetail) => void): void {
+export function syncDetail(issue: IssueDetail) {
+  if (read(selected) === issue.id) {
+    detailRequest++
+    set(detail, issue)
+  }
+}
+
+export function select(id: string): void {
   const request = ++detailRequest
   set(confirmDelete, null)
   set(selected, id)
@@ -230,7 +237,6 @@ export function select(id: string, onLoaded?: (issue: IssueDetail) => void): voi
     .then((next) => {
       if (request === detailRequest && read(selected) === id) {
         set(detail, next)
-        onLoaded?.(next)
       }
     })
     .catch(

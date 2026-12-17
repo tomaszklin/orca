@@ -58,6 +58,7 @@ import {
 import { IssueMeta, IssueTitle } from './issue-meta'
 import { appearanceOpen, CardAppearance } from './card-appearance'
 import { IssueTree, openIssue } from './issue-list'
+import { TransferNotice } from './issue-transfer'
 import { ChangeEpic, editingEpic, EpicPicker } from './epic-picker'
 
 export function setup(ctx: PanelContext) {
@@ -381,6 +382,7 @@ export default function Panel() {
           </Link>
         </Stack>
       </Box>
+      <TransferNotice />
       {issue && !supportsResize ? (
         <Slider
           label="Issue details height"

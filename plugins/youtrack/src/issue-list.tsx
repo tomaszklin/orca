@@ -25,7 +25,7 @@ import {
 import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
 import { cardBar, showEpicId } from './card-appearance'
 import { ordered, move } from './order'
-import { previewTransfer } from './epic-picker'
+import { transferIssue } from './issue-transfer'
 
 const supportsReorder = ui.has('Stack', 'onReorder')
 const supportsTransfer = ui.has('Stack', 'onTransfer')
@@ -124,7 +124,7 @@ function Rows({
             const epic = nodes.get(target)?.issue
             if (epic) {
               const key = `${read(status)?.url}/${target}`
-              previewTransfer(id, epic, () =>
+              void transferIssue(id, epic, () =>
                 update(hidden, (keys) => keys.filter((entry) => entry !== key))
               )
             }
