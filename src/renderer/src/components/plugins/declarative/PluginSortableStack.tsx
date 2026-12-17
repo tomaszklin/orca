@@ -8,6 +8,9 @@ import { useTranslate } from '@/i18n/use-translate'
 
 type Move = (from: number, to: number) => void
 
+// Share one grip gutter across all nested levels. The plugin indents its own row content.
+const gutter = 'min-w-0 ps-4 [[data-sortable-branch]_&]:-ms-4'
+
 function SortableBranch({
   id,
   count,
@@ -42,31 +45,37 @@ function SortableBranch({
         transition
       }}
       data-dragging={isDragging}
-      className="relative min-w-0 ps-4 data-[dragging=true]:z-20 data-[dragging=true]:rounded-md data-[dragging=true]:bg-background data-[dragging=true]:shadow-floating"
+      data-sortable-branch=""
+      className={`${gutter} relative data-[dragging=true]:z-20 data-[dragging=true]:rounded-md data-[dragging=true]:bg-background data-[dragging=true]:shadow-floating`}
     >
-      <Button
-        ref={setActivatorNodeRef}
-        type="button"
-        variant="ghost-muted-inset"
-        size="icon-xs"
-        className="absolute start-0 top-1 h-7 w-4 cursor-grab touch-none active:cursor-grabbing"
-        {...attributes}
-        {...listeners}
-        aria-label={hint}
-        aria-keyshortcuts="ArrowUp ArrowDown"
-        onKeyDown={(event) => {
-          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
-            return
-          }
-          event.preventDefault()
-          const to = index + (event.key === 'ArrowUp' ? -1 : 1)
-          if (to >= 0 && to < count) {
-            onMove(index, to)
-          }
-        }}
+      <span
+        data-dragging={isDragging}
+        className="absolute start-0 top-1 opacity-0 has-[:focus-visible]:opacity-100 data-[dragging=true]:opacity-100 [@media(hover:none)]:opacity-100 [[data-sortable-branch]:hover:not(:has([data-sortable-branch]:hover))>&]:opacity-100"
       >
-        <GripVertical className="size-3.5" />
-      </Button>
+        <Button
+          ref={setActivatorNodeRef}
+          type="button"
+          variant="ghost-muted-inset"
+          size="icon-xs"
+          className="h-7 w-4 cursor-grab touch-none active:cursor-grabbing"
+          {...attributes}
+          {...listeners}
+          aria-label={hint}
+          aria-keyshortcuts="ArrowUp ArrowDown"
+          onKeyDown={(event) => {
+            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+              return
+            }
+            event.preventDefault()
+            const to = index + (event.key === 'ArrowUp' ? -1 : 1)
+            if (to >= 0 && to < count) {
+              onMove(index, to)
+            }
+          }}
+        >
+          <GripVertical className="size-3.5" />
+        </Button>
+      </span>
       {children}
     </div>
   )
@@ -78,7 +87,11 @@ export function PluginSortableStack({ children, onMove }: { children: ReactNode[
     isValidElement(child) && child.key !== null ? `key:${child.key}` : `#${index}`
   )
   if (ids.length < 2) {
-    return <div className="min-w-0 ps-4">{children}</div>
+    return (
+      <div data-sortable-branch="" className={gutter}>
+        {children}
+      </div>
+    )
   }
   return (
     <DndContext

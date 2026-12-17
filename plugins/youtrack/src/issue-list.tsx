@@ -36,8 +36,8 @@ export function openIssue(issue: Issue): void {
     .catch((error) => set(openError, `Could not open ${issue.id}: ${message(error)}`))
 }
 
-type Branch = { id: string; issue: Issue; children: Map<string, Branch> }
-const collapsed = atom<string[]>('youtrack.collapsedIssues', [], { persist: 'plugin' })
+type Branch = { id: string; issue: Issue | null; children: Map<string, Branch> }
+const collapsed = atom<string[]>([])
 const filteredCollapse = atom<string[]>([])
 
 function branches(matches: Issue[], current: Page) {
@@ -45,12 +45,13 @@ function branches(matches: Issue[], current: Page) {
     [...current.ancestors, ...current.issues].map((issue) => [issue.id, issue])
   )
   const roots = new Map<string, Branch>()
+  const ungrouped: Branch = { id: 'without-epic', issue: null, children: new Map() }
   for (const issue of matches) {
     const path = [...issue.parents, issue]
     if (issue.epic && issue.epic.id !== issue.id) {
       path.unshift(issue.epic)
     }
-    let siblings = roots
+    let siblings = issue.epic || issue.type?.toLowerCase() === 'epic' ? roots : ungrouped.children
     for (const ref of path) {
       const row = available.get(ref.id)
       if (!row) {
@@ -63,6 +64,9 @@ function branches(matches: Issue[], current: Page) {
       }
       siblings = branch.children
     }
+  }
+  if (ungrouped.children.size) {
+    roots.set(ungrouped.id, ungrouped)
   }
   return roots
 }
@@ -115,26 +119,36 @@ function Rows({
       {rows.map(({ id, issue, children }) => {
         const key = `${read(status)?.url}/${id}`
         const closed = read(hidden).includes(key)
+        const toggle = () =>
+          update(hidden, (keys) =>
+            keys.includes(key) ? keys.filter((entry) => entry !== key) : [...keys, key]
+          )
         return (
           <Box key={id} gap="none">
             <Row gap="none">
-              <Box width={supportsReorder ? 24 : 24 + depth * 14} shrink={false} align="end">
+              <Box width={24 + depth * 16} shrink={false} align="end">
                 {children.size ? (
                   <IconButton
                     icon={closed ? 'next' : 'expand'}
-                    label={`${closed ? 'Expand' : 'Collapse'} ${id} (${children.size})`}
+                    label={`${closed ? 'Expand' : 'Collapse'} ${issue?.id ?? 'Without Epic'} (${children.size})`}
                     size="xs"
                     variant="ghost"
-                    onPress={() =>
-                      update(hidden, (keys) =>
-                        keys.includes(key) ? keys.filter((entry) => entry !== key) : [...keys, key]
-                      )
-                    }
+                    onPress={toggle}
                   />
                 ) : null}
               </Box>
               <Box grow width={0}>
-                <IssueRow i={issue} />
+                {issue ? (
+                  <IssueRow i={issue} />
+                ) : (
+                  <List label="Without Epic">
+                    <ListItem
+                      title="Without Epic"
+                      {...(supportsEmphasis ? { emphasized: true } : {})}
+                      onPress={toggle}
+                    />
+                  </List>
+                )}
               </Box>
             </Row>
             {!closed && children.size ? (

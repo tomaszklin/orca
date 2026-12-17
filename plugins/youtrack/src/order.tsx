@@ -8,7 +8,9 @@ function scope(parent: string) {
 }
 
 export function ordered<T extends { id: string }>(parent: string, rows: T[]): T[] {
-  const saved = read(orders)[scope(parent)]
+  const saved =
+    read(orders)[scope(parent)] ??
+    (parent === 'without-epic' ? read(orders)[scope('roots')] : undefined)
   if (!saved) {
     return rows
   }
