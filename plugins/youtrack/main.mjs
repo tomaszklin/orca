@@ -5,9 +5,10 @@ const PAGE = 50
 const TIMEOUT_MS = 30_000
 const DESCRIPTION_MAX = 20_000
 const BASE_FIELDS = 'idReadable,summary,updated,resolved'
-const FIELD_VALUE = '$type,name,value(name,fullName,login,isResolved,color(background,foreground))'
+const FIELD_COLOR = 'color(id,background,foreground)'
+const FIELD_VALUE = `$type,name,value(name,fullName,login,isResolved,${FIELD_COLOR})`
 const ISSUE_FIELDS = `${BASE_FIELDS},customFields(${FIELD_VALUE})`
-const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived,color(background,foreground)))))`
+const DETAIL_FIELDS = `${BASE_FIELDS},id,project(shortName),description,customFields(${FIELD_VALUE},id,possibleEvents(id,presentation),projectCustomField(bundle(values(id,name,archived,${FIELD_COLOR}))))`
 const LIST_FIELDS = `${ISSUE_FIELDS},${parentFields(5)}`
 
 let orca
@@ -123,6 +124,10 @@ function isReviewer(issue, login) {
 
 function fieldColor(value) {
   const color = value?.color
+  // YouTrack's unassigned style still returns a white background and dark text.
+  if (color?.id === '0' || color?.id === 0) {
+    return null
+  }
   for (const candidate of [color?.background, color?.foreground]) {
     if (typeof candidate === 'string' && /^#?[a-f0-9]{3}$/i.test(candidate)) {
       return `#${candidate.slice(-3).replace(/./g, '$&$&')}`
