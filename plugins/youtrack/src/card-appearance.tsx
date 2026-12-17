@@ -2,6 +2,7 @@ import { atom, Box, Checkbox, read, Row, Select, set, Text, ui, update } from 'o
 import { page, type Issue } from './state'
 
 export const appearanceOpen = atom(false)
+export const showEpicId = atom('youtrack.showEpicId', true, { persist: 'plugin' })
 const scheme = atom('youtrack.colorScheme', 'priority', { persist: 'plugin' })
 const defaults: Record<string, boolean> = {
   state: true,
@@ -68,6 +69,11 @@ export function CardAppearance() {
           />
         </Box>
       </Row>
+      <Checkbox
+        label="Show epic ID"
+        checked={read(showEpicId)}
+        onChange={(checked) => set(showEpicId, checked)}
+      />
       <Text size="xs" muted>
         Fields below summary
       </Text>

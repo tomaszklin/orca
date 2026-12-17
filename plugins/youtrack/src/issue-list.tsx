@@ -23,7 +23,7 @@ import {
   type Page
 } from './state'
 import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
-import { cardBar } from './card-appearance'
+import { cardBar, showEpicId } from './card-appearance'
 import { ordered, move } from './order'
 
 const supportsReorder = ui.has('Stack', 'onReorder')
@@ -76,23 +76,24 @@ function branches(matches: Issue[], current: Page) {
 function IssueRow({ i }: { i: Issue }) {
   const picked = read(selected)
   const epic = i.type?.toLowerCase() === 'epic'
+  const showId = !epic || read(showEpicId)
   return (
     <List label={i.id}>
       <ListItem
         {...cardBar(i)}
         {...(epic && supportsEmphasis ? { emphasized: true } : {})}
-        {...(supportsBadgePress
+        title={supportsBadgePress || !showId ? i.summary.slice(0, 1024) : undefined}
+        {...(supportsBadgePress && showId
           ? {
               badge: i.id,
               labelStyle: issueLabelStyle(i),
-              onBadgePress: () => openIssue(i),
-              title: i.summary.slice(0, 1024)
+              onBadgePress: () => openIssue(i)
             }
           : {})}
         current={i.id === picked}
         onPress={() => select(i.id)}
       >
-        {!supportsBadgePress ? <IssueTitle issue={i} /> : null}
+        {!supportsBadgePress && showId ? <IssueTitle issue={i} /> : null}
         {!epic ? <IssueMeta issue={i} card /> : null}
       </ListItem>
     </List>
