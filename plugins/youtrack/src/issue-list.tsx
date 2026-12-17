@@ -6,7 +6,6 @@ import {
   ListItem,
   Row,
   Stack,
-  Text,
   read,
   set,
   shell,
@@ -25,8 +24,10 @@ import {
 } from './state'
 import { IssueMeta, IssueTitle, issueLabelStyle } from './issue-meta'
 import { cardBar } from './card-appearance'
-import { ordered, OrderRow, reordering } from './order'
+import { ordered, move } from './order'
 
+const supportsReorder = ui.has('Stack', 'onReorder')
+const supportsEmphasis = ui.has('ListItem', 'emphasized')
 const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
 export function openIssue(issue: Issue): void {
   set(openError, null)
@@ -68,10 +69,12 @@ function branches(matches: Issue[], current: Page) {
 
 function IssueRow({ i }: { i: Issue }) {
   const picked = read(selected)
+  const epic = i.type?.toLowerCase() === 'epic'
   return (
     <List label={i.id}>
       <ListItem
         {...cardBar(i)}
+        {...(epic && supportsEmphasis ? { emphasized: true } : {})}
         {...(supportsBadgePress
           ? {
               badge: i.id,
@@ -84,7 +87,7 @@ function IssueRow({ i }: { i: Issue }) {
         onPress={() => select(i.id)}
       >
         {!supportsBadgePress ? <IssueTitle issue={i} /> : null}
-        <IssueMeta issue={i} card />
+        {!epic ? <IssueMeta issue={i} card /> : null}
       </ListItem>
     </List>
   )
@@ -101,17 +104,21 @@ function Rows({
 }) {
   const rows = ordered(parent, Array.from(nodes.values()))
   const ids = rows.map((row) => row.id)
-  const editing = read(reordering)
   const hidden = read(filterText).trim() ? filteredCollapse : collapsed
   return (
-    <Box gap="none">
-      {rows.map(({ id, issue, children }, index) => {
+    <Stack
+      gap="none"
+      {...(supportsReorder
+        ? { onReorder: (from: number, to: number) => move(parent, ids, from, to) }
+        : {})}
+    >
+      {rows.map(({ id, issue, children }) => {
         const key = `${read(status)?.url}/${id}`
         const closed = read(hidden).includes(key)
         return (
           <Box key={id} gap="none">
             <Row gap="none">
-              <Box width={24 + depth * 14} shrink={false} align="end">
+              <Box width={supportsReorder ? 24 : 24 + depth * 14} shrink={false} align="end">
                 {children.size ? (
                   <IconButton
                     icon={closed ? 'next' : 'expand'}
@@ -127,11 +134,7 @@ function Rows({
                 ) : null}
               </Box>
               <Box grow width={0}>
-                {editing ? (
-                  <OrderRow parent={parent} ids={ids} index={index} title={issue.summary} />
-                ) : (
-                  <IssueRow i={issue} />
-                )}
+                <IssueRow i={issue} />
               </Box>
             </Row>
             {!closed && children.size ? (
@@ -140,19 +143,10 @@ function Rows({
           </Box>
         )
       })}
-    </Box>
+    </Stack>
   )
 }
 
 export function IssueTree({ matches, current }: { matches: Issue[]; current: Page }) {
-  return (
-    <Stack gap="xs">
-      {read(reordering) ? (
-        <Text size="xs" muted>
-          Order in Orca only. Use the arrows, then select {'\u2713'}.
-        </Text>
-      ) : null}
-      <Rows nodes={branches(matches, current)} parent="roots" depth={0} />
-    </Stack>
-  )
+  return <Rows nodes={branches(matches, current)} parent="roots" depth={0} />
 }

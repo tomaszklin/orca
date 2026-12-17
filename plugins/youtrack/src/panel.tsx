@@ -58,7 +58,6 @@ import {
 import { IssueMeta, IssueTitle } from './issue-meta'
 import { appearanceOpen, CardAppearance } from './card-appearance'
 import { IssueTree, openIssue } from './issue-list'
-import { OrderToggle, reordering } from './order'
 import { ChangeEpic, editingEpic, EpicPicker } from './epic-picker'
 
 export function setup(ctx: PanelContext) {
@@ -175,7 +174,6 @@ function QueryBar() {
             onPress={() => set(filterText, '')}
           />
         ) : null}
-        <OrderToggle />
         <IconButton
           icon="settings"
           label="Card appearance"
@@ -383,7 +381,7 @@ export default function Panel() {
           </Link>
         </Stack>
       </Box>
-      {issue && !read(reordering) && !supportsResize ? (
+      {issue && !supportsResize ? (
         <Slider
           label="Issue details height"
           labelHidden
@@ -393,7 +391,7 @@ export default function Panel() {
           onChange={(value) => set(detailHeight, value)}
         />
       ) : null}
-      {issue && !read(reordering) ? <Detail issue={issue} /> : null}
+      {issue ? <Detail issue={issue} /> : null}
     </Box>
   )
 }

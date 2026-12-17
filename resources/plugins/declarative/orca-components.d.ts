@@ -77,7 +77,12 @@ declare module 'orca' {
 
   /** Unset `align`: fields, tables and cards fill the width, buttons keep their own; `stretch`
    *  stretches buttons too. */
-  export type StackProps = WithChildren & { gap?: Gap; align?: Align }
+  export type StackProps = WithChildren & {
+    gap?: Gap
+    align?: Align
+    /** Drag keyed children within this stack. Both indices are zero-based. */
+    onReorder?: (from: number, to: number) => void
+  }
   export type RowProps = WithChildren & {
     gap?: Gap
     align?: Align
@@ -136,6 +141,7 @@ declare module 'orca' {
     badge?: string
     labelStyle?: BadgeProps['labelStyle']
     onBadgePress?: Press
+    emphasized?: boolean
     title?: string
     description?: string
     icon?: IconName

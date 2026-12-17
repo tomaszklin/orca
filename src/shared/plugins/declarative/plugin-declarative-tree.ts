@@ -222,6 +222,9 @@ export function parsePluginDeclarativeTree(raw: unknown): PluginDeclarativeTreeR
         fail(path, 'props must be an object with few fields')
       }
       const props = readProps(type, rawProps, warn)
+      if (inPressable && type === 'Stack' && props?.onReorder !== undefined) {
+        fail(path, 'a ListItem with onPress cannot contain a reorderable Stack')
+      }
       if (!props) {
         out.push({ type: 'Unsupported', ...keyField, props: { name: type }, children: [] })
         bytes += NODE_OVERHEAD_BYTES + type.length

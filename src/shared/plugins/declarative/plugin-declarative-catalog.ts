@@ -39,16 +39,14 @@ export const PLUGIN_DECLARATIVE_ICONS = PLUGIN_PANEL_ICONS
 export type PluginDeclarativeIconName = (typeof PLUGIN_DECLARATIVE_ICONS)[number]
 export const PLUGIN_DECLARATIVE_ICON_SET: ReadonlySet<string> = new Set(PLUGIN_DECLARATIVE_ICONS)
 
-const stackProps = lazyZodSchema(() => z.object({ gap, align }).strict())
+const stackProps = lazyZodSchema(() => z.strictObject({ gap, align, onReorder: callback }))
 const rowProps = lazyZodSchema(() =>
-  z
-    .object({
-      gap,
-      align,
-      justify: z.enum(['start', 'center', 'end', 'between']).optional(),
-      wrap: flag
-    })
-    .strict()
+  z.strictObject({
+    gap,
+    align,
+    justify: z.enum(['start', 'center', 'end', 'between']).optional(),
+    wrap: flag
+  })
 )
 const textProps = lazyZodSchema(() =>
   z
@@ -118,6 +116,7 @@ const listItemProps = lazyZodSchema(() =>
     badge: label.optional(),
     labelStyle: z.enum(['neutral', 'violet']).optional(),
     onBadgePress: callback,
+    emphasized: flag,
     title: label.optional(),
     description: label.optional(),
     icon: icon.optional(),

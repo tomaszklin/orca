@@ -412,7 +412,7 @@ var PLUGIN_DECLARATIVE_MESSAGES = {
 };
 var PLUGIN_DECLARATIVE_CATALOG_VERSION = 4;
 var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
-  Stack: ["gap", "align"],
+  Stack: ["gap", "align", "onReorder"],
   Row: ["gap", "align", "justify", "wrap"],
   Text: ["dotColor", "tone", "muted", "size", "weight", "truncate"],
   Heading: ["level"],
@@ -439,6 +439,7 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     "badge",
     "labelStyle",
     "onBadgePress",
+    "emphasized",
     "title",
     "description",
     "icon",

@@ -48,13 +48,19 @@ export function PluginDeclarativeListItem({
               disabled={props.disabled}
               aria-current={props.current || undefined}
               onClick={onPress}
-              className="truncate text-left text-sm font-medium text-foreground outline-none after:absolute after:inset-0 after:cursor-pointer after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 disabled:after:cursor-not-allowed"
+              data-emphasized={props.emphasized}
+              className="truncate text-left text-sm font-medium text-foreground outline-none after:absolute after:inset-0 after:cursor-pointer after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50 disabled:after:cursor-not-allowed data-[emphasized=true]:text-base data-[emphasized=true]:font-semibold"
             >
               {props.title}
             </button>
           </span>
         ) : props.title ? (
-          <span className="truncate text-sm text-foreground">{props.title}</span>
+          <span
+            data-emphasized={props.emphasized}
+            className="truncate text-sm text-foreground data-[emphasized=true]:text-base data-[emphasized=true]:font-semibold"
+          >
+            {props.title}
+          </span>
         ) : null}
         {props.description ? (
           <span className="truncate text-xs text-muted-foreground">{props.description}</span>
