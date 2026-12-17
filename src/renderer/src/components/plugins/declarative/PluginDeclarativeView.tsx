@@ -252,6 +252,7 @@ function PluginDeclarativeNodeView({
               type="button"
               variant={node.props.variant ? buttonVariant(node.props) : 'ghost'}
               size={ICON_BUTTON_SIZE[node.props.size ?? 'sm']}
+              className="max-w-full"
               disabled={node.props.disabled}
               aria-label={node.props.label}
               ref={trackPress(node.props.onPress)}

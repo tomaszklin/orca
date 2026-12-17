@@ -29,6 +29,8 @@ import { ordered, move } from './order'
 const supportsReorder = ui.has('Stack', 'onReorder')
 const supportsEmphasis = ui.has('ListItem', 'emphasized')
 const supportsBadgePress = ui.has('ListItem', 'onBadgePress')
+const toggleWidth = 16
+const levelIndent = 8
 export function openIssue(issue: Issue): void {
   set(openError, null)
   void shell
@@ -126,15 +128,17 @@ function Rows({
         return (
           <Box key={id} gap="none">
             <Row gap="none">
-              <Box width={24 + depth * 16} shrink={false} align="end">
+              <Box width={toggleWidth + depth * levelIndent} shrink={false} align="end">
                 {children.size ? (
-                  <IconButton
-                    icon={closed ? 'next' : 'expand'}
-                    label={`${closed ? 'Expand' : 'Collapse'} ${issue?.id ?? 'Without Epic'} (${children.size})`}
-                    size="xs"
-                    variant="ghost"
-                    onPress={toggle}
-                  />
+                  <Box width={toggleWidth}>
+                    <IconButton
+                      icon={closed ? 'next' : 'expand'}
+                      label={`${closed ? 'Expand' : 'Collapse'} ${issue?.id ?? 'Without Epic'} (${children.size})`}
+                      size="xs"
+                      variant="ghost"
+                      onPress={toggle}
+                    />
+                  </Box>
                 ) : null}
               </Box>
               <Box grow width={0}>
