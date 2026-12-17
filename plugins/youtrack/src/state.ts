@@ -1,5 +1,6 @@
 // The YouTrack panel's state and its requests to the worker (main.mjs).
 import { atom, plugin, read, set } from 'orca'
+import { migrateQuery, PRESETS } from './queries'
 
 export type Status = {
   connected: boolean
@@ -89,17 +90,7 @@ declare module 'orca' {
   }
 }
 
-export const PRESETS = [
-  { value: 'for: me', label: 'Assigned to me' },
-  {
-    value:
-      'for: me State: Open, Reopen, {In Progress}, {On Hold} or Reviewer: me State: {To Verify}',
-    label: 'To do for me'
-  },
-  { value: 'reported by: me #Unresolved', label: 'Reported by me' },
-  { value: '#Unresolved', label: 'All unresolved' },
-  { value: 'for: me #Resolved', label: 'Done by me' }
-]
+export { PRESETS }
 export const CUSTOM = 'custom'
 
 export const status = atom<Status | null>(null)
@@ -109,9 +100,8 @@ export const draftToken = atom('')
 export const connecting = atom(false)
 export const query = atom('youtrack.query', PRESETS[0].value, {
   persist: 'plugin',
-  version: 2,
-  migrate: (stored) =>
-    typeof stored === 'string' && stored !== 'for: me #Unresolved' ? stored : PRESETS[0].value
+  version: 3,
+  migrate: migrateQuery
 })
 export const draftQuery = atom<string | null>(null)
 export const filterText = atom('')
