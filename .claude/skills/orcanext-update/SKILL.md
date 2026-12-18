@@ -5,7 +5,7 @@ description: Update OrcaNext (the user's own Orca, branch orcanext of their fork
 
 # Update OrcaNext from upstream
 
-Repo `D:\Projects\OrcaNext`, branch `orcanext`. Remotes: `upstream` = stablyai/orca (fetches only `main`; release tags are fetched one by one), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
+Repo `D:\Projects\OrcaNext` on the office computer and `E:\Projects\OrcaNext` at home ("Dom", since 2026-12-18; read "Dom" at the end first), branch `orcanext`. The paths below are the office ones; at home use `E:` instead of `D:`. Remotes: `upstream` = stablyai/orca (fetches only `main`; release tags are fetched one by one), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
 The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself.
 The user installs a new build themselves: Orca's update card ("Update Available") offers every published build, and its restart swaps the install. Never restart Orca yourself unless the user asks: it kills every agent session, this one included.
 
@@ -81,3 +81,13 @@ Without `-Now` the script is the old unattended path (waits until no agent has w
 ## Rollback (new build broken)
 
 With Orca closed: `Remove-Item "$env:LOCALAPPDATA\Programs\orca" -Recurse -Force; Rename-Item "$env:LOCALAPPDATA\Programs\orca.prev" orca`, then start Orca. `git reset --keep orcanext-before-update` undoes an unpushed merge.
+
+## Dom (the home computer)
+
+Set up 2026-12-18. Checkout `E:\Projects\OrcaNext`, build worktrees `E:\Projects\OrcaNext-build` and `-build2`, same remotes as in the office.
+
+- Tools: the global Node there is 26 and its corepack `pnpm` is broken. Use the Node 24 and pnpm 12.18 kept by the phone project: `export PATH="/e/Projects/Orca/.voice-tools/node-v24.22.0-win-x64:/e/Projects/Orca/.voice-tools/pnpm:$HOME/.cargo/bin:$PATH"` (`$HOME`, not `$USERPROFILE`: its `C:` breaks a Git Bash PATH). Rust is rustup's stable toolchain (installed 2026-12-18); Visual Studio 2026 Community is installed.
+- No company plugins at home (YouTrack, Perforce, Next Episode), the user's decision of 2026-12-18: always publish with `-Plugins ''`.
+- Changes pushed from the office: `git fetch --no-tags origin`, fast-forward `orcanext`, then build its HEAD in the build worktree and publish (steps 3 and 5). No upstream merge is needed for that.
+- `E:\Projects\Orca` (branch `voice`, the phone app) shares the pnpm store. A `pnpm install` here while its `voice/build-apk.ps1` runs can break that build: check for a running gradle or build-apk process first.
+- The home Orca must never go back to an older Orca release than the one it runs: its databases migrate forward only. On 2026-12-18 it ran official 1.4.313, so OrcaNext first took v1.4.314.
