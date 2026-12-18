@@ -203,6 +203,7 @@ export const PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     'shrink',
     'width',
     'height',
+    'resizeTop',
     'minWidth',
     'minHeight',
     'maxWidth',

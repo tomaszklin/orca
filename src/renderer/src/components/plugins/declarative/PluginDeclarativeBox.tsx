@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import type { PluginDeclarativeProps } from '../../../../../shared/plugins/declarative/plugin-declarative-catalog'
 
 type BoxProps = PluginDeclarativeProps<'Box'>
@@ -29,6 +30,27 @@ export function PluginDeclarativeBox({
   props: BoxProps
   children: React.ReactNode
 }): React.JSX.Element {
+  if (props.resizeTop && typeof props.height === 'string') {
+    return (
+      <ResizableBox
+        props={props}
+        label={props.resizeTop}
+        initial={clampHeight(Number.parseFloat(props.height))}
+      >
+        {children}
+      </ResizableBox>
+    )
+  }
+  return <BoxSurface props={props}>{children}</BoxSurface>
+}
+
+function BoxSurface({
+  props,
+  children
+}: {
+  props: BoxProps
+  children: React.ReactNode
+}): React.JSX.Element {
   const layout = props.columns ? 'grid' : (props.direction ?? 'column')
   return (
     <div
@@ -54,5 +76,72 @@ export function PluginDeclarativeBox({
     >
       {children}
     </div>
+  )
+}
+
+function clampHeight(height: number): number {
+  return Math.min(80, Math.max(15, Math.round(height)))
+}
+
+function ResizableBox({
+  props,
+  label,
+  initial,
+  children
+}: {
+  props: BoxProps
+  label: string
+  initial: number
+  children: React.ReactNode
+}): React.JSX.Element {
+  const [height, setHeight] = useState(initial)
+  const drag = useRef<{ y: number; height: number; total: number } | null>(null)
+  const resize = (next: number) => setHeight(clampHeight(next))
+  return (
+    <>
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-label={label}
+        aria-orientation="horizontal"
+        aria-valuemin={15}
+        aria-valuemax={80}
+        aria-valuenow={height}
+        className="group flex h-3 shrink-0 cursor-row-resize touch-none select-none items-center justify-center rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0) {
+            return
+          }
+          const handle = event.currentTarget
+          const total = handle.parentElement?.clientHeight
+          if (!total) {
+            return
+          }
+          handle.setPointerCapture(event.pointerId)
+          drag.current = { y: event.clientY, height, total }
+        }}
+        onPointerMove={(event) => {
+          const start = drag.current
+          if (!start || !event.currentTarget.hasPointerCapture(event.pointerId)) {
+            return
+          }
+          resize(start.height + ((start.y - event.clientY) * 100) / start.total)
+        }}
+        onLostPointerCapture={() => {
+          drag.current = null
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') {
+            return
+          }
+          event.preventDefault()
+          resize(height + (event.key === 'ArrowUp' ? 2 : -2))
+        }}
+        onDoubleClick={() => setHeight(initial)}
+      >
+        <span className="h-1 w-10 rounded-full bg-muted-foreground/40 group-hover:bg-muted-foreground group-active:bg-foreground" />
+      </div>
+      <BoxSurface props={{ ...props, height: `${height}%` }}>{children}</BoxSurface>
+    </>
   )
 }

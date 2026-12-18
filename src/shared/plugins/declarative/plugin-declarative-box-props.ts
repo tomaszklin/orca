@@ -5,6 +5,7 @@ import {
   component,
   flag,
   gap,
+  requiredLabel,
   PLUGIN_DECLARATIVE_TONES
 } from './plugin-declarative-prop-schemas'
 
@@ -41,6 +42,7 @@ const boxProps = lazyZodSchema(() =>
       shrink: flag,
       width: length,
       height: length,
+      resizeTop: requiredLabel.optional(),
       minWidth: length,
       minHeight: length,
       maxWidth: length,

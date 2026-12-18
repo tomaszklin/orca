@@ -65,6 +65,8 @@ declare module 'orca' {
     shrink?: boolean
     width?: BoxLength
     height?: BoxLength
+    /** Label for a draggable upper edge. Use a percentage height inside a column with a growing sibling. */
+    resizeTop?: string
     minWidth?: BoxLength
     minHeight?: BoxLength
     maxWidth?: BoxLength
