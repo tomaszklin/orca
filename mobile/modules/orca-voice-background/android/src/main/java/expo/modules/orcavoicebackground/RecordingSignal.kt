@@ -10,7 +10,8 @@ import kotlin.math.sin
  * Orca Voice fork: the recording signal, repeated until the owner lets the button go (owner,
  * 2026-12-18). The single start tone was often not heard: the headset's call channel opens a moment
  * after Orca thinks it is ready, and a tone played into it before then is lost. A beat repeats in the
- * call channel instead, so at least some of it is heard, until [stop]. [VoiceReply] decides when.
+ * call channel instead while the button is held, then ends with its beat ([finish]). [VoiceReply]
+ * decides when.
  *
  * The notes are soft, as the start tone was (owner, 2026-11-28): a low level, a softer second
  * harmonic and 30 ms fades. A stop fades the note that plays, so there is no click.
@@ -33,27 +34,34 @@ internal object RecordingSignal {
 
   @Volatile private var player: Thread? = null
   @Volatile private var beat: ShortArray = beatOf(START)
-  @Volatile private var beatsPlayed = 0
+  @Volatile private var ending = false
 
-  /** How many whole beats were written since [start]. */
-  val beats: Int get() = beatsPlayed
-
-  /** Whether the signal repeats. */
+  /** Whether the signal plays (also its last beat after [finish]). */
   val playing: Boolean get() = player != null
 
-  /** Repeats [notes] and a rest until [stop]. */
+  /** Repeats [notes] and a rest until [finish] or [stop]. */
   fun start(notes: List<Pair<Int, Int>>) {
     stop()
     beat = beatOf(notes)
-    beatsPlayed = 0
+    ending = false
     val thread = Thread { play() }
     player = thread
     thread.start()
   }
 
-  /** The next beats play [notes] (the router's), if the signal still repeats. */
-  fun change(notes: List<Pair<Int, Int>>) {
+  /** The next beats play [notes] (the router's); false when no next beat comes. */
+  fun change(notes: List<Pair<Int, Int>>): Boolean {
+    if (player == null || ending) return false
     beat = beatOf(notes)
+    return true
+  }
+
+  /**
+   * The beat that plays is the last one: it ends with its rest. One beat is enough, as the session's
+   * name follows it (owner, 2026-12-18).
+   */
+  fun finish() {
+    ending = true
   }
 
   /** Stops it; the note that plays fades out. Safe at any time. */
@@ -101,19 +109,23 @@ internal object RecordingSignal {
         at = end
         if (at >= current.size) {
           at = 0
-          beatsPlayed++
           current = beat
+          if (ending) break
         }
       }
-      // The rest of the note, fading out; then what is written plays out before the track stops.
-      val tail = ShortArray(FADE) { i ->
-        val sample = if (at + i < current.size) current[at + i].toInt() else 0
-        (sample * (FADE - i) / FADE).toShort()
+      // Stopped within a beat: the rest of its note fades out. What is written plays out before the
+      // track stops.
+      if (at > 0) {
+        val tail = ShortArray(FADE) { i ->
+          val sample = if (at + i < current.size) current[at + i].toInt() else 0
+          (sample * (FADE - i) / FADE).toShort()
+        }
+        track.write(tail, 0, tail.size)
       }
-      track.write(tail, 0, tail.size)
       track.stop()
     }
     track.release()
+    if (player === me) player = null
   }
 
   // One beat: the notes with short gaps, then the rest.

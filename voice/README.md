@@ -2318,9 +2318,12 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   się chwilę później, niż Orka myśli. Teraz `RecordingSignal.kt` powtarza krótki dźwięk (G5 300 ms,
   potem 350 ms ciszy) w kanale rozmowy. Wyciszenie na końcu dźwięku zapobiega trzaskom.
   - Puck zgłasza puszczenie (`RELEASE`, polecenie `ReleaseHold`), więc sygnał gra, dopóki Puck jest
-    wciśnięty, co najmniej 2 razy. Gdy reklama Pucka zgubi puszczenie, sygnał kończy się po 10 s.
+    wciśnięty. Po puszczeniu kończy się dźwięk, który akurat gra, razem ze swoją ciszą
+    (`RecordingSignal.finish`), więc nie urywa się w połowie. Gdy reklama Pucka zgubi puszczenie,
+    sygnał kończy się po 10 s.
   - Słuchawki nie mówią telefonowi, kiedy puszczasz przycisk (przytrzymanie dochodzi jako polecenie
-    asystenta po 2 s). Dla nich, zegarka i testu mikrofonu sygnał gra 3 razy.
+    asystenta po 2 s). Dla nich, zegarka i testu mikrofonu sygnał gra raz. W buildzie 190–192 grał
+    3 razy, ale właściciel uznał, że po dodaniu nazwy sesji jeden wystarcza (2026-12-18).
   - Puck trzymany 3 s: pętla zmienia się na dźwięk routera (trzy rosnące nuty).
 - Nagrywanie rusza po pierwszym dźwięku, jak wcześniej, więc słowa powiedziane w trakcie sygnału nie
   giną.

@@ -62,9 +62,6 @@ object VoiceReply {
   private val ROUTER_TONE = RecordingSignal.ROUTER
   // The recording starts after the first beat, as it did after the single tone.
   private const val RECORD_AFTER_MS = 750L
-  // Beats at least, also when the Puck is let go at once; a remote without a release gets more.
-  private const val MIN_BEATS_HELD = 2
-  private const val MIN_BEATS = 3
   // A release the Puck's advertisement lost: the signal stops anyway.
   private const val MAX_SIGNAL_MS = 10_000L
 
@@ -173,27 +170,24 @@ object VoiceReply {
     }, afterMs)
   }
 
-  // Ends the signal once the button is let go and enough of it played, then says the name.
+  // Once the button is let go (at once for a remote without a release), the beat that plays is the
+  // last; when it ends, the name is said. One beat is enough before the name (owner, 2026-12-18).
   private val signalCheck = object : Runnable {
     override fun run() {
       if (!isRecording) return
       val context = listenContext ?: return
-      // Stopped by the owner speaking (then no name), or it could not play (then the name at once).
+      // Its last beat ended, the owner spoke (then no name), or it could not play (the name at once).
       if (!RecordingSignal.playing) return sayName(context)
-      val lost = SystemClock.elapsedRealtime() - signalSince > MAX_SIGNAL_MS
-      val enough = RecordingSignal.beats >= if (holding) MIN_BEATS_HELD else MIN_BEATS
-      if (!lost && (holding || !enough)) {
-        main.postDelayed(this, 100)
-        return
+      if (holding && SystemClock.elapsedRealtime() - signalSince > MAX_SIGNAL_MS) {
+        RemoteHub.log(context, "Voice: no release in ${MAX_SIGNAL_MS / 1000} s, the signal stops")
+        holding = false
       }
-      if (holding) RemoteHub.log(context, "Voice: no release in ${MAX_SIGNAL_MS / 1000} s, the signal stops")
-      holding = false
-      RecordingSignal.stop()
-      sayName(context)
+      if (!holding) RecordingSignal.finish()
+      main.postDelayed(this, 100)
     }
   }
 
-  /** The remote's button was let go (the Puck): the signal stops once it played enough. */
+  /** The remote's button was let go (the Puck): the signal ends with the beat that plays. */
   fun release() {
     if (!isRecording || !holding) return
     holding = false
@@ -282,8 +276,7 @@ object VoiceReply {
     RemoteHub.log(context, "Voice: words go to the router ${to.paneKey}")
     // Still held: the repeating signal turns into the router's; else it plays once.
     signalNotes = ROUTER_TONE
-    if (RecordingSignal.playing) RecordingSignal.change(ROUTER_TONE)
-    else if (record != null) tone(ROUTER_TONE)
+    if (!RecordingSignal.change(ROUTER_TONE) && record != null) tone(ROUTER_TONE)
   }
 
   @SuppressLint("MissingPermission")
