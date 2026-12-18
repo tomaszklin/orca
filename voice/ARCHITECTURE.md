@@ -149,12 +149,19 @@ pierwszą wiadomość, a następne słowa bez „Orka” zakładają sesję i id
 
 - **Polecenia** (`RemoteCommand`), jedna lista dla wszystkich pilotów:
   - dla pilotów z przyciskami: `ReadLast`, `StopReading`, `Select(by)`, `SaySelected`,
-    `RecordReply(to)` (do wybranej sesji, do routera albo do wskazanej sesji), `SendToRouter`,
-    `FinishReply`, `MicrophoneTest`,
+    `RecordReply(to, held)` (do sesji usłyszanej ostatnio, do routera albo do wskazanej sesji;
+    `held`: pilot zgłosi puszczenie), `SendToRouter`, `FinishReply`, `ReleaseHold` (Puck puszczony:
+    sygnał nagrywania milknie i pada nazwa sesji), `MicrophoneTest`,
   - dla ekranów auta: `Reader(control)`, `ReadMessage(paneKey, messageId)`, `FollowLive(paneKey)`,
     `SendReply(paneKey, text)`, `NewSession(hostId, project)`, `CloseSession(paneKey)` („Orka zamknij
     sesję”, od 2026-12-10).
-- **Stan**, który piloty czytają: `selected()`, `select(paneKey)`, `recording`, `busy`, `talking`.
+- **Stan**, który piloty czytają: `current()` (sesja usłyszana ostatnio: odpowiadają jej Puck i
+  słuchawki), `selected()` (sesja na zegarku), `select(paneKey)`, `choose(paneKey)`, `recording`,
+  `busy`, `talking`.
+- **Sesja usłyszana** (`heardKey`, od 2026-12-18, zapisana w SharedPreferences): przestawia ją
+  wiadomość zaczęta przez czytnik, słowa wysłane głosem albo z auta (też przez router, most
+  `heardRemoteSession`) i wybór na Pucku albo zegarku. Sygnały zegarka, nowe wiadomości z komputera
+  i wysłanie z czatu na telefonie przestawiają tylko zegarek.
 - **Wybrana sesja idzie za właścicielem** (`follow`, od buildu 140):
   - wysłana odpowiedź (zegarek, Puck, słuchawki, auto) ustawia sesję, do której poszła;
   - wiadomość czytana na głos ustawia swoją sesję, gdy się zaczyna (`speech/remote-follow.ts`,

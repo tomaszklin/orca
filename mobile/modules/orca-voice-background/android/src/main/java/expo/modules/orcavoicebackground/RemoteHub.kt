@@ -9,7 +9,7 @@ import java.util.Locale
 
 /** What a remote asks of [RemoteHub]; a remote turns its own gestures into these. */
 sealed interface RemoteCommand {
-  /** Reads the selected session's last message. */
+  /** Reads the current session's last message ([RemoteHub.current]). */
   data object ReadLast : RemoteCommand
 
   /** Stops the reader and Orca Remote's own voice ("Wysłałem do …", a session's name). */
@@ -18,17 +18,23 @@ sealed interface RemoteCommand {
   /** Moves the selection [by] sessions (-1: back), says its name, then shows it on the watch. */
   data class Select(val by: Int) : RemoteCommand
 
-  /** Says which session is selected. */
+  /** Says which session is current ([RemoteHub.current]). */
   data object SaySelected : RemoteCommand
 
-  /** Records a spoken reply for [to]; it goes out when [FinishReply] ends it. */
-  data class RecordReply(val to: ReplyTarget) : RemoteCommand
+  /**
+   * Records a spoken reply for [to]; it goes out when [FinishReply] ends it. [held]: the remote
+   * reports when its button is let go ([ReleaseHold]), and the recording signal repeats until then.
+   */
+  data class RecordReply(val to: ReplyTarget, val held: Boolean = false) : RemoteCommand
 
   /** While a reply records, its words go to the router chat instead. */
   data object SendToRouter : RemoteCommand
 
   /** Ends the reply that records; the reply then goes out and is read back. */
   data object FinishReply : RemoteCommand
+
+  /** The hold that started a reply ended (the Puck was let go): the signal stops, the name is said. */
+  data object ReleaseHold : RemoteCommand
 
   /** The microphone test: hears for a few seconds and repeats it, sends nothing. */
   data object MicrophoneTest : RemoteCommand
@@ -75,7 +81,7 @@ sealed interface RemoteEvent {
 
 /** Where a recorded reply goes. */
 sealed interface ReplyTarget {
-  /** The session the remotes act on ([RemoteHub.selected]). */
+  /** The session the owner heard last ([RemoteHub.current]). */
   data object Selected : ReplyTarget
 
   /**
@@ -154,9 +160,46 @@ object RemoteHub {
   private var readAt = 0L
   @Volatile var spokeAt = 0L
 
-  /** The session the watch shows, which the Puck and the headset then reply to. */
+  /**
+   * The session the owner last heard or spoke to: the reader's last message, the session a spoken
+   * reply went to ("Wysłałem do …"), or one chosen on a remote. The Puck and the headset reply there
+   * ([current]). Kept across restarts, as Orca restarting must not send a reply elsewhere.
+   *
+   * Owner, 2026-12-18: headset words went to a session that had not read anything, not to the one
+   * just heard. The selection moved on things the owner never heard: every signal from the watch
+   * carries the session it shows (a "hello", a pause), a computer that connected again looked like
+   * new messages in all its sessions, and a restart fell back to the session that replied last. Those
+   * still move the watch ([selectedKey]), but no longer the replies.
+   */
+  @Volatile var heardKey: String? = null
+    private set
+
+  private const val PREFS = "orca-remote-hub"
+  private const val HEARD = "heard"
+
+  /** Reads the session heard last before Orca restarted. */
+  fun restore(context: Context) {
+    if (heardKey == null) heardKey = prefs(context).getString(HEARD, null)
+  }
+
+  private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+  private fun markHeard(context: Context, session: SessionHub.Session, from: String) {
+    if (session.router || session.paneKey == heardKey) return
+    heardKey = session.paneKey
+    prefs(context).edit().putString(HEARD, session.paneKey).apply()
+    log(context, "$from → replies go to: ${session.title}")
+  }
+
+  /** The session the watch shows; the watch's own reply goes there. Not what the owner heard. */
   fun select(paneKey: String) {
     selectedKey = paneKey
+  }
+
+  /** The owner chose [paneKey] on the remote [from] (the watch's next, previous or menu). */
+  fun choose(context: Context, paneKey: String, from: String) {
+    selectedKey = paneKey
+    choices().firstOrNull { it.paneKey == paneKey }?.let { markHeard(context, it, from) }
   }
 
   /**
@@ -165,30 +208,37 @@ object RemoteHub {
    * the watch or the headset goes there. A router stays out: it picks its own target, whose answer
    * then moves the selection when it is read. [quiet]: the watch takes it without restarting its
    * player (its title then stays), as a restart would hold up speech; a sent message shows it.
+   * [heard]: the owner heard it (a message read, "Wysłałem do …"), so replies go there too; a message
+   * the phone only saw (a new prompt on a computer) moves the watch alone.
    *
    * A message the reader started after the owner spoke wins over the sending of those words, which
    * comes a moment later (owner, 2026-12-13: "Tak, wrzuć" went to the session the words before it
    * were sent to, not to the one just read).
    */
-  fun follow(context: Context, paneKey: String, from: String, quiet: Boolean) {
+  fun follow(context: Context, paneKey: String, from: String, quiet: Boolean, heard: Boolean) {
+    restore(context)
     val now = SystemClock.elapsedRealtime()
     if (from == FROM_READER) {
       readAt = now
-    } else if (paneKey != selectedKey && spokeAt > 0 && spokeAt < readAt && now - spokeAt < SPOKEN_SEND_MS) {
+    } else if (paneKey != heardKey && spokeAt > 0 && spokeAt < readAt && now - spokeAt < SPOKEN_SEND_MS) {
       log(context, "$from → stays on the session read after the owner spoke")
       return
     }
-    if (paneKey == selectedKey) return
-    val session = choices().firstOrNull { it.paneKey == paneKey } ?: return
+    // A chat just started goes by a temporary key, which SessionHub finds once the computer lists it.
+    val session = choices().firstOrNull { it.paneKey == paneKey }
+      ?: SessionHub.session(paneKey)?.takeIf { it.canReply }
+      ?: return
     if (session.router) return
+    if (heard) markHeard(context, session, from)
+    if (paneKey == selectedKey) return
     selectedKey = paneKey
-    log(context, "$from → current session: ${session.title}")
+    log(context, "$from → watch shows: ${session.title}")
     publish(RemoteEvent.SelectionMoved(from, quiet = quiet || talking))
   }
 
   private fun choices() = SessionHub.sessions.filter { it.canReply }.take(MAX_SESSIONS)
 
-  /** The session the remotes act on: the watch's or the Puck's choice, else the one that replied last. */
+  /** The session the watch shows: its or the Puck's choice, else the one that replied last. */
   fun selected(): SessionHub.Session? {
     val sessions = choices()
     return sessions.firstOrNull { it.paneKey == selectedKey }
@@ -198,13 +248,22 @@ object RemoteHub {
       ?: sessions.firstOrNull()
   }
 
-  // Moves [by] sessions on (-1: back).
-  private fun step(by: Int): SessionHub.Session? {
+  /** The session the Puck and the headset reply to: the one heard last ([heardKey]), else [selected]. */
+  fun current(): SessionHub.Session? {
+    val key = heardKey ?: return selected()
+    return choices().firstOrNull { it.paneKey == key }
+      ?: SessionHub.session(key)?.takeIf { it.canReply && !it.router }
+      ?: selected()
+  }
+
+  // Moves [by] sessions on from the current one (-1: back); its name is said, so it is heard.
+  private fun step(context: Context, by: Int, from: String): SessionHub.Session? {
     val sessions = choices()
     if (sessions.isEmpty()) return null
-    val at = sessions.indexOf(selected()).coerceAtLeast(0)
+    val at = sessions.indexOf(current()).coerceAtLeast(0)
     val next = sessions[((at + by) % sessions.size + sessions.size) % sessions.size]
     selectedKey = next.paneKey
+    markHeard(context, next, from)
     return next
   }
 
@@ -255,15 +314,17 @@ object RemoteHub {
    * when it could not start: a reply without a session to go to, which is said aloud instead.
    */
   fun command(context: Context, command: RemoteCommand, from: String): Boolean {
+    // A headset hold may start Orca without its screen, before anything else restored it.
+    restore(context)
     log(context, "$from → ${describe(command)}")
     when (command) {
-      RemoteCommand.ReadLast -> SessionHub.read(selected()?.paneKey)
+      RemoteCommand.ReadLast -> SessionHub.read(current()?.paneKey)
       RemoteCommand.StopReading -> {
         if (SessionHub.readerState == "reading") ReadAloudControls.send(ReadAloudControls.STOP_READING, from)
         if (RemoteVoice.isSpeaking()) RemoteVoice.stop()
       }
       is RemoteCommand.Select -> {
-        val next = step(command.by)
+        val next = step(context, command.by, from)
         // The name first, the watch after: restarting the watch's player held the speech up for
         // 5 to 9 seconds (log, 2026-11-29). A press that cuts the name short moves on, and only
         // the last name said moves the watch.
@@ -272,24 +333,26 @@ object RemoteHub {
         }
       }
       RemoteCommand.SaySelected -> {
-        val selected = selected()
-        say(context, selected?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
+        val current = current()
+        say(context, current?.let { "Wybrana: ${it.title}, ${it.project}" } ?: "Nie ma sesji.")
       }
       is RemoteCommand.RecordReply -> {
         val target = when (val to = command.to) {
-          ReplyTarget.Selected -> selected()
-          ReplyTarget.RouterOrSelected -> selected() ?: SessionHub.sessions.firstOrNull { it.router && it.canReply }
+          ReplyTarget.Selected -> current()
+          ReplyTarget.RouterOrSelected -> current() ?: SessionHub.sessions.firstOrNull { it.router && it.canReply }
           is ReplyTarget.Session -> to.session
         }
         if (target == null) {
           say(context, NO_SESSION)
           return false
         }
-        VoiceReply.listen(context, target, byWord = command.to == ReplyTarget.RouterOrSelected)
+        log(context, "$from → records for ${target.title}")
+        VoiceReply.listen(context, target, held = command.held, byWord = command.to == ReplyTarget.RouterOrSelected)
       }
       RemoteCommand.SendToRouter ->
         SessionHub.sessions.firstOrNull { it.router }?.let { VoiceReply.toRouter(context, it) }
       RemoteCommand.FinishReply -> VoiceReply.stop()
+      RemoteCommand.ReleaseHold -> VoiceReply.release()
       RemoteCommand.MicrophoneTest -> {
         VoiceReply.listen(context, null)
         main.postDelayed({ VoiceReply.stop() }, MICROPHONE_TEST_MS)
@@ -298,7 +361,7 @@ object RemoteHub {
       is RemoteCommand.ReadMessage -> SessionHub.read(command.paneKey, command.messageId)
       is RemoteCommand.FollowLive -> SessionHub.setLive(command.paneKey, command.announce)
       is RemoteCommand.SendReply -> SessionHub.reply(command.paneKey, command.text) { ok, message ->
-        if (ok) follow(context, command.paneKey, from, quiet = true)
+        if (ok) follow(context, command.paneKey, from, quiet = true, heard = true)
         // The router's answer is what it did, its question or a reply it read: said aloud, as on the
         // watch, since a toast in the car is easy to miss (owner, 2026-12-03).
         if (SessionHub.session(command.paneKey)?.router == true) say(context, message)
@@ -318,10 +381,13 @@ object RemoteHub {
   // Short, for the log on the Controls screen; a session by its pane key, not all its fields.
   private fun describe(command: RemoteCommand): String = when (command) {
     is RemoteCommand.Select -> "Select(${if (command.by > 0) "+" else ""}${command.by})"
-    is RemoteCommand.RecordReply -> when (val to = command.to) {
-      ReplyTarget.Selected -> "RecordReply(selected)"
-      ReplyTarget.RouterOrSelected -> "RecordReply(selected, or router after Orka)"
-      is ReplyTarget.Session -> "RecordReply(${to.session.paneKey})"
+    is RemoteCommand.RecordReply -> {
+      val to = when (val target = command.to) {
+        ReplyTarget.Selected -> "heard last"
+        ReplyTarget.RouterOrSelected -> "heard last, or router after Orka"
+        is ReplyTarget.Session -> target.session.paneKey
+      }
+      "RecordReply($to${if (command.held) ", held" else ""})"
     }
     // Without the words or the callback: the log is for what was asked, not what was said.
     is RemoteCommand.ReadMessage -> "ReadMessage(${command.paneKey})"

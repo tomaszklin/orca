@@ -112,11 +112,18 @@ class OrcaVoiceBackgroundModule : Module() {
 
     /**
      * The owner sent a message to this session ([show]: the watch shows it at once), or the reader
-     * started one from it: it becomes the remotes' current one.
+     * started one from it: it becomes the remotes' current one. Only a message read is one the
+     * owner heard, so only it moves where the Puck and the headset reply ([RemoteHub.current]).
      */
     Function("selectRemoteSession") { paneKey: String, show: Boolean ->
       val from = if (show) "Wiadomość" else RemoteHub.FROM_READER
-      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, from, quiet = !show) }
+      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, from, quiet = !show, heard = !show) }
+      Unit
+    }
+
+    /** The phone said it sent the owner's spoken words to this session, or made it current by voice. */
+    Function("heardRemoteSession") { paneKey: String ->
+      appContext.reactContext?.let { RemoteHub.follow(it, paneKey, "Głos", quiet = false, heard = true) }
       Unit
     }
 

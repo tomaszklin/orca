@@ -20,6 +20,18 @@ export function followSentSession(paneKey: string | null | undefined): void {
   }
 }
 
+/**
+ * The phone said it sent the owner's spoken words to `paneKey` (or the router chose it by voice):
+ * the Puck and the headset reply there, as after a message read (owner, 2026-12-18). Unlike
+ * `followSentSession`, which only moves the watch: a message the phone merely saw sent is not one
+ * the owner heard about.
+ */
+export function followHeardSession(paneKey: string | null | undefined): void {
+  if (paneKey) {
+    voiceNativeModule()?.heardRemoteSession?.(paneKey)
+  }
+}
+
 /** `intro` that also makes `paneKey` the remotes' current session, when the message starts. */
 export function followingSession<T>(paneKey: string, intro: () => T): () => T {
   return () => {
@@ -100,29 +112,49 @@ export function ownerPrompt(prompt: string | null | undefined): string | null {
 }
 
 const lastPrompts = new Map<string, string>()
-let primed = false
+const primedHosts = new Set<string>()
+
+// A row's computer: its pane key is `<hostId>:<the host's own pane key>`.
+function hostOfRow(row: { paneKey: string; rawPaneKey?: string }): string {
+  return row.rawPaneKey && row.paneKey.endsWith(`:${row.rawPaneKey}`)
+    ? row.paneKey.slice(0, row.paneKey.length - row.rawPaneKey.length - 1)
+    : row.paneKey.slice(0, Math.max(0, row.paneKey.indexOf(':')))
+}
 
 /**
  * A new message from the owner in any session (typed on the phone or the computer, or sent by a
  * remote) shows as that session's new latest prompt, and a new session's first one too: the newest
- * such session becomes the current one (owner, 2026-11-30). The first list only primes it.
+ * such session becomes the current one on the watch (owner, 2026-11-30). Each computer's first list
+ * only primes it: a computer that connected later made all its sessions look new, and the newest
+ * of them took the selection (owner, 2026-12-18). The Puck and the headset do not follow this; they
+ * reply to the session the owner heard (RemoteHub.current).
  */
 export function followNewPrompts(
-  rows: readonly { paneKey: string; prompt?: string | null; updatedAt?: number }[]
+  rows: readonly {
+    paneKey: string
+    rawPaneKey?: string
+    prompt?: string | null
+    updatedAt?: number
+  }[]
 ): void {
   let newest: { paneKey: string; at: number } | null = null
+  const seenHosts = new Set<string>()
   for (const row of rows) {
+    const host = hostOfRow(row)
+    seenHosts.add(host)
     const prompt = ownerPrompt(row.prompt)
     if (!prompt) {
       continue
     }
     const before = lastPrompts.get(row.paneKey)
     lastPrompts.set(row.paneKey, prompt)
-    const changed = before === undefined ? primed : before !== prompt
+    const changed = before === undefined ? primedHosts.has(host) : before !== prompt
     if (changed && (!newest || (row.updatedAt ?? 0) > newest.at)) {
       newest = { paneKey: row.paneKey, at: row.updatedAt ?? 0 }
     }
   }
-  primed = true
+  for (const host of seenHosts) {
+    primedHosts.add(host)
+  }
   followSentSession(newest?.paneKey)
 }

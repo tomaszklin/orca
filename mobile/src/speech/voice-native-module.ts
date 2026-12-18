@@ -130,6 +130,8 @@ export type VoiceNativeModule = {
   setRemoteGesture(gesture: string, command: string): boolean
   /** The remotes' current session (RemoteHub.follow): a message sent to it (`show`) or read from it. */
   selectRemoteSession(paneKey: string, show: boolean): void
+  /** The owner's spoken words went to this session, or it was chosen by voice: the Puck and the headset reply there. */
+  heardRemoteSession?(paneKey: string): void
   /** The car API level Android Auto reported when Orca's car screen last opened; 0: never. */
   carApiLevel?(): number
   isCarMediaEnabled(): boolean

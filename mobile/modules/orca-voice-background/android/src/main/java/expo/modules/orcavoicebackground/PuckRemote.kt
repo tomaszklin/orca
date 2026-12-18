@@ -33,8 +33,9 @@ import java.util.UUID
  * months on a coin cell, and the press reaches Orca, not the app that last played media. Orca
  * connects only to light its LED when an agent replied.
  *
- * Gestures: hold = speak a reply to the selected session, sent at the next press; a hold of 3 s or
- * more = the same, to the router; one press = stop reading, or read the selected session's last
+ * Gestures: hold = speak a reply to the session heard last ([RemoteHub.current]), sent at the next
+ * press, with the recording signal repeating until the Puck is let go; a hold of 3 s or more = the
+ * same, to the router; one press = stop reading, or read the selected session's last
  * reply; two presses = next session, three = the previous one; a press, then a hold = say which
  * session is selected.
  */
@@ -210,15 +211,21 @@ object PuckRemote : Remote {
         if (now - pressAt > 2_000L) pressAt = now - HOLD_AFTER_PRESS_MS
         val command = RemoteGestures.command(context, "puck.hold") ?: return
         if (command !is RemoteCommand.RecordReply && RemoteHub.busy) return
-        if (!RemoteHub.command(context, command, name)) return
-        // The 3 s hold moves the words to the router, while they record for the selected session.
+        // The Puck reports its release, so the recording signal repeats while it is held.
+        val held = (command as? RemoteCommand.RecordReply)?.copy(held = true) ?: command
+        if (!RemoteHub.command(context, held, name)) return
+        // The 3 s hold moves the words to the router, while they record for the current session.
         if (command != RemoteCommand.RecordReply(ReplyTarget.Selected)) return
         main.removeCallbacks(toRouter)
         main.postDelayed(toRouter, (pressAt + ROUTER_HOLD_MS - now).coerceAtLeast(0L))
       }
       // Like the watch (owner's request, 2026-11-29): letting go keeps recording, the next
       // press ends it. The Puck reports each press at once, before it knows the gesture.
-      RELEASE -> main.removeCallbacks(toRouter)
+      // Letting go stops the recording signal, and the session's name is said (owner, 2026-12-18).
+      RELEASE -> {
+        main.removeCallbacks(toRouter)
+        if (RemoteHub.recording) RemoteHub.command(context, RemoteCommand.ReleaseHold, name)
+      }
       PRESS -> pressAt = SystemClock.elapsedRealtime()
       // A press while Orca talks only stopped it, above. What a press does is the owner's choice on
       // the Remote controls screen (RemoteGestures), by default what it always did.

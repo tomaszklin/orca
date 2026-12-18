@@ -2284,3 +2284,49 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   powiadomienie. Wybór zrobiony, zanim zapis się wczyta, wygrywa z zapisem.
 - Auto pauzuje czytanie na czas dyktowania. Gdy Orka padnie w trakcie dyktowania, po restarcie
   czytanie zostanie wstrzymane; wznawia je przycisk w powiadomieniu albo kafelek w aucie.
+
+## Słuchawki i Puck odpowiadają sesji, którą ostatnio słyszałeś; sygnał w pętli i nazwa sesji (2026-12-18)
+
+- Zgłoszenie właściciela: słowa ze słuchawek poszły do „Blendspace 3D”, choć ostatnio czytała mu
+  sesja „Sprawdzenie maila”. Telefonu nie było na adb, więc przyczyny szukaliśmy w kodzie. Bieżąca
+  sesja pilotów przesuwała się też po rzeczach, których właściciel nie słyszał:
+  - każdy sygnał zegarka (`hello`, pauza, wznowienie) niesie sesję, którą zegarek pokazuje, i po
+    cichu ustawiał ją jako bieżącą, także gdy czytnik przestawił już sesję gdzie indziej;
+  - komputer, który połączył się później (np. biuro), wyglądał jak nowe wiadomości we wszystkich swoich
+    sesjach, i najświeższa z nich stawała się bieżąca (`followNewPrompts` gruntował tylko pierwszą
+    listę po starcie);
+  - po restarcie Orki wybór znikał, a zastępowała go sesja, która odpisała ostatnia, nawet nieczytana.
+- Teraz rdzeń pilotów ma osobno sesję usłyszaną (`RemoteHub.heardKey`, `current()`), zapisaną w
+  SharedPreferences (`orca-remote-hub`), więc przetrwa restart. Przestawiają ją tylko:
+  - wiadomość, którą czytnik zaczął czytać;
+  - słowa wysłane głosem albo z auta („Wysłałem do …”), także te, które rozdzielił router
+    (`followHeardSession`, most `heardRemoteSession`), i sesja wybrana głosem;
+  - wybór na pilocie: Puck (następna, poprzednia, z nazwą na głos) i zegarek (następna, poprzednia,
+    menu).
+- Przytrzymanie Pucka i słuchawek, kliknięcie Pucka (czytaj ostatnią) i „która sesja” biorą tę
+  sesję. Zegarek pokazuje dalej swoją sesję (`selectedKey`) i jego własna odpowiedź idzie do tej
+  pokazanej. Nowe wiadomości z komputera i z czatu na telefonie przesuwają tylko zegarek. Każdy
+  komputer gruntuje się teraz na swojej pierwszej liście.
+- Zasada z 2026-12-13 zostaje: wiadomość zaczęta przez czytnik po wypowiedzi wygrywa z wysłaniem tej
+  wypowiedzi.
+- W dzienniku pilotów: „… → replies go to: <sesja>”, „Słuchawki → records for <sesja>” i
+  „Voice: start for <sesja> (<klucz>)”.
+
+### Sygnał nagrywania w pętli i nazwa sesji po puszczeniu
+
+- Prośba właściciela: pojedynczy dźwięk startu często ginął, bo kanał rozmowy w słuchawkach otwiera
+  się chwilę później, niż Orka myśli. Teraz `RecordingSignal.kt` powtarza krótki dźwięk (G5 300 ms,
+  potem 350 ms ciszy) w kanale rozmowy. Wyciszenie na końcu dźwięku zapobiega trzaskom.
+  - Puck zgłasza puszczenie (`RELEASE`, polecenie `ReleaseHold`), więc sygnał gra, dopóki Puck jest
+    wciśnięty, co najmniej 2 razy. Gdy reklama Pucka zgubi puszczenie, sygnał kończy się po 10 s.
+  - Słuchawki nie mówią telefonowi, kiedy puszczasz przycisk (przytrzymanie dochodzi jako polecenie
+    asystenta po 2 s). Dla nich, zegarka i testu mikrofonu sygnał gra 3 razy.
+  - Puck trzymany 3 s: pętla zmienia się na dźwięk routera (trzy rosnące nuty).
+- Nagrywanie rusza po pierwszym dźwięku, jak wcześniej, więc słowa powiedziane w trakcie sygnału nie
+  giną.
+- Po sygnale Orka mówi nazwę sesji, do której pójdą słowa, w kanale rozmowy (`RemoteVoice.say` z
+  `inCall`). Gdy rozpoznawanie usłyszy słowa właściciela, sygnał i nazwa milkną. Słowa, które są
+  tylko nazwą sesji albo jej początkiem, to echo z mikrofonu, a nie właściciel (`SpokenName.kt`).
+  Echo na początku wypowiedzi jest wycinane z wysyłanego tekstu, a samo echo znaczy „Nic nie
+  usłyszałem”.
+- Właściciel: nazwa sesji to obejście kłopotu z wyborem sesji i może zniknąć później.

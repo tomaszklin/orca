@@ -1,5 +1,6 @@
 import { carReplyWords, sendCarReply } from './car-replies'
 import { carMessages, carSessions, clientOf, startedChatId, type HostClient } from './car-sessions'
+import { followHeardSession } from './remote-follow'
 import { logSpeechEvent } from './speech-diagnostics'
 import { voiceNativeModule } from './voice-native-module'
 import { withoutTargetWords } from './voice-router-decision'
@@ -160,6 +161,8 @@ async function deliver(
     return { ok: false, said: said.notSent(title, carReplyWords(result), text) }
   }
   current = paneKey
+  // "Wysłałem do …": the Puck and the headset reply there next (RemoteHub.current).
+  followHeardSession(paneKey)
   return { ok: true, said: said.sent(title, text) }
 }
 
@@ -183,6 +186,7 @@ async function startWithFirstMessage(
   }
   const made = await startRouterSession(hosts, next.project, spoken, sleep, next.title)
   current = made.paneKey ?? current
+  followHeardSession(made.paneKey)
   return made
 }
 
@@ -251,6 +255,9 @@ async function route(
   const paneKey = request.sessions.get(decision.session)!
   if (decision.action !== 'send' && decision.action !== 'select') {
     current = decision.action === 'close' ? current : paneKey
+    if (decision.action !== 'close') {
+      followHeardSession(paneKey)
+    }
     return runSessionAction(hosts, paneKey, decision)
   }
   const text = decision.action === 'send' ? withoutTargetWords(earlier ?? spoken, decision.cut) : ''
@@ -259,6 +266,7 @@ async function route(
     // The remotes (watch, Puck, headset) take the chosen session too, and the watch shows it
     // at once: a spoken "przełącz na …" left the watch on the old session (owner, 2026-12-01).
     voiceNativeModule()?.selectRemoteSession(paneKey, true)
+    followHeardSession(paneKey)
     return { ok: true, said: said.selected(titleOf(paneKey)) }
   }
   return deliver(hosts, paneKey, text, started, name)

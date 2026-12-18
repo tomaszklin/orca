@@ -34,11 +34,16 @@ import kotlin.math.sin
  * Orca Voice fork: a spoken reply recorded by the phone through the headset's microphone, with
  * the screen off, started by a Garmin watch or a Puck.js.
  *
- * Like an answering machine (owner's request, 2026-11-28): a long tone, then the recording, which
- * runs until the watch's play/pause is pressed again ([stop]), the Puck is let go ([release]) or
- * the headset's click hangs up Orca's call ([ReplyCall]). A pause in speech does not end it; a
- * minute without words does (2026-11-29). Then a short double tone, and the reply is sent at once
- * and read back ("Wysłałem do …"). The watch menu's microphone test only repeats what it heard.
+ * Like an answering machine (owner's request, 2026-11-28): the recording signal, then the recording,
+ * which runs until the watch's play/pause or the Puck is pressed again ([stop]) or the headset's
+ * click hangs up Orca's call ([ReplyCall]). A pause in speech does not end it; a minute without
+ * words does (2026-11-29). Then a short double tone, and the reply is sent at once and read back
+ * ("Wysłałem do …"). The watch menu's microphone test only repeats what it heard.
+ *
+ * The signal repeats while the Puck is held, and a few times for a remote that does not say when it
+ * is let go; then the session's name is said, and the owner speaking cuts it short (owner,
+ * 2026-12-18: the single tone was often not heard, and the name tells where the words go). The
+ * recording runs from the first beat, so words said over the signal or the name are not lost.
  *
  * Orca records the audio itself and pipes it to the recognizer (Android 13+), as [CarVoiceInput]
  * does with the car's microphone: a recognizer recording on its own would not get the microphone
@@ -51,12 +56,17 @@ object VoiceReply {
   private const val MAX_MS = 180_000L
   // The headset's call mode needs a moment before a tone played into it is heard.
   private const val ROUTE_SETTLE_MS = 600L
-  // The start: one soft note (G5); the end: two falling notes (E5, C5).
-  private val START_TONE = listOf(784 to 700)
+  // The end: two falling notes (E5, C5). The start is RecordingSignal's beat.
   private val END_TONE = listOf(659 to 150, 523 to 220)
   // Three quick rising notes (C5, E5, G5), unlike the start and the end: the words go to the router.
-  private val ROUTER_TONE = listOf(523 to 80, 659 to 80, 784 to 160)
-  private const val START_TONE_MS = 700
+  private val ROUTER_TONE = RecordingSignal.ROUTER
+  // The recording starts after the first beat, as it did after the single tone.
+  private const val RECORD_AFTER_MS = 750L
+  // Beats at least, also when the Puck is let go at once; a remote without a release gets more.
+  private const val MIN_BEATS_HELD = 2
+  private const val MIN_BEATS = 3
+  // A release the Puck's advertisement lost: the signal stops anyway.
+  private const val MAX_SIGNAL_MS = 10_000L
 
   private val main = Handler(Looper.getMainLooper())
   private var busy = false
@@ -76,6 +86,16 @@ object VoiceReply {
   /** The headset's words: JS sends them to the router when they start with "Orka" (owner, 2026-12-13). */
   private var byWord = false
 
+  // The remote's button is still held: the signal repeats until [release].
+  private var holding = false
+  private var signalSince = 0L
+  private var signalNotes = RecordingSignal.START
+
+  // The session's name, said once the signal ends; while it is said, and its words for the echo check.
+  private var named = false
+  private var saying = false
+  private var spokenName: String? = null
+
   val isBusy get() = busy && System.currentTimeMillis() - busySince < MAX_MS + 60_000
 
   /** True from the start tone until [stop]: the next press ends the recording. */
@@ -83,11 +103,10 @@ object VoiceReply {
     private set
 
   /**
-   * [pushToTalk]: the Puck is held; letting it go ([release]) ends the reply, as [stop] does.
+   * [held]: the remote's button is held, and the signal repeats until it is let go ([release]).
    * [byWord]: words that start with "Orka" go to the router instead of [to].
    */
-  @Suppress("UNUSED_PARAMETER")
-  fun listen(context: Context, to: SessionHub.Session?, pushToTalk: Boolean = false, byWord: Boolean = false) {
+  fun listen(context: Context, to: SessionHub.Session?, held: Boolean = false, byWord: Boolean = false) {
     listenContext = context.applicationContext
     if (isBusy) return
     busy = true
@@ -96,8 +115,17 @@ object VoiceReply {
     this.byWord = byWord
     isRecording = true
     timedOut = false
+    holding = held
+    signalNotes = RecordingSignal.START
+    named = to == null
+    saying = false
+    spokenName = null
     holdFocus(context)
-    RemoteHub.log(context, "Voice: start for ${to?.paneKey ?: "test"} (mic type in service: ${ReadAloudService.hasMicrophone})")
+    RemoteHub.log(
+      context,
+      "Voice: start for ${to?.let { "${it.title} (${it.paneKey})" } ?: "test"}${if (held) ", held" else ""} " +
+        "(mic type in service: ${ReadAloudService.hasMicrophone})"
+    )
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return finish(context, null, "Za stary Android")
     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
       return finish(context, null, "Orka nie ma zgody na mikrofon")
@@ -132,14 +160,81 @@ object VoiceReply {
     startTone(context, if (routed) ROUTE_SETTLE_MS else 0L)
   }
 
-  /** The tone goes through the call channel, which the headset prefers over the watch's music. */
+  /** The signal goes through the call channel, which the headset prefers over the watch's music. */
   private fun startTone(context: Context, afterMs: Long) {
     main.postDelayed({
       if (!isRecording) return@postDelayed
-      RemoteHub.log(context, "Voice: start tone")
-      tone(START_TONE)
-      main.postDelayed({ if (isRecording) record(context) }, START_TONE_MS + 100L)
+      RemoteHub.log(context, "Voice: recording signal")
+      RecordingSignal.start(signalNotes)
+      signalSince = SystemClock.elapsedRealtime()
+      main.postDelayed({ if (isRecording && record == null) record(context) }, RECORD_AFTER_MS)
+      main.removeCallbacks(signalCheck)
+      main.postDelayed(signalCheck, 100)
     }, afterMs)
+  }
+
+  // Ends the signal once the button is let go and enough of it played, then says the name.
+  private val signalCheck = object : Runnable {
+    override fun run() {
+      if (!isRecording) return
+      val context = listenContext ?: return
+      // Stopped by the owner speaking (then no name), or it could not play (then the name at once).
+      if (!RecordingSignal.playing) return sayName(context)
+      val lost = SystemClock.elapsedRealtime() - signalSince > MAX_SIGNAL_MS
+      val enough = RecordingSignal.beats >= if (holding) MIN_BEATS_HELD else MIN_BEATS
+      if (!lost && (holding || !enough)) {
+        main.postDelayed(this, 100)
+        return
+      }
+      if (holding) RemoteHub.log(context, "Voice: no release in ${MAX_SIGNAL_MS / 1000} s, the signal stops")
+      holding = false
+      RecordingSignal.stop()
+      sayName(context)
+    }
+  }
+
+  /** The remote's button was let go (the Puck): the signal stops once it played enough. */
+  fun release() {
+    if (!isRecording || !holding) return
+    holding = false
+    listenContext?.let { RemoteHub.log(it, "Voice: let go") }
+  }
+
+  // Where the words go, said in the call channel; the owner speaking cuts it short ([ownerSpeaks]).
+  private fun sayName(context: Context) {
+    if (named || !isRecording) return
+    named = true
+    val name = target?.title?.takeIf { it.isNotBlank() } ?: return
+    spokenName = name
+    saying = true
+    RemoteHub.log(context, "Voice: says $name")
+    RemoteVoice.say(context, name, { saying = false }, inCall = true)
+  }
+
+  /**
+   * The recognizer heard words: the owner speaks, so the signal and the name stop. Words that are
+   * only the name are its echo in the headset's microphone, not the owner.
+   */
+  private fun ownerSpeaks(context: Context, words: String) {
+    if (!RecordingSignal.playing && !saying) return
+    val name = spokenName
+    if (saying && name != null && SpokenName.isEcho(words, name)) return
+    holding = false
+    named = true
+    if (RecordingSignal.playing) RecordingSignal.stop()
+    if (saying) RemoteVoice.stop()
+    saying = false
+    RemoteHub.log(context, "Voice: the owner speaks, so the signal and the name stop")
+  }
+
+  /** The signal and the name end with the recording. */
+  private fun quiet() {
+    main.removeCallbacks(signalCheck)
+    RecordingSignal.stop()
+    holding = false
+    named = true
+    if (saying) RemoteVoice.stop()
+    saying = false
   }
 
   // A minute without words ends the reply as a second press would (owner's request, 2026-11-29);
@@ -167,6 +262,7 @@ object VoiceReply {
     if (!isRecording) return
     isRecording = false
     pumping = false
+    quiet()
     val speech = recognizer
     // Ended before the tone, while nothing records yet: nothing to send. Build 104 waited here
     // for a recognizer that never started and ignored every press for 4 minutes.
@@ -178,16 +274,16 @@ object VoiceReply {
     main.postDelayed({ if (recognizer === speech) speech?.stopListening() }, 4_000)
   }
 
-  /** The Puck was let go. */
-  fun release() = stop()
-
   /** The Puck held 3 s: the words go to [to], the router, whichever session is selected. */
   fun toRouter(context: Context, to: SessionHub.Session) {
     if (!isRecording) return
     target = to
     byWord = false
     RemoteHub.log(context, "Voice: words go to the router ${to.paneKey}")
-    tone(ROUTER_TONE)
+    // Still held: the repeating signal turns into the router's; else it plays once.
+    signalNotes = ROUTER_TONE
+    if (RecordingSignal.playing) RecordingSignal.change(ROUTER_TONE)
+    else if (record != null) tone(ROUTER_TONE)
   }
 
   @SuppressLint("MissingPermission")
@@ -269,6 +365,7 @@ object VoiceReply {
         textOf(segmentResults)?.let {
           segments += it
           heardWords()
+          ownerSpeaks(context, it)
         }
         lastPartial = null
       }
@@ -289,6 +386,7 @@ object VoiceReply {
         textOf(partialResults)?.let {
           if (it != lastPartial) heardWords()
           lastPartial = it
+          ownerSpeaks(context, it)
         }
       }
 
@@ -371,11 +469,17 @@ object VoiceReply {
     runCatching { context.applicationContext.unregisterReceiver(receiver) }
   }
 
-  private fun finish(context: Context, text: String?, error: String?) {
+  private fun finish(context: Context, heardText: String?, error: String?) {
     main.post {
       if (!busy) return@post
       unwatchCallChannel(context)
       main.removeCallbacks(quietCheck)
+      quiet()
+      // The name's echo at the start is not the owner's (SpokenName); only an echo is nothing heard.
+      val name = spokenName
+      val text = if (heardText != null && name != null) SpokenName.withoutEcho(heardText, name) else heardText
+      if (text != heardText) RemoteHub.log(context, "Voice: the name's echo left out of '$heardText'")
+      spokenName = null
       val wasRecording = isRecording
       isRecording = false
       pumping = false
@@ -405,8 +509,8 @@ object VoiceReply {
             RemoteHub.log(context, "Reply to ${to.paneKey}${if (routedByWord) " (Orka decides)" else ""}: $ok $message")
             // The session just written to becomes the current one (owner, 2026-11-30).
             // Quiet: what was sent is said back now, and a restart of the watch's player holds it up.
-            // Words for the router may have gone elsewhere: the new message there moves the selection.
-            if (ok && !routedByWord) RemoteHub.follow(context, to.paneKey, "Odpowiedź", quiet = true)
+            // Words for the router may have gone elsewhere: JS says where (heardRemoteSession).
+            if (ok && !routedByWord) RemoteHub.follow(context, to.paneKey, "Odpowiedź", quiet = true, heard = true)
             val said = when {
               // JS says where the words went and what was sent.
               to.router || routedByWord -> message

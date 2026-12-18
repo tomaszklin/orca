@@ -1,10 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const selectRemoteSession = vi.fn()
-vi.mock('./voice-native-module', () => ({ voiceNativeModule: () => ({ selectRemoteSession }) }))
+const heardRemoteSession = vi.fn()
+vi.mock('./voice-native-module', () => ({
+  voiceNativeModule: () => ({ selectRemoteSession, heardRemoteSession })
+}))
 
 const { carMessages, carSessions } = await import('./car-sessions')
 const {
+  followHeardSession,
   followNewPrompts,
   followReadSession,
   followReadText,
@@ -19,6 +23,7 @@ const TERMINAL_PANE = 'local:tab-1:leaf-1'
 
 beforeEach(() => {
   selectRemoteSession.mockClear()
+  heardRemoteSession.mockClear()
   carSessions.clear()
   carSessions.set(CHAT_PANE, {
     hostId: 'local',
@@ -130,10 +135,35 @@ describe('a new message from the owner, from anywhere', () => {
     expect(selectRemoteSession).toHaveBeenLastCalledWith('local:koszt-pradu', true)
   })
 
+  it('primes a computer that connects later on its own first list', () => {
+    const office = 'biuro:tab-9:leaf-1'
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Pierwsza', updatedAt: 1 },
+      { paneKey: office, rawPaneKey: 'tab-9:leaf-1', prompt: 'Blendspace 3D', updatedAt: 50 }
+    ])
+    expect(selectRemoteSession).not.toHaveBeenCalled()
+    followNewPrompts([
+      { paneKey: CHAT_PANE, prompt: 'Pierwsza', updatedAt: 1 },
+      { paneKey: office, rawPaneKey: 'tab-9:leaf-1', prompt: 'Popraw blendspace', updatedAt: 60 }
+    ])
+    expect(selectRemoteSession).toHaveBeenLastCalledWith(office, true)
+    expect(heardRemoteSession).not.toHaveBeenCalled()
+  })
+
   it("does not follow another session's message", () => {
     followNewPrompts([
       { paneKey: CHAT_PANE, prompt: 'Another Claude session sent a message: hi', updatedAt: 9 }
     ])
     expect(selectRemoteSession).not.toHaveBeenCalled()
+  })
+})
+
+describe('followHeardSession', () => {
+  it('tells the remotes where the spoken words went, apart from the watch', () => {
+    followHeardSession(CHAT_PANE)
+    expect(heardRemoteSession).toHaveBeenCalledWith(CHAT_PANE)
+    expect(selectRemoteSession).not.toHaveBeenCalled()
+    followHeardSession(null)
+    expect(heardRemoteSession).toHaveBeenCalledTimes(1)
   })
 })

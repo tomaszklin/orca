@@ -18,10 +18,16 @@ internal object RemoteVoice {
   private val main = Handler(Looper.getMainLooper())
   private var speech: TextToSpeech? = null
   private var speechReady = false
-  private var pending: Pair<String, (() -> Unit)?>? = null
+  private var pending: Triple<String, (() -> Unit)?, Boolean>? = null
 
   private val SPEECH_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
     .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+    .build()
+
+  // During a reply the headset is in Orca's call, where only the call channel is heard.
+  private val CALL_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
     .build()
 
@@ -45,18 +51,28 @@ internal object RemoteVoice {
     speech?.stop()
   }
 
-  /** Says [text]; [then] runs on the main thread once it is said or cut short. */
-  fun say(context: Context, text: String, then: (() -> Unit)? = null) {
+  /**
+   * Says [text]; [then] runs on the main thread once it is said or cut short. [inCall]: in the call
+   * channel, while a reply records in Orca's call (the session's name, [VoiceReply]).
+   */
+  fun say(context: Context, text: String, then: (() -> Unit)? = null, inCall: Boolean = false) {
     val engine = speech
     if (engine != null && speechReady) {
       val id = "remote-voice-${++utterances}"
       if (then != null) afterSpeech[id] = then
+      if (inCall) {
+        // The engine takes the attributes with each request, so the next one is back to normal.
+        engine.setAudioAttributes(CALL_ATTRIBUTES)
+        speakWithPauses(engine, text, id)
+        engine.setAudioAttributes(SPEECH_ATTRIBUTES)
+        return
+      }
       // A sleeping headset would cut off the start (AudioWarmup).
       if (AudioWarmup.needed(context)) AudioWarmup.play(SPEECH_ATTRIBUTES) { speakWithPauses(engine, text, id) }
       else speakWithPauses(engine, text, id)
       return
     }
-    pending = text to then
+    pending = Triple(text, then, inCall)
     if (engine != null) return
     speech = TextToSpeech(context) { status ->
       main.post {
@@ -88,7 +104,7 @@ internal object RemoteVoice {
           }
         })
         speechReady = true
-        pending?.let { (waiting, after) -> say(context, waiting, after) }
+        pending?.let { (waiting, after, inCall) -> say(context, waiting, after, inCall) }
         pending = null
       }
     }

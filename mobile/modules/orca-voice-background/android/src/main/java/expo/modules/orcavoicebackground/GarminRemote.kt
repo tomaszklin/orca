@@ -139,6 +139,9 @@ object GarminRemote : Remote {
     }
   }
 
+  // The watch's signals that mean the owner chose a session there.
+  private val CHOICES = setOf("nastepna", "poprzednia", "wybor")
+
   private var lastMessage: String? = null
   private var lastMessageAt = 0L
 
@@ -161,8 +164,12 @@ object GarminRemote : Remote {
     lastMessageAt = now
     watch = device to app
     watchSeenAt = now
-    // The Puck replies to the session the watch shows.
-    if (paneKey != null) RemoteHub.select(paneKey)
+    // Every signal carries the session the watch shows. Only the owner's choice on the watch (next,
+    // previous, the menu) is where the Puck and the headset then reply; a "hello" or a pause only
+    // tells the phone what the watch shows (owner, 2026-12-18: they moved the replies unheard).
+    if (paneKey != null) {
+      if (event in CHOICES) RemoteHub.choose(context, paneKey, name) else RemoteHub.select(paneKey)
+    }
     // Tells the watch's log that the phone got it, whatever happens next.
     send(context, mapOf("ack" to event))
     // The Controls screen's test mode: only logged ("hello" still brings the session list).
