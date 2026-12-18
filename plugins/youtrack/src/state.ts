@@ -29,29 +29,6 @@ export type Issue = IssueRef & {
   url: string
 }
 
-function matchesFilter(issue: Issue, terms: string[]): boolean {
-  const text = [
-    issue.id,
-    issue.summary,
-    issue.state,
-    issue.priority,
-    issue.type,
-    issue.assignee ?? 'Unassigned',
-    ...issue.extraFields.flatMap((field) => field.values.map((value) => value.label)),
-    issue.epic?.id,
-    issue.epic?.summary ?? 'Without Epic',
-    ...issue.parents.flatMap((parent) => [parent.id, parent.summary])
-  ]
-    .join(' ')
-    .toLowerCase()
-  return terms.every((term) => text.includes(term))
-}
-
-export function filterIssues(issues: Issue[], filter: string): Issue[] {
-  const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
-  return terms.length ? issues.filter((issue) => matchesFilter(issue, terms)) : issues
-}
-
 export type EditableKey = 'state' | 'priority'
 export type IssueDetail = Issue & {
   description: string
@@ -59,6 +36,7 @@ export type IssueDetail = Issue & {
   options: Record<EditableKey, { value: string; label: string; color: string | null }[]>
 }
 export type Page = {
+  loadedPages?: number
   issues: Issue[]
   ancestors: Issue[]
   nextSkip: number | null
@@ -166,29 +144,41 @@ export function disconnect(): void {
 
 let loadId = 0
 
-export async function load(more = false): Promise<void> {
+export async function load(mode: 'first' | 'more' | 'refresh' = 'first'): Promise<void> {
+  const background = mode === 'refresh'
   const id = ++loadId
   const previous = read(page)
-  const skip = more ? (previous?.nextSkip ?? 0) : 0
+  const searchQuery = read(query)
+  let result = mode === 'more' ? previous : null
+  const count = background ? (previous?.loadedPages ?? 1) : 1
   set(loading, true)
-  set(pageError, null)
-  set(openError, null)
+  if (!background) {
+    set(pageError, null)
+    set(openError, null)
+  }
   try {
-    const next = await plugin.request('youtrack.issues', {
-      query: read(query),
-      skip
-    })
-    if (id === loadId) {
-      if (more && previous) {
-        set(page, {
-          ...next,
-          issues: [...previous.issues, ...next.issues],
-          ancestors: [...previous.ancestors, ...next.ancestors]
-        })
-      } else {
-        set(page, next)
+    for (let i = 0; i < count; i++) {
+      const next: Page = await plugin.request('youtrack.issues', {
+        query: searchQuery,
+        skip: result?.nextSkip ?? 0
+      })
+      if (id !== loadId || (background && (read(saving) || read(page) !== previous))) {
+        return
+      }
+      result = result
+        ? {
+            ...next,
+            loadedPages: (result.loadedPages ?? 1) + 1,
+            issues: [...result.issues, ...next.issues],
+            ancestors: [...result.ancestors, ...next.ancestors]
+          }
+        : next
+      if (next.nextSkip === null) {
+        break
       }
     }
+    set(page, result)
+    set(pageError, null)
   } catch (error) {
     if (id === loadId) {
       set(pageError, message(error))

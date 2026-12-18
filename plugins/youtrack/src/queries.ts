@@ -1,3 +1,5 @@
+import type { Issue } from './state'
+
 export const PRESETS = [
   { value: 'assignee: me #Unresolved', label: 'Assigned to me' },
   {
@@ -24,4 +26,27 @@ export function migrateQuery(stored: unknown): string {
     return PRESETS[1].value
   }
   return PRESETS.some((preset) => preset.value === updated) ? updated : stored
+}
+
+function matchesFilter(issue: Issue, terms: string[]): boolean {
+  const text = [
+    issue.id,
+    issue.summary,
+    issue.state,
+    issue.priority,
+    issue.type,
+    issue.assignee ?? 'Unassigned',
+    ...issue.extraFields.flatMap((field) => field.values.map((value) => value.label)),
+    issue.epic?.id,
+    issue.epic?.summary ?? 'Without Epic',
+    ...issue.parents.flatMap((parent) => [parent.id, parent.summary])
+  ]
+    .join(' ')
+    .toLowerCase()
+  return terms.every((term) => text.includes(term))
+}
+
+export function filterIssues(issues: Issue[], filter: string): Issue[] {
+  const terms = filter.toLowerCase().split(/\s+/).filter(Boolean)
+  return terms.length ? issues.filter((issue) => matchesFilter(issue, terms)) : issues
 }
