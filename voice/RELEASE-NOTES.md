@@ -4,6 +4,11 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 192 (2026-12-18)
+
+- Słuchawki i Puck trzymają się sesji, którą ostatnio słyszałeś, bez żadnego limitu czasu. Telefon
+  nie podmienia jej sam; ustępuje dopiero, gdy komputer pokaże, że tej sesji już nie ma.
+
 ## Build 191 (2026-12-18)
 
 - Gdy telefon na chwilę traci połączenie z komputerem, jego sesje zostają na liście, więc słowa ze
