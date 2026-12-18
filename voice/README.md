@@ -2330,3 +2330,20 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   Echo na początku wypowiedzi jest wycinane z wysyłanego tekstu, a samo echo znaczy „Nic nie
   usłyszałem”.
 - Właściciel: nazwa sesji to obejście kłopotu z wyborem sesji i może zniknąć później.
+
+### Po dzienniku z telefonu (build 191, 2026-12-18)
+
+- Dziennik pilotów pokazał właściwą przyczynę. O 20:01:09 słuchawki nagrały „Tak, kontynuuj” dla
+  BlendSpace 3D, a o 20:01:16 wysłanie tych słów przestawiło bieżącą sesję na BlendSpace 3D, więc
+  wcześniej bieżącą była inna sesja. Ta sesja (Sprawdzanie maili, na drugim komputerze) zniknęła na
+  chwilę z listy pilotów (zegarek dostał 19 sesji zamiast 20). `selected()` wziął wtedy sesję, która
+  odpisała ostatnia. Telefon zmieniał sieć Wi-Fi co kilka sekund („network changed — nudging
+  clients”), a komputer, który nie był połączony albo nie odpowiedział, wypadał z listy ze
+  wszystkimi swoimi sesjami.
+- Build 190 miał tę samą lukę, więc teraz są dwie warstwy:
+  - `car-host-rows.ts` i `publishHostRows` (`car-agents.ts`): komputer, który przestał odpowiadać,
+    zostaje na liście ze swoimi ostatnimi sesjami przez 2 minuty;
+  - `RemoteHub.current()` pamięta usłyszaną sesję w ostatniej znanej postaci przez 5 minut po jej
+    zniknięciu z listy. Odpowiedź idzie wtedy do niej albo telefon mówi, że jej nie wysłał, ale nie
+    trafia do innej sesji.
+- Dziennik pilotów kasuje się w całości po 64 KB, więc zdarzenia sprzed 20:01:09 przepadły.

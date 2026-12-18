@@ -7,6 +7,7 @@ import { latestHostWorktrees, type AutoReadAgentRow } from './auto-read-agent-ro
 import { setCarSessionActive } from './background-reading-state'
 import { closeFromCar } from './car-close-session'
 import { loadCarHistory, readForCar, refreshCarHistory } from './car-history-store'
+import { createHostRowsKeeper } from './car-host-rows'
 import { newSessionFromCar } from './car-new-session'
 import { isCarWorktreeHidden, refreshCarHiddenProjects } from './car-hidden-projects'
 import { carProjects } from './car-projects'
@@ -224,6 +225,30 @@ export function publishCarData(
   }
   // After setSessions, so a new session is on the native list when it becomes the current one.
   followNewPrompts(mainRows)
+}
+
+const listedHosts = createHostRowsKeeper<AutoReadAgentRow>()
+
+/**
+ * `publishCarData` with this round's rows of each connected host (null: its read failed). A host
+ * briefly unreachable keeps its last rows, so its sessions stay on the remotes' list.
+ */
+export function publishHostRows(
+  known: readonly HostClient[],
+  connected: readonly HostClient[],
+  rows: readonly (readonly AutoReadAgentRow[] | null)[]
+): void {
+  const fresh = new Map(
+    connected.map(({ hostId }, index) => [hostId, rows[index] ?? null] as const)
+  )
+  publishCarData(
+    listedHosts.rows(
+      known.map(({ hostId }) => hostId),
+      fresh,
+      Date.now()
+    ),
+    known
+  )
 }
 
 // The media list has no toast, so the reader says what Read new did.

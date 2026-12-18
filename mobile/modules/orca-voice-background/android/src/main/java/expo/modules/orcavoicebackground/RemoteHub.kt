@@ -126,6 +126,7 @@ object RemoteHub {
 
   /** Tells every listening remote that [event] happened; one that fails does not stop the others. */
   fun publish(event: RemoteEvent) {
+    if (event == RemoteEvent.SessionsChanged) heardListed()
     for (listener in listeners) {
       try {
         listener(event)
@@ -174,6 +175,21 @@ object RemoteHub {
   @Volatile var heardKey: String? = null
     private set
 
+  // The heard session as last listed, and when. A computer whose connection drops for a moment
+  // leaves the list with all its sessions (the phone's Wi-Fi changed every few seconds, log
+  // 2026-12-18); replies still go to the session heard, not to the one that replied last.
+  @Volatile private var heardSession: SessionHub.Session? = null
+  @Volatile private var heardListedAt = 0L
+  private const val HEARD_UNLISTED_MS = 5 * 60_000L
+
+  private fun heardListed() {
+    val key = heardKey ?: return
+    val listed = choices().firstOrNull { it.paneKey == key } ?: SessionHub.session(key)?.takeIf { it.canReply }
+      ?: return
+    heardSession = listed
+    heardListedAt = SystemClock.elapsedRealtime()
+  }
+
   private const val PREFS = "orca-remote-hub"
   private const val HEARD = "heard"
 
@@ -185,7 +201,10 @@ object RemoteHub {
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
   private fun markHeard(context: Context, session: SessionHub.Session, from: String) {
-    if (session.router || session.paneKey == heardKey) return
+    if (session.router) return
+    heardSession = session
+    heardListedAt = SystemClock.elapsedRealtime()
+    if (session.paneKey == heardKey) return
     heardKey = session.paneKey
     prefs(context).edit().putString(HEARD, session.paneKey).apply()
     log(context, "$from → replies go to: ${session.title}")
@@ -248,12 +267,20 @@ object RemoteHub {
       ?: sessions.firstOrNull()
   }
 
-  /** The session the Puck and the headset reply to: the one heard last ([heardKey]), else [selected]. */
+  /**
+   * The session the Puck and the headset reply to: the one heard last ([heardKey]); while its
+   * computer is briefly off the list, as last listed (a reply then says it was not sent, rather than
+   * going elsewhere); else [selected].
+   */
   fun current(): SessionHub.Session? {
     val key = heardKey ?: return selected()
-    return choices().firstOrNull { it.paneKey == key }
+    heardListed()
+    val listed = choices().firstOrNull { it.paneKey == key }
       ?: SessionHub.session(key)?.takeIf { it.canReply && !it.router }
-      ?: selected()
+    if (listed != null) return listed
+    val kept = heardSession?.takeIf { SystemClock.elapsedRealtime() - heardListedAt < HEARD_UNLISTED_MS }
+    if (kept != null) return kept
+    return selected()
   }
 
   // Moves [by] sessions on from the current one (-1: back); its name is said, so it is heard.
