@@ -34,7 +34,6 @@ import {
   draftToken,
   draftUrl,
   filterText,
-  filterIssues,
   load,
   loading,
   notice,
@@ -59,11 +58,14 @@ import { IssueMeta, IssueTitle } from './issue-meta'
 import { appearanceOpen, CardAppearance } from './card-appearance'
 import { IssueTree, openIssue } from './issue-list'
 import { TransferNotice } from './issue-transfer'
+import { filterIssues } from './queries'
+import { refresh, startAutoRefresh } from './refresh'
 import { ChangeEpic, editingEpic, EpicPicker } from './epic-picker'
 
 export function setup(ctx: PanelContext) {
   ctx.subscriptions.push(on('workspace.changed', ({ context }) => set(workspace, context)))
   refreshStatus()
+  return startAutoRefresh(ctx)
 }
 
 function ConnectForm({ state }: { state: Status | null }) {
@@ -119,8 +121,8 @@ function Header({ state }: { state: Status }) {
           label="Refresh"
           size="xs"
           variant="ghost"
-          disabled={read(loading)}
-          onPress={() => (read(status)?.error ? refreshStatus() : load())}
+          disabled={read(loading) || read(saving)}
+          onPress={() => void refresh()}
         />
         <IconButton
           icon="close"
@@ -306,7 +308,7 @@ function Detail({ issue }: { issue: Issue }) {
 function Issues() {
   const current = read(page)
   const error = read(pageError)
-  if (error) {
+  if (error && !current) {
     return (
       <Stack gap="sm">
         <Callout tone="danger">{error}</Callout>
@@ -333,10 +335,11 @@ function Issues() {
         <EmptyState icon="check" title="No issues" description="Nothing matches this query." />
       ) : null}
       {read(openError) ? <Callout tone="danger">{read(openError)}</Callout> : null}
+      {error ? <Callout tone="warning">{error}</Callout> : null}
       <IssueTree matches={matches} current={current} />
       {current.nextSkip !== null ? (
         <Row>
-          <Button size="xs" variant="ghost" disabled={read(loading)} onPress={() => load(true)}>
+          <Button size="xs" variant="ghost" disabled={read(loading)} onPress={() => load('more')}>
             Load more
           </Button>
         </Row>
