@@ -6,6 +6,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import java.util.Locale
+import org.json.JSONObject
 
 /** What a remote asks of [RemoteHub]; a remote turns its own gestures into these. */
 sealed interface RemoteCommand {
@@ -112,6 +113,7 @@ object RemoteHub {
 
   /** Every remote's log (Puck, watch, headset, voice), on the Controls screen; adb reads it too. */
   const val LOG_FILE = "garmin-remote.log"
+  private const val OLDER_LOG_FILE = "garmin-remote.old.log"
 
   private val main = Handler(Looper.getMainLooper())
   private val listeners = java.util.concurrent.CopyOnWriteArrayList<(RemoteEvent) -> Unit>()
@@ -126,7 +128,6 @@ object RemoteHub {
 
   /** Tells every listening remote that [event] happened; one that fails does not stop the others. */
   fun publish(event: RemoteEvent) {
-    if (event == RemoteEvent.SessionsChanged) heardListed()
     for (listener in listeners) {
       try {
         listener(event)
@@ -164,50 +165,67 @@ object RemoteHub {
   /**
    * The session the owner last heard or spoke to: the reader's last message, the session a spoken
    * reply went to ("Wysłałem do …"), or one chosen on a remote. The Puck and the headset reply there
-   * ([current]). Kept across restarts, as Orca restarting must not send a reply elsewhere.
+   * ([current]). Kept whole (key, computer, name, chat) and across restarts.
    *
-   * Owner, 2026-12-18: headset words went to a session that had not read anything, not to the one
-   * just heard. The selection moved on things the owner never heard: every signal from the watch
-   * carries the session it shows (a "hello", a pause), a computer that connected again looked like
-   * new messages in all its sessions, and a restart fell back to the session that replied last. Those
-   * still move the watch ([selectedKey]), but no longer the replies.
+   * Owner, 2026-12-18: headset words went to BlendSpace 3D, not to the session just heard. The
+   * session heard was on the other computer, which had left the list for a moment, as the list holds
+   * only what the computers answered on the last check (the phone's Wi-Fi changed every few seconds);
+   * the selection then fell back to the session that replied last. Signals the owner never heard
+   * moved it too: every watch signal carries the session the watch shows, and a computer that
+   * connected again looked like new messages in all its sessions. Those still move the watch
+   * ([selectedKey]), but no longer the replies, and the phone never puts another session in its
+   * place on its own: only when its computer lists its sessions without it is it gone.
    */
-  @Volatile var heardKey: String? = null
-    private set
-
-  // The heard session as last listed, and when. A computer whose connection drops for a moment
-  // leaves the list with all its sessions (the phone's Wi-Fi changed every few seconds, log
-  // 2026-12-18); replies still go to the session heard, not to the one that replied last.
   @Volatile private var heardSession: SessionHub.Session? = null
-  @Volatile private var heardListedAt = 0L
-  private const val HEARD_UNLISTED_MS = 5 * 60_000L
 
-  private fun heardListed() {
-    val key = heardKey ?: return
-    val listed = choices().firstOrNull { it.paneKey == key } ?: SessionHub.session(key)?.takeIf { it.canReply }
-      ?: return
-    heardSession = listed
-    heardListedAt = SystemClock.elapsedRealtime()
-  }
+  /** The pane key of the session the owner heard last ([current]). */
+  val heardKey: String? get() = heardSession?.paneKey
 
   private const val PREFS = "orca-remote-hub"
-  private const val HEARD = "heard"
+  private const val HEARD = "heard-session"
+  @Volatile private var appContext: Context? = null
 
   /** Reads the session heard last before Orca restarted. */
   fun restore(context: Context) {
-    if (heardKey == null) heardKey = prefs(context).getString(HEARD, null)
+    appContext = context.applicationContext
+    if (heardSession != null) return
+    heardSession = runCatching {
+      val json = JSONObject(prefs(context).getString(HEARD, null) ?: return)
+      SessionHub.Session(
+        json.getString("paneKey"),
+        json.getString("hostId"),
+        json.getString("project"),
+        json.getString("title"),
+        "",
+        null,
+        canReply = true,
+        chatId = json.optString("chatId").takeIf { it.isNotEmpty() }
+      )
+    }.getOrNull()
   }
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+  // Keeps [session] as the one heard, in memory and for the next start.
+  private fun keepHeard(session: SessionHub.Session) {
+    val before = heardSession
+    heardSession = session
+    if (before != null && before.paneKey == session.paneKey && before.title == session.title && before.hostId == session.hostId) return
+    val json = JSONObject()
+      .put("paneKey", session.paneKey)
+      .put("hostId", session.hostId)
+      .put("project", session.project)
+      .put("title", session.title)
+      .put("chatId", session.chatId ?: "")
+    appContext?.let { prefs(it).edit().putString(HEARD, json.toString()).apply() }
+  }
+
   private fun markHeard(context: Context, session: SessionHub.Session, from: String) {
     if (session.router) return
-    heardSession = session
-    heardListedAt = SystemClock.elapsedRealtime()
-    if (session.paneKey == heardKey) return
-    heardKey = session.paneKey
-    prefs(context).edit().putString(HEARD, session.paneKey).apply()
-    log(context, "$from → replies go to: ${session.title}")
+    appContext = context.applicationContext
+    val moved = session.paneKey != heardKey
+    keepHeard(session)
+    if (moved) log(context, "$from → replies go to: ${session.title}")
   }
 
   /** The session the watch shows; the watch's own reply goes there. Not what the owner heard. */
@@ -243,9 +261,9 @@ object RemoteHub {
       log(context, "$from → stays on the session read after the owner spoke")
       return
     }
-    // A chat just started goes by a temporary key, which SessionHub finds once the computer lists it.
-    val session = choices().firstOrNull { it.paneKey == paneKey }
-      ?: SessionHub.session(paneKey)?.takeIf { it.canReply }
+    // A chat just started goes by a temporary key, which SessionHub finds once the computer lists it;
+    // a session whose computer is off the list for a moment, as it was last listed.
+    val session = (SessionHub.session(paneKey) ?: SessionHub.lastListed(paneKey))?.takeIf { it.canReply }
       ?: return
     if (session.router) return
     if (heard) markHeard(context, session, from)
@@ -268,18 +286,20 @@ object RemoteHub {
   }
 
   /**
-   * The session the Puck and the headset reply to: the one heard last ([heardKey]); while its
-   * computer is briefly off the list, as last listed (a reply then says it was not sent, rather than
-   * going elsewhere); else [selected].
+   * The session the Puck and the headset reply to: the one the owner heard last ([heardKey]). While
+   * its computer is off the list (its connection dropped, a check failed, Orca just started), it stays
+   * that session: a reply then waits for the computer or says it was not sent. Only a session its
+   * computer no longer lists (closed, or its project hidden) gives way to [selected], whose name the
+   * owner hears before speaking. With nothing heard yet, [selected].
    */
   fun current(): SessionHub.Session? {
-    val key = heardKey ?: return selected()
-    heardListed()
-    val listed = choices().firstOrNull { it.paneKey == key }
-      ?: SessionHub.session(key)?.takeIf { it.canReply && !it.router }
-    if (listed != null) return listed
-    val kept = heardSession?.takeIf { SystemClock.elapsedRealtime() - heardListedAt < HEARD_UNLISTED_MS }
-    if (kept != null) return kept
+    val known = heardSession ?: return selected()
+    SessionHub.session(known.paneKey)?.takeIf { it.canReply && !it.router }?.let {
+      keepHeard(it)
+      return it
+    }
+    if (SessionHub.sessions.none { it.hostId == known.hostId }) return known
+    appContext?.let { log(it, "${known.title} is gone from its computer's list") }
     return selected()
   }
 
@@ -301,7 +321,12 @@ object RemoteHub {
     Log.i(TAG, text)
     try {
       val file = java.io.File(context.getExternalFilesDir(null), LOG_FILE)
-      if (file.length() > 64_000) file.delete()
+      // The older part stays beside it: deleting it lost the lines before an incident (2026-12-18).
+      if (file.length() > 64_000) {
+        val older = java.io.File(context.getExternalFilesDir(null), OLDER_LOG_FILE)
+        older.delete()
+        if (!file.renameTo(older)) file.delete()
+      }
       val time = java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US).format(java.util.Date())
       file.appendText("$time $text\n")
     } catch (_: Exception) {

@@ -2331,19 +2331,26 @@ GitHuba. Baza forka przeszła z `v1.4.290` na `v1.4.299` (kopia gałęzi: `voice
   usłyszałem”.
 - Właściciel: nazwa sesji to obejście kłopotu z wyborem sesji i może zniknąć później.
 
-### Po dzienniku z telefonu (build 191, 2026-12-18)
+### Po dzienniku z telefonu (build 191 i 192, 2026-12-18)
 
-- Dziennik pilotów pokazał właściwą przyczynę. O 20:01:09 słuchawki nagrały „Tak, kontynuuj” dla
+- Dziennik pilotów wskazał najpewniejszą przyczynę. O 20:01:09 słuchawki nagrały „Tak, kontynuuj” dla
   BlendSpace 3D, a o 20:01:16 wysłanie tych słów przestawiło bieżącą sesję na BlendSpace 3D, więc
   wcześniej bieżącą była inna sesja. Ta sesja (Sprawdzanie maili, na drugim komputerze) zniknęła na
   chwilę z listy pilotów (zegarek dostał 19 sesji zamiast 20). `selected()` wziął wtedy sesję, która
   odpisała ostatnia. Telefon zmieniał sieć Wi-Fi co kilka sekund („network changed — nudging
   clients”), a komputer, który nie był połączony albo nie odpowiedział, wypadał z listy ze
   wszystkimi swoimi sesjami.
-- Build 190 miał tę samą lukę, więc teraz są dwie warstwy:
-  - `car-host-rows.ts` i `publishHostRows` (`car-agents.ts`): komputer, który przestał odpowiadać,
-    zostaje na liście ze swoimi ostatnimi sesjami przez 2 minuty;
-  - `RemoteHub.current()` pamięta usłyszaną sesję w ostatniej znanej postaci przez 5 minut po jej
-    zniknięciu z listy. Odpowiedź idzie wtedy do niej albo telefon mówi, że jej nie wysłał, ale nie
-    trafia do innej sesji.
+- Build 190 miał tę samą lukę. Build 191 dodał dwa limity czasu (sesje komputera trzymane 2 minuty,
+  usłyszana sesja 5 minut), ale właściciel uznał to za obejście („brzmi to jak hack”). Od buildu 192
+  działa jedna zasada bez liczników czasu:
+  - lista sesji to tylko to, co komputery odpowiedziały przy ostatnim sprawdzeniu, więc jej chwilowy
+    brak nie znaczy, że sesji nie ma; `SessionHub.lastListed` pamięta każdą sesję tak, jak była
+    ostatnio na liście;
+  - `RemoteHub` trzyma usłyszaną sesję w całości (klucz, komputer, nazwa, czat), także po restarcie
+    (`heard-session` w SharedPreferences);
+  - telefon nigdy sam nie wstawia innej sesji na jej miejsce. Usłyszana sesja znika tylko wtedy, gdy
+    jej komputer pokaże listę bez niej (zamknięta albo jej projekt ukryty). Dopiero wtedy przytrzymanie
+    bierze sesję z zegarka, a jej nazwę właściciel słyszy przed mówieniem;
+  - gdy komputera usłyszanej sesji nie ma akurat na liście, odpowiedź i tak idzie do niej. Wysyłanie
+    czeka wtedy na komputer albo mówi, że nie wysłało.
 - Dziennik pilotów kasuje się w całości po 64 KB, więc zdarzenia sprzed 20:01:09 przepadły.

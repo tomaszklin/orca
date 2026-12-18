@@ -14,7 +14,7 @@ import { useAutoReadRepliesPreference } from './auto-read-preference'
 import { useBackgroundReadingPreference, useBackgroundReadingService } from './background-reading'
 import { backgroundReadingActive } from './background-reading-state'
 import { createChatMessageFeeds, type FeedSpeak } from './chat-message-feeds'
-import { carLetsRead, followingSession, publishHostRows, useCarControls } from './car-agents'
+import { carLetsRead, followingSession, publishCarData, useCarControls } from './car-agents'
 import {
   chimeBeforeMessage,
   projectNameIntro,
@@ -247,8 +247,7 @@ export function useAutoReadReplies(): void {
         // A host whose read failed this round is left out rather than treated as having no
         // agents, so its panes keep their baseline and nothing is re-read when it answers again.
         const agents = rows.flatMap((hostRows) => hostRows ?? [])
-        // A host briefly off the network keeps its sessions on the remotes' list (car-host-rows.ts).
-        publishHostRows(known, connected, rows)
+        publishCarData(agents, known)
         // Merged, not replaced: a host whose read failed this round keeps its panes' projects.
         projectByPane = new Map([
           ...projectByPane,

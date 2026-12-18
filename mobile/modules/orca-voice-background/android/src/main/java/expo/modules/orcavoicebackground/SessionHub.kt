@@ -118,6 +118,7 @@ object SessionHub {
       },
       text(root, "live")
     )
+    for (session in next.sessions) listedBefore[session.paneKey] = session
     val first = updatedAt == 0L
     updatedAt = System.currentTimeMillis()
     if (first || next != snapshot) {
@@ -178,6 +179,13 @@ object SessionHub {
     return listed.firstOrNull { it.paneKey == paneKey }
       ?: startedChatId(paneKey)?.let { id -> listed.firstOrNull { it.chatId == id } }
   }
+
+  // Every session listed since Orca started, as last listed: a computer whose connection drops leaves
+  // the list with all its sessions, which are still there (RemoteHub.current, 2026-12-18).
+  private val listedBefore = java.util.concurrent.ConcurrentHashMap<String, Session>()
+
+  /** A session as it was last listed, also while its computer is off the list. */
+  fun lastListed(paneKey: String): Session? = listedBefore[paneKey]
 
   private fun startedChatId(paneKey: String): String? =
     paneKey.takeIf { it.startsWith(STARTED_PREFIX) }?.removePrefix(STARTED_PREFIX)
