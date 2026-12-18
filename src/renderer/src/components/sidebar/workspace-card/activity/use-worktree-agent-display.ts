@@ -1,17 +1,14 @@
-import { shallow } from '@/store/shallow'
-import { useAppStoreKeys3 } from '@/store/use-app-store-keys'
+import { useAppStoreFields } from '@/store/use-app-store-keys'
+import { useShallow } from '@/store/shallow'
 import { DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE } from '../../../../../../shared/agent-status/presentation/agent-activity-display-mode'
 
 export function useWorktreeAgentDisplay() {
-  return useAppStoreKeys3(
-    'agentActivityDisplayMode',
-    'showAgentModels',
-    'showAgentIcons',
-    (agentActivityDisplayMode, showAgentModels, showAgentIcons) => ({
+  return useAppStoreFields(
+    ['agentActivityDisplayMode', 'showAgentModels', 'showAgentIcons'],
+    useShallow(({ agentActivityDisplayMode, showAgentModels, showAgentIcons }) => ({
       showAgentIcons: showAgentIcons !== false,
       agentActivityDisplayMode: agentActivityDisplayMode ?? DEFAULT_AGENT_ACTIVITY_DISPLAY_MODE,
       showAgentModels: showAgentModels === true
-    }),
-    shallow
+    }))
   )
 }

@@ -19,6 +19,7 @@ import { openBotHome, readBots, readBotsEnabled } from '@/lib/bot-catalog'
 import { findBotByWorkspace } from '@/components/bots/bot-workspace'
 import { activateAndRevealFolderWorkspaceWithOutcome } from '@/lib/workspace/activation/worktree-activation'
 import { useAppStore } from '@/store'
+import { afterPendingEntityTabs } from '@/runtime/workspace-layout/intents/layout-owner-pending-tabs'
 import { getIndexedWorktreeMap } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import {
   selectFolderWorkspaces,
@@ -116,9 +117,15 @@ export async function openChatDraft(
   return { requestId, ok: true }
 }
 
-export function openWorkspaceFile(
+export async function pluginEditorOpened(worktreeId: string, fileId: string): Promise<boolean> {
+  await new Promise<void>((resolve) => afterPendingEntityTabs(worktreeId, fileId, resolve))
+  const tabs = useAppStore.getState().unifiedTabsByWorktree[worktreeId]
+  return tabs?.some((tab) => tab.entityId === fileId) ?? false
+}
+
+export async function openWorkspaceFile(
   request: Extract<PluginViewRequest, { kind: 'open-file' }>
-): PluginViewReply {
+): Promise<PluginViewReply> {
   const { requestId, worktreeId, relativePath, diffBase } = request
   const workspace = resolveWorkspace(worktreeId)
   if (!workspace) {
@@ -128,20 +135,20 @@ export function openWorkspaceFile(
   const tabPath = relativePath.split(/[\\/]/).filter(Boolean).join('/')
   const language = detectLanguage(filePath)
   if (diffBase !== undefined) {
-    // Set first: opening the tab starts its read.
+    // OrcaNext: a plugin diff (Perforce). Set first: opening the tab starts its read.
     setPluginDiffBase(workspace.id, tabPath, diffBase)
     useAppStore
       .getState()
       .openDiff(workspace.id, filePath, tabPath, language, false, { preview: false })
     return { requestId, ok: true }
   }
-  useAppStore
-    .getState()
-    .openFile(
-      { filePath, relativePath: tabPath, worktreeId: workspace.id, language, mode: 'edit' },
-      { preview: false }
-    )
-  return { requestId, ok: true }
+  const fileId = await useAppStore.getState().openFile(
+    { filePath, relativePath: tabPath, worktreeId: workspace.id, language, mode: 'edit' },
+    { preview: false }
+  )
+  return fileId && (await pluginEditorOpened(workspace.id, fileId))
+    ? { requestId, ok: true }
+    : fail(requestId, 'editor_unavailable', 'The editor did not open.')
 }
 
 /** `workspace.open` of a folder workspace: the runtime activates Git worktrees only. */

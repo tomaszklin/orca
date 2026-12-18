@@ -1,4 +1,3 @@
-import { useTranslation } from 'react-i18next'
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { activateAndRevealWorkspace } from '@/lib/workspace/activation/worktree-activation'
 import { Ellipsis, Plus } from 'lucide-react'
@@ -176,8 +175,6 @@ export const RepoHeaderProjectActionsMenu = React.memo(function RepoHeaderProjec
   actions: RepoHeaderProjectActions
 }): React.JSX.Element {
   const t = useTranslate()
-  // Memoized: subscribe so a language change still repaints its labels.
-  useTranslation()
   const scope = useContext(RepoHeaderMenuContext)
   const [localOpen, setLocalOpen] = useState(false)
   const [localResolved, setLocalResolved] = useState<readonly ResolvedProjectWindowEntry[] | null>(
@@ -280,8 +277,6 @@ const RepoHeaderNewSessionButton = React.memo(function RepoHeaderNewSessionButto
   label: string
 }): React.JSX.Element {
   const t = useTranslate()
-  // Memoized: subscribe so a language change still repaints its labels.
-  useTranslation()
   const newSessionLabel = t('sidebar.repoHeader.newSession', 'New session in {{value0}}', {
     value0: label
   })
