@@ -11,7 +11,8 @@ The user installs a new build themselves: Orca's update card ("Update Available"
 
 ## 1. Preflight
 
-- Branch `orcanext`, in sync with `origin/orcanext` (`git fetch --no-tags origin`). Other sessions' uncommitted work in `D:\Projects\OrcaNext` doesn't block the update: the merge runs in a clean build worktree (step 2) and never touches it.
+- Switch to the newest `orcanext` first: both computers push to it (on 2026-12-20 the office checkout was 1333 commits behind the home merge of v1.4.314). `git fetch --no-tags origin && git merge --ff-only origin/orcanext`; with unpushed local commits `git merge --no-edit origin/orcanext` and push. Git refuses rather than overwrite other sessions' uncommitted files; then stop and ask.
+- Other sessions' uncommitted work in `D:\Projects\OrcaNext` doesn't block the update: the merge runs in a clean build worktree (step 2) and never touches it.
 
 ## 2. Merge the newest release (in the build worktree)
 
@@ -33,7 +34,7 @@ git checkout --detach orcanext
 git merge --no-edit -m "Merge upstream release $TAG into orcanext" $TAG
 ```
 
-- Either `echo` fires: nothing new, tell the user and stop. Never merge an older release over newer `main` code: its release-only reverts would undo fixes orcanext already has (on 2026-12-15 orcanext held `main` past v1.4.310, whose release reverted a daemon fix, so the switch waits for the first release cut after that).
+- Either `echo` fires: no new release, skip the merge. If the installed build (`commit` in `%LOCALAPPDATA%\Programs\orca\resources\orcanext-build.json`) is not `orcanext`'s HEAD, still build and publish HEAD (steps 3 and 5) so this computer switches to the newest OrcaNext; otherwise tell the user and stop. Never merge an older release over newer `main` code: its release-only reverts would undo fixes orcanext already has (on 2026-12-15 orcanext held `main` past v1.4.310, whose release reverted a daemon fix, so the switch waits for the first release cut after that).
 - `could not fetch ... from promisor remote`: the repo was a partial clone. Fill the gap once with `git rev-list --objects --missing=print $TAG ^orcanext | grep '^?' | cut -c2- | git -c fetch.negotiationAlgorithm=noop fetch upstream --no-tags --no-write-fetch-head --filter=blob:none --stdin`, keep `remote.upstream.partialclonefilter` unset, `git reset --hard` the build worktree and merge again.
 - Fork-only commits: `git log --oneline --no-merges orcanext --not upstream/main --tags` (every merged release tag stays local). Conflicts in a file with fork commits (add `-- <file>`): keep the release's change AND the fork feature. If the right resolution is unclear, stop and ask; never drop a fork feature to make the merge pass.
 - A conflicted file with no fork commits: take the release's version (`git checkout --theirs`). A lockfile conflict: take the release's lockfile and rerun `pnpm install`.
@@ -88,6 +89,5 @@ Set up 2026-12-18. Checkout `E:\Projects\OrcaNext`, build worktrees `E:\Projects
 
 - Tools: the global Node there is 26 and its corepack `pnpm` is broken. Use the Node 24 and pnpm 12.18 kept by the phone project: `export PATH="/e/Projects/Orca/.voice-tools/node-v24.22.0-win-x64:/e/Projects/Orca/.voice-tools/pnpm:$HOME/.cargo/bin:$PATH"` (`$HOME`, not `$USERPROFILE`: its `C:` breaks a Git Bash PATH). Rust is rustup's stable toolchain (installed 2026-12-18); Visual Studio 2026 Community is installed.
 - No company plugins at home (YouTrack, Perforce, Next Episode), the user's decision of 2026-12-18: always publish with `-Plugins ''`.
-- Changes pushed from the office: `git fetch --no-tags origin`, fast-forward `orcanext`, then build its HEAD in the build worktree and publish (steps 3 and 5). No upstream merge is needed for that.
 - `E:\Projects\Orca` (branch `voice`, the phone app) shares the pnpm store. A `pnpm install` here while its `voice/build-apk.ps1` runs can break that build: check for a running gradle or build-apk process first.
 - The home Orca must never go back to an older Orca release than the one it runs: its databases migrate forward only. On 2026-12-18 it ran official 1.4.313, so OrcaNext first took v1.4.314.
