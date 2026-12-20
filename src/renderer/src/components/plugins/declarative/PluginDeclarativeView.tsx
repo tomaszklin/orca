@@ -401,7 +401,7 @@ export function PluginDeclarativeView({
         <div
           ref={containerRef}
           className={cn(
-            'scrollbar-sleek flex h-full min-h-0 flex-col overflow-y-auto text-sm text-foreground',
+            'scrollbar-sleek flex h-full min-h-0 flex-col overflow-y-auto text-sm text-foreground [scrollbar-gutter:stable]',
             !flush && 'p-3'
           )}
         >

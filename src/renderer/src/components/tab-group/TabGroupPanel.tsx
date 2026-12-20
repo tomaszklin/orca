@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { useAppStore } from '../../store/index'
 import type { AppState } from '../../store/types'
@@ -166,7 +167,7 @@ export default function TabGroupPanel({
   const allTabsElsewhere = useAllTabsElsewhere(worktreeId, isVisible && groupIsEmpty)
   // Nothing seeds an empty workspace when the user turned that off; its only pane offers the picker instead.
   const showsEmptyWorkspaceLanding =
-    useAppStore((state) => state.settings?.openTabInEmptyWorkspace === false) &&
+    useAppStoreKey('settings', (settings) => settings?.openTabInEmptyWorkspace === false) &&
     groupIsEmpty &&
     !hasSplitGroups &&
     worktreeId !== FLOATING_TERMINAL_WORKTREE_ID
@@ -237,8 +238,8 @@ export default function TabGroupPanel({
       {...tabGroupPaneFrameAttributes(hasSplitGroups)}
       className="group/tab-group relative flex flex-col flex-1 min-w-0 min-h-0 overflow-hidden"
       onPointerDown={(event) => {
-        // Why: a focus-keeping press (the empty pane's Close pane button) must not make this pane active before it closes.
-        if (!isFocusKeepingPress(event.target)) {
+        // Closing a tab or pane must not activate it on press.
+        if (!isFocusKeepingPress(event.target, event.button)) {
           focusGroup()
         }
       }}

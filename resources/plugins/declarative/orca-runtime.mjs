@@ -575,6 +575,7 @@ var PLUGIN_DECLARATIVE_COMPONENT_PROPS = {
     "shrink",
     "width",
     "height",
+    "resizeTop",
     "minWidth",
     "minHeight",
     "maxWidth",
@@ -965,6 +966,7 @@ function readPluginChatContext(raw) {
   return {
     sessionId: raw.sessionId,
     agent: raw.agent,
+    title: typeof raw.title === "string" ? raw.title : null,
     status: isStatus(raw.status) ? raw.status : null,
     context: context && percentage !== null ? {
       usedTokens: finite(context.usedTokens),
