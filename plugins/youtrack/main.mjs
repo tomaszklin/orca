@@ -105,11 +105,8 @@ function valueName(value) {
   return value?.fullName ?? value?.name ?? value?.login ?? null
 }
 
-const REVIEW_SITE = 'https://nextepisode.youtrack.cloud'
-
-function awaitingVerification(site, id, state) {
+function awaitingVerification(id, state) {
   return (
-    site === REVIEW_SITE &&
     (id.startsWith('DIV-') || id.startsWith('DIVX-')) &&
     /^to\s+ver[yi]f(?:y|ie)$/i.test(state?.trim() ?? '')
   )
@@ -229,7 +226,7 @@ function toIssue(site, issue) {
     extraFields: extraFields(fields, [state, named('Priority'), named('Type'), assignee]),
     resolved:
       issue.resolved != null ||
-      awaitingVerification(site, issue.idReadable, stateName) ||
+      awaitingVerification(issue.idReadable, stateName) ||
       (states.length > 0 && states.every((field) => field.value?.isResolved === true)),
     updated: issue.updated ?? null,
     url: `${site}/issue/${issue.idReadable}`
@@ -254,12 +251,8 @@ function choices(field) {
     .map((v) => ({ value: v.id, label: events ? v.presentation : v.name, color: fieldColor(v) }))
 }
 
-function isDivx(site, issue) {
-  return (
-    site === REVIEW_SITE &&
-    issue.project?.shortName === 'DIVX' &&
-    /^DIVX-\d+$/.test(issue.idReadable)
-  )
+function isDivx(issue) {
+  return issue.project?.shortName === 'DIVX' && /^DIVX-\d+$/.test(issue.idReadable)
 }
 
 function toDetail(site, issue) {
@@ -267,7 +260,7 @@ function toDetail(site, issue) {
   const description = `${issue.description ?? ''}`.trim()
   return {
     ...toIssue(site, issue),
-    deleteId: isDivx(site, issue) ? issue.id : null,
+    deleteId: isDivx(issue) ? issue.id : null,
     options: {
       state: choices(editableField(fields, 'state')),
       priority: choices(editableField(fields, 'priority'))
@@ -314,7 +307,7 @@ async function updateField({ id, key, value, previous }, { signal }) {
 
 async function deleteIssue({ id, deleteId, updated }, { signal }) {
   const { site, token } = await requireConnection()
-  if (site !== REVIEW_SITE || !/^DIVX-\d+$/.test(id) || !deleteId) {
+  if (!/^DIVX-\d+$/.test(id) || !deleteId) {
     throw fail('Only DIVX issues can be deleted.', 'invalid_params')
   }
   const path = `issues/${encodeURIComponent(id)}`
@@ -326,7 +319,7 @@ async function deleteIssue({ id, deleteId, updated }, { signal }) {
     signal
   )
   if (
-    !isDivx(site, current) ||
+    !isDivx(current) ||
     current.idReadable !== id ||
     current.id !== deleteId ||
     current.updated !== updated
@@ -428,14 +421,14 @@ function projectKey(id) {
   return project
 }
 
-function epicProjects(site, id) {
+function epicProjects(id) {
   const project = projectKey(id)
-  return site === REVIEW_SITE && ['DIV', 'DIVX'].includes(project) ? ['DIV', 'DIVX'] : [project]
+  return ['DIV', 'DIVX'].includes(project) ? ['DIV', 'DIVX'] : [project]
 }
 
 async function epics({ id }, { signal }) {
   const { site, token } = await requireConnection()
-  const projects = epicProjects(site, id)
+  const projects = epicProjects(id)
   const list = await yt(
     site,
     token,
@@ -454,7 +447,7 @@ async function epics({ id }, { signal }) {
 
 async function moveToEpic({ id, epicId, parentId, updated }, { signal }) {
   const { site, token } = await requireConnection()
-  if (id === epicId || !epicProjects(site, id).includes(projectKey(epicId))) {
+  if (id === epicId || !epicProjects(id).includes(projectKey(epicId))) {
     throw fail('Invalid target epic.', 'invalid_params')
   }
   const [current, target] = await Promise.all([
