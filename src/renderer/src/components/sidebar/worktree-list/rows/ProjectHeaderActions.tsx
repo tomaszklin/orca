@@ -1,8 +1,15 @@
-import React from 'react'
+import React, { useCallback } from 'react'
 import { usePluginWorkspaceNameHidden } from '@/store/plugins/workspace-decorations/plugin-workspace-subtitles'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import { getRepoMainWorktreeId } from '../../../../../../shared/worktree/id'
-import { useAppStoreFieldsWhen, useAppStoreKey } from '@/store/use-app-store-keys'
+import {
+  useAppStoreEntry,
+  useAppStoreFields,
+  useAppStoreFieldsWhen,
+  useAppStoreKey
+} from '@/store/use-app-store-keys'
+import { useAppViewExternalStore } from '@/store/retained-views/app-state-view'
+import { useTranslate } from '@/i18n/use-translate'
 import {
   getWorkspacePortsByWorktreeId,
   workspacePortTargetForWorktree
@@ -15,7 +22,6 @@ import {
   WorktreeCardPortsTrigger
 } from '../../workspace-card/details/WorktreeCardPorts'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
 import { selectListsProjectSessions } from '@/store/appearance/worktree-card-style'
 
 // Hover actions overlay titles; touch keeps them in flow. Pointer/self-stretch prevent action gutters becoming drag handles.
@@ -31,7 +37,11 @@ export const PROJECT_HEADER_ACTIONS_CLASS_NAME = cn(
 
 function useProjectListsSessions(workspaceId: string): boolean {
   const nameHidden = usePluginWorkspaceNameHidden(workspaceId)
-  return useAppStore(selectListsProjectSessions) || nameHidden
+  const lists = useAppStoreFields(
+    ['settings', 'worktreeCardsIntroChoice', 'worktreeCardProperties'],
+    selectListsProjectSessions
+  )
+  return lists || nameHidden
 }
 
 export function ProjectHeaderPorts({ repo }: { repo: Repo }): React.JSX.Element | null {
@@ -67,6 +77,48 @@ export function ProjectHeaderPorts({ repo }: { repo: Repo }): React.JSX.Element 
         <WorktreeCardPortsTrigger ports={ports} />
       </span>
     </WorktreeCardDetailsHover>
+  )
+}
+
+/** Root agent sessions open across the project's workspaces, as their cards list them. */
+export function ProjectHeaderSessionCount({ repo }: { repo: Repo }): React.JSX.Element | null {
+  const t = useTranslate()
+  const ids = useAppStoreEntry(
+    'worktreesByRepo',
+    repo.id,
+    (list) => list?.map((worktree) => worktree.id).join('\n') ?? ''
+  )
+  const projection = useAppStoreKey('agentStatusByPaneKey', (status) => status.projection)
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const offs = ids
+        ? ids.split('\n').map((id) => projection.subscribe(`roots\0${id}`, listener))
+        : []
+      return () => offs.forEach((off) => off())
+    },
+    [ids, projection]
+  )
+  const read = useCallback(
+    () =>
+      ids ? ids.split('\n').reduce((sum, id) => sum + projection.display.roots(id).length, 0) : 0,
+    [ids, projection]
+  )
+  const count = useAppViewExternalStore(subscribe, read)
+  if (count === 0) {
+    return null
+  }
+  const label = t('sidebar.repoHeader.openSessions', '{{count}} open sessions', {
+    count,
+    defaultValue_one: '{{count}} open session'
+  })
+  return (
+    <span
+      title={label}
+      aria-label={label}
+      className="shrink-0 text-2xs font-normal text-muted-foreground tabular-nums"
+    >
+      {count}
+    </span>
   )
 }
 

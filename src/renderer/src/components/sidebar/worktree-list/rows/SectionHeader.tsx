@@ -23,7 +23,11 @@ import { translateWorkspaceStatusHeaderLabel } from '../../workspace-status/pres
 import { getStickyHeaderRowProps, type StickyPushRange } from '../viewport/virtual-rows'
 import { canCollapseSectionHeader, getSidebarHeaderVisual } from './header-visuals'
 import { resolveProjectGroupHeaderColor } from './project-header-color'
-import { ProjectHeaderActions, ProjectHeaderPorts } from './ProjectHeaderActions'
+import {
+  ProjectHeaderActions,
+  ProjectHeaderPorts,
+  ProjectHeaderSessionCount
+} from './ProjectHeaderActions'
 import {
   getProjectGroupHeaderPaddingLeft,
   PINNED_SECTION_HEADER_PADDING_LEFT,
@@ -348,6 +352,7 @@ export function renderWorktreeSectionHeaderRow(
                   <div className={cn('min-w-0 truncate text-[13px] leading-4', headerTitleTone)}>
                     {label}
                   </div>
+                  {isRepoHeader && row.repo ? <ProjectHeaderSessionCount repo={row.repo} /> : null}
                   {isRepoHeader && row.repo ? <ProjectHeaderPorts repo={row.repo} /> : null}
                   {isPinnedHeader ? collapseAffordance : null}
                   {hostContext ? <ProjectHeaderHostLabel context={hostContext} /> : null}

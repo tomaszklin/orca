@@ -405,7 +405,9 @@
       "workspaceRemoved": "Source workspace removed"
     },
     "repoHeader": {
-      "newSession": "New session in {{value0}}"
+      "newSession": "New session in {{value0}}",
+      "openSessions_one": "{{count}} open session",
+      "openSessions_other": "{{count}} open sessions"
     },
     "threadsSplit": {
       "resize": "Resize threads"

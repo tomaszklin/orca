@@ -4037,6 +4037,10 @@
         "targetNotFolder": "\"{{name}}\" already exists at this location and is not a folder."
       }
     },
+    "repoHeader": {
+      "openSessions_one": "{{count}} open session",
+      "openSessions_other": "{{count}} open sessions"
+    },
     "windowMenu": {
       "openCountInNewWindow_one": "Open {{count}} Workspace in New Window",
       "openCountInNewWindow_other": "Open {{count}} Workspaces in New Window"
