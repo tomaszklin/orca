@@ -58,7 +58,7 @@ type Props = {
   tooltipSide?: StateIndicatorTooltipSide
   /** Program-reported 0–100; live states then draw a filling ring instead of the spinner/glyph. */
   progress?: number
-  /** Unread completion uses an emerald CircleCheck and announces unread; read completions settle to a neutral Check. */
+  /** Unread completions use a circled check and announce unread. */
   unread?: boolean
 }
 
@@ -149,7 +149,6 @@ export const AgentStateDot = React.memo(function AgentStateDot({
       </span>
     )
   } else if (state === 'done') {
-    // Unread completions stand out in emerald; read completions settle quietly.
     indicator = (
       <span
         className={cn('inline-flex shrink-0 items-center justify-center', box, className)}
@@ -158,7 +157,7 @@ export const AgentStateDot = React.memo(function AgentStateDot({
         {unread ? (
           <CircleCheck className={cn('text-emerald-500', icon)} aria-hidden="true" />
         ) : (
-          <Check className={cn('text-muted-foreground/75', icon)} aria-hidden="true" />
+          <Check className={cn('text-status-success', icon)} aria-hidden="true" />
         )}
       </span>
     )
