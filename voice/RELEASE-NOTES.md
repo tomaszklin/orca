@@ -4,6 +4,12 @@ Co nowego w kolejnych buildach Orki na telefon, od najnowszego. Każdy nowy wpis
 `voice/release.ps1` z argumentu `-Notes` (zasada od 2026-11-30). Wpisy są krótkie, po polsku i
 opisują to, co widać na telefonie. Szczegóły techniczne są w [README.md](README.md).
 
+## Build 194 (2026-12-21)
+
+- Pod każdym projektem widać tylko sesje, w większych wierszach: bez nazw obszarów, gałęzi, PR i
+  innych znaczków, jak w OrcaNext.
+- Liczba przy nazwie projektu pokazuje, ile ma otwartych sesji, także gdy projekt jest zwinięty.
+
 ## Build 193 (2026-12-18)
 
 - Przy słuchawkach sygnał nagrywania gra raz, a zaraz po nim słychać nazwę sesji.
