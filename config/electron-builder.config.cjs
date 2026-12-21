@@ -394,6 +394,9 @@ module.exports = {
     '!pr-evidence{,/**/*}',
     // Local build logs and rollback copies are never application resources.
     '!notes{,/**/*}',
+    // OrcaNext: local plugins install from their own folders; root logs are local build output.
+    '!plugins{,/**/*}',
+    '!*.log',
     // Local tooling directories are not runtime inputs and may contain symlink loops.
     '!{.claude,.grok,.agents,.codex}{,/**/*}',
     '!Casks{,/**/*}',

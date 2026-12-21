@@ -96,7 +96,9 @@ const PACKAGED_MAIN_REQUIRED_FILES = [
 const PACKAGED_MAIN_SOURCE_RE = /^out\/main\/.+\.js$/
 const TYPE_DECLARATION_ARTIFACT_RE = /\.d\.(?:c|m)?ts(?:\.map)?$/
 const JS_SOURCE_MAP_ARTIFACT_RE = /\.(?:c|m)?js\.map$/
-const NATIVE_DEBUG_AND_LINK_ARTIFACT_RE = /\.(?:pdb|lib|exp|iobj|ipdb|obj)$/i
+// OrcaNext: node-gyp project files hold the build machine's user paths.
+const NATIVE_DEBUG_AND_LINK_ARTIFACT_RE =
+  /\.(?:pdb|lib|exp|iobj|ipdb|obj|gypi|sln|vcxproj(?:\.filters)?)$/i
 const CLAUDE_AGENT_SDK_UNUSED_ENTRIES = [
   join('@anthropic-ai', 'claude-agent-sdk', 'browser-sdk.js'),
   join('@anthropic-ai', 'claude-agent-sdk', 'bridge.mjs'),

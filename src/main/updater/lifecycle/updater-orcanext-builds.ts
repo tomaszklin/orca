@@ -5,6 +5,7 @@ import type {
   UpdateCheckOptions
 } from '../../../shared/updater/update-status-types'
 import {
+  downloadOrcaNextInstaller,
   findNewerOrcaNextBuild,
   startOrcaNextInstall,
   watchOrcaNextBuilds,
@@ -16,15 +17,18 @@ import { UpdaterDownloadInstall } from './updater-download-install'
 import type { UpdateInstallTrigger } from './updater-state'
 
 const FIRST_CHECK_MS = 30_000
+// GitHub releases have no push signal: recheck when the person returns to Orca, at most this often.
+const RECHECK_MS = 30 * 60_000
 
 /**
- * OrcaNext fork: Orca's own update card offers the newest local OrcaNext build (see
- * orcanext-build-feed.ts). Update marks it downloaded at once (it is already on disk), and the
- * restart hands the install folder swap to the skill's script, which waits for Orca to quit.
+ * OrcaNext fork: Orca's own update card offers the newest OrcaNext build, local or on GitHub (see
+ * orcanext-build-feed.ts). Update marks a local build downloaded at once (it is already on disk) or
+ * downloads a GitHub build's installer; the restart hands the install to a scheduled task.
  */
 export abstract class UpdaterOrcaNextBuilds extends UpdaterDownloadInstall {
   private orcaNextBuild: OrcaNextBuild | null = null
   private orcaNextWatching = false
+  private orcaNextCheckedAt = 0
 
   protected startOrcaNextBuildChecks(): void {
     if (!upstreamUpdatesBlocked() || process.platform !== 'win32' || this.orcaNextWatching) {
@@ -32,6 +36,11 @@ export abstract class UpdaterOrcaNextBuilds extends UpdaterDownloadInstall {
     }
     this.orcaNextWatching = true
     setTimeout(() => void this.checkOrcaNextBuild(false), FIRST_CHECK_MS)
+    app.on('browser-window-focus', () => {
+      if (Date.now() - this.orcaNextCheckedAt >= RECHECK_MS) {
+        void this.checkOrcaNextBuild(false)
+      }
+    })
     watchOrcaNextBuilds(() => void this.checkOrcaNextBuild(false))
   }
 
@@ -44,6 +53,7 @@ export abstract class UpdaterOrcaNextBuilds extends UpdaterDownloadInstall {
     if (state === 'downloading' || state === 'downloaded' || this.quittingForUpdate) {
       return
     }
+    this.orcaNextCheckedAt = Date.now()
     const build = await findNewerOrcaNextBuild().catch(() => null)
     if (!build) {
       this.orcaNextBuild = null
@@ -78,7 +88,27 @@ export abstract class UpdaterOrcaNextBuilds extends UpdaterDownloadInstall {
       super.downloadUpdate(automatic)
       return
     }
-    this.sendStatus({ state: 'downloaded', version: this.orcaNextLabel(build), source: 'local' })
+    const version = this.orcaNextLabel(build)
+    if (!build.installer) {
+      this.sendStatus({ state: 'downloaded', version, source: 'local' })
+      return
+    }
+    this.sendStatus({ state: 'downloading', percent: 0, version, source: 'local' })
+    void downloadOrcaNextInstaller(build, (percent) => {
+      if (this.orcaNextBuild === build) {
+        this.sendStatus({ state: 'downloading', percent, version, source: 'local' })
+      }
+    }).then(
+      () => this.sendStatus({ state: 'downloaded', version, source: 'local' }),
+      (error: unknown) =>
+        this.sendStatus({
+          state: 'error',
+          message: `Could not download OrcaNext ${version}: ${error instanceof Error ? error.message : String(error)}`,
+          failurePhase: 'download',
+          version,
+          source: 'local'
+        })
+    )
   }
 
   getInstallReadiness(expectedVersion?: string): InstallReadiness {

@@ -81,7 +81,9 @@ Then release it for other people (user's decision 2026-12-21; every published bu
 & .claude/skills/orcanext-update/publish-release.ps1 -Build D:\Projects\OrcaNext-build\dist\win-unpacked
 ```
 
-It packs that same `win-unpacked` (stamped by `publish-build.ps1`) into an unsigned NSIS installer and creates the release `v<version>-next.<build time>` with asset `orcanext-windows-setup.exe` on the public repo github.com/tomaszklin/OrcaNext (downloads only, its README links `releases/latest`). It skips a tag that already exists. At home too: the build has no plugins in it.
+It packs that same `win-unpacked` (stamped by `publish-build.ps1`) into an unsigned NSIS installer and creates the release `v<version>-next.<build time>` with assets `orcanext-windows-setup.exe` and `orcanext-build.json` (the build's identity plus `tag`) on the public repo github.com/tomaszklin/OrcaNext (downloads only, its README links `releases/latest`). It skips a tag that already exists. At home too: the build has no plugins in it (`config/electron-builder.config.cjs` excludes `plugins/`).
+
+Every OrcaNext (the other computer, other people) reads `releases/latest/download/orcanext-build.json` at start, every 30 minutes and on Check for Updates (`orcanext-build-feed.ts`): a newer build shows in the update card, Update downloads the installer to `%LOCALAPPDATA%\OrcaNext\downloads`, and the restart runs it as `--updated /S --force-run` in the `OrcaNext-update` scheduled task. A local build of the same id wins (no download). Builds of an older Orca version than the running one are never offered (databases migrate forward only).
 
 Tell the user in a few sentences: which release came in and how many upstream commits, the notable ones, conflicts resolved, build version, and that Orca's update card offers it (within 10 minutes, or at once from Check for Updates).
 
