@@ -3,7 +3,7 @@ import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { themedStyleSheet, useThemedStyles } from '../theme/themed-styles'
 import type { projectFirstRow } from './project-first-labels'
 
-/** Orca Voice fork: a workspace row's title, quiet or gone when it would repeat its project header. */
+/** Orca fork: a workspace row's title, quiet or gone when it would repeat its project header. */
 export function ProjectFirstRowTitle(props: {
   look: ReturnType<typeof projectFirstRow>
   style: StyleProp<TextStyle>
@@ -16,7 +16,7 @@ export function ProjectFirstRowTitle(props: {
   return (
     <Text style={[props.style, props.look.titleRepeats && styles.quiet]} numberOfLines={1}>
       {props.look.titleRepeats
-        ? t('components.worktreeListRow.noAgents', 'No agents')
+        ? t('components.worktreeListRow.noSessions', 'No sessions')
         : props.look.title}
     </Text>
   )

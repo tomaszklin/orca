@@ -5,7 +5,9 @@ import {
   projectFirstRow,
   projectFirstRowText,
   projectFirstTitle,
-  shownBranchName
+  projectSessionCounts,
+  shownBranchName,
+  topLevelSessionCount
 } from './project-first-labels'
 
 describe('project-first labels', () => {
@@ -67,10 +69,44 @@ describe('project-first rows', () => {
 
   it('lets the agents stand in for a title that repeats the project header', () => {
     const row = projectFirstRow({ ...main, agents: [{}] }, 'Folder', true, true)
-    expect(row).toMatchObject({ hideTitle: true, nest: PROJECT_ROW_NEST })
+    expect(row).toMatchObject({ hideTitle: true, sessionsOnly: true, nest: PROJECT_ROW_NEST })
     expect(projectFirstRow(main, 'Folder', true, true)).toMatchObject({
       hideTitle: false,
+      sessionsOnly: false,
       titleRepeats: true
+    })
+  })
+
+  it('under a project shows only the sessions of a branch workspace too', () => {
+    const branch = { displayName: 'fix-x', repo: 'Orca', branch: 'fix-x' }
+    expect(projectFirstRow({ ...branch, agents: [{}] }, 'Folder', true, true)).toMatchObject({
+      sessionsOnly: true,
+      hideTitle: true
+    })
+    // Without sessions it keeps its name, so it can still be opened, but no branch line.
+    expect(projectFirstRow(branch, 'Folder', true, true)).toMatchObject({
+      title: 'fix-x',
+      metaText: '',
+      sessionsOnly: false,
+      titleRepeats: false
+    })
+  })
+
+  it('keeps a folder workspace line only outside a project', () => {
+    const folder = {
+      displayName: 'Notes',
+      repo: 'Notes',
+      branch: '',
+      workspaceKind: 'folder-workspace'
+    }
+    expect(projectFirstRow(folder, 'C:/notes', false, true).metaText).toBe('C:/notes')
+    expect(projectFirstRow(folder, 'C:/notes', true, true).metaText).toBe('')
+  })
+
+  it('shows the workspace whole when agent rows are off', () => {
+    expect(projectFirstRow({ ...main, agents: [{}] }, 'Folder', true, false)).toMatchObject({
+      sessionsOnly: false,
+      hideTitle: false
     })
   })
 
@@ -80,5 +116,32 @@ describe('project-first rows', () => {
       hideTitle: false,
       nest: 0
     })
+  })
+})
+
+describe('project session counts', () => {
+  const agent = (paneKey: string, parentPaneKey: string | null = null) => ({
+    paneKey,
+    parentPaneKey
+  })
+
+  it('counts top-level sessions, not the agents they spawned', () => {
+    expect(topLevelSessionCount(undefined)).toBe(0)
+    expect(topLevelSessionCount([agent('a'), agent('b'), agent('c', 'a')])).toBe(2)
+    // A parent in another workspace leaves the session at this one's top level.
+    expect(topLevelSessionCount([agent('w', 'elsewhere')])).toBe(1)
+  })
+
+  it('adds up every workspace of a project, leaving archived and bot homes out', () => {
+    const counts = projectSessionCounts([
+      { repoId: 'orca', agents: [agent('a'), agent('b')] },
+      { repoId: 'orca', agents: [agent('c')] },
+      { repoId: 'orca', isArchived: true, agents: [agent('d')] },
+      { repoId: 'bot', botHome: true, agents: [agent('e')] },
+      { repoId: 'empty', agents: [] }
+    ])
+    expect(counts.get('orca')).toBe(3)
+    expect(counts.get('bot')).toBeUndefined()
+    expect(counts.get('empty')).toBe(0)
   })
 })

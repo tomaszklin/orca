@@ -147,6 +147,7 @@ function WorktreeListRowComponent({
     : null
   // Why: like the desktop, skip a blank meta lane when every part of it is off.
   const showMetaRow =
+    !look.sessionsOnly &&
     cardDetails.metaRow &&
     (lineageDepth > 0 || showHostBadge || showRepoInMetaRow || (cardDetails.identity && metaText))
   // Agent rows take their own taps, so they share the card's long-press menu.
@@ -243,7 +244,8 @@ function WorktreeListRowComponent({
           onLongPress={openActions}
           delayLongPress={400}
         >
-          <View style={styles.indicatorCol}>
+          {/* Orca fork: under a project each session row carries its own dot and bell. */}
+          <View style={[styles.indicatorCol, look.underProject && HIDDEN]}>
             <AgentSpinner status={status} workingMode={item.workingMode} />
             {item.unread && (
               <Bell
@@ -256,7 +258,7 @@ function WorktreeListRowComponent({
           </View>
 
           <View style={styles.worktreeMain}>
-            <View style={styles.worktreeNameRow}>
+            <View style={[styles.worktreeNameRow, look.sessionsOnly && HIDDEN]}>
               {showHostGlyph && (
                 <View
                   accessibilityLabel={
@@ -295,13 +297,14 @@ function WorktreeListRowComponent({
                 ]}
               />
               {/* A bot's worker line has no room for PR marks; the desktop drops them there too. */}
-              {!view.botWorkspace && cardDetails.pr && item.linkedPR && (
+              {!view.botWorkspace && !look.underProject && cardDetails.pr && item.linkedPR && (
                 <View style={styles.prBadge}>
                   <PrStateIcon state={prState} size={10} color={prColor} />
                   <Text style={[styles.prNumber, { color: prColor }]}>#{item.linkedPR.number}</Text>
                 </View>
               )}
-              {isFolderWorkspace && !view.botFacts && (
+              {/* Orca fork: under a project a workspace without sessions shows only its name. */}
+              {isFolderWorkspace && !view.botFacts && !look.underProject && (
                 <View style={styles.folderBadge}>
                   <Text style={styles.folderBadgeText}>
                     {t('components.worktreeListRow.folder', 'Folder')}
@@ -310,11 +313,13 @@ function WorktreeListRowComponent({
               )}
               <WorktreeMetaGlyphs
                 presence={{
-                  ...getWorktreeMetaGlyphPresence(item, cardDetails),
+                  ...(look.underProject
+                    ? NO_META_GLYPHS
+                    : getWorktreeMetaGlyphPresence(item, cardDetails)),
                   ...(view.botWorkspace ? { gitLabMR: false } : {})
                 }}
               />
-              {item.liveTerminalCount > 0 ? (
+              {item.liveTerminalCount > 0 && !look.underProject ? (
                 <Text style={styles.terminalCount}>{item.liveTerminalCount}</Text>
               ) : null}
             </View>
@@ -368,7 +373,8 @@ function WorktreeListRowComponent({
                     : undefined
                 }
                 onAgentLongPress={openActions}
-                fullList={agentActivityDisplayMode === 'full'}
+                fullList={agentActivityDisplayMode === 'full' || look.sessionsOnly}
+                prominent={look.sessionsOnly}
               />
             ) : null}
             {count > 0 && onToggleLineage ? (
@@ -409,3 +415,15 @@ export const WorktreeListRow = memo(WorktreeListRowComponent, areStructurallyEqu
 
 // Grows the 20 pt pill to a 44 pt target without pushing the row apart.
 const LINEAGE_TOGGLE_HIT_SLOP = { top: 12, bottom: 12, left: 8, right: 8 } as const
+
+// Orca fork: parts a row under a project leaves out, hidden in place to keep the diff small.
+const HIDDEN = { display: 'none' } as const
+const NO_META_GLYPHS = {
+  notes: false,
+  automation: false,
+  cli: false,
+  issue: false,
+  jira: false,
+  linear: false,
+  gitLabMR: false
+}

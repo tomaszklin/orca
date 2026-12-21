@@ -61,8 +61,10 @@ export function projectFirstRowText(
 }
 
 /**
- * A workspace row's text and nesting. Under a project header a title that only repeats the
- * project gives way to the row's agents, or reads as a quiet "no agents" when it has none.
+ * A workspace row's text and nesting. Under a project header a workspace with sessions shows only
+ * them (owner, 2026-12-21, like OrcaNext's "Only sessions under projects"): no name, branch, PR or
+ * marks. One without sessions keeps just its name so it can still be opened, and a name that only
+ * repeats the project reads as a quiet "No sessions".
  */
 export function projectFirstRow(
   item: Parameters<typeof projectFirstRowText>[0] & {
@@ -76,13 +78,49 @@ export function projectFirstRow(
   const isFolder = item.workspaceKind === 'folder-workspace'
   const text = projectFirstRowText(item, isFolder ? folderMeta : null)
   const titleRepeats = underProject && text.title === item.repo
-  const hasAgents = inlineAgents && (item.agents?.length ?? 0) > 0
+  const sessionsOnly = underProject && inlineAgents && (item.agents?.length ?? 0) > 0
   return {
     ...text,
+    metaText: underProject ? '' : text.metaText,
     nest: underProject ? PROJECT_ROW_NEST : 0,
+    underProject,
     titleRepeats,
-    hideTitle: titleRepeats && hasAgents
+    hideTitle: sessionsOnly,
+    sessionsOnly
   }
+}
+
+/** The sessions a workspace lists at its top level; agents it spawned sit under them. */
+export function topLevelSessionCount(
+  agents: readonly { paneKey: string; parentPaneKey: string | null }[] | undefined
+): number {
+  if (!agents) {
+    return 0
+  }
+  const keys = new Set(agents.map((agent) => agent.paneKey))
+  return agents.filter((agent) => !agent.parentPaneKey || !keys.has(agent.parentPaneKey)).length
+}
+
+/**
+ * A project header's number: its open sessions, not its workspaces (owner, 2026-12-21). Counted
+ * from every live row, so a collapsed project, whose rows the list leaves out, still has it.
+ */
+export function projectSessionCounts(
+  rows: readonly {
+    repoId: string
+    isArchived?: boolean
+    botHome?: boolean
+    agents?: readonly { paneKey: string; parentPaneKey: string | null }[]
+  }[]
+): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const row of rows) {
+    if (row.isArchived || row.botHome) {
+      continue
+    }
+    counts.set(row.repoId, (counts.get(row.repoId) ?? 0) + topLevelSessionCount(row.agents))
+  }
+  return counts
 }
 
 /** The agent row's footer: project first, then the workspace's own name if it has one. */

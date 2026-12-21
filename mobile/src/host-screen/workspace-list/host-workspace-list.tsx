@@ -39,6 +39,7 @@ import type { HostScreenController } from '../use-host-screen-controller'
 import { isWorktreePinned } from '../../worktree/workspace-list/workspace-list-sections'
 import { folderIdOfSelector } from '../../../../src/shared/workspace/identity/workspace-scope'
 import { useThemedStyles } from '../../theme/themed-styles'
+import { projectSessionCounts } from '../../speech/project-first-labels'
 
 export function HostWorkspaceList({
   controller,
@@ -139,6 +140,8 @@ export function HostWorkspaceList({
     () => new Map(rawSections.map((section) => [section.key, section.data.length])),
     [rawSections]
   )
+  // Orca fork: a project's number is its open sessions.
+  const sessionCounts = useMemo(() => projectSessionCounts(displayWorktrees), [displayWorktrees])
   const { collapsedGroups } = controller
   const { groupBy, agentActivityDisplayMode } = state.view
   const { toggleCollapsed: saveCollapsed, toggleWorktreeLineage } = settings
@@ -180,7 +183,11 @@ export function HostWorkspaceList({
             pendingCreations={section.pendingCreations}
             collapseKey={collapseKey}
             collapsed={collapsedGroups.has(collapseKey)}
-            count={section.count ?? sectionCounts.get(section.key) ?? 0}
+            count={
+              groupBy === 'repo' && section.repo && !section.isProjectGroup
+                ? (sessionCounts.get(section.repo.id) ?? 0)
+                : (section.count ?? sectionCounts.get(section.key) ?? 0)
+            }
             pending={pendingCollapseKeys.has(collapseKey)}
             groupByRepo={groupBy === 'repo'}
             repoLook={groupBy === 'repo' && section.repo ? repoLookById.get(section.repo.id) : null}
@@ -192,6 +199,7 @@ export function HostWorkspaceList({
     [
       collapsedGroups,
       sectionCounts,
+      sessionCounts,
       pendingCollapseKeys,
       groupBy,
       repoLookById,

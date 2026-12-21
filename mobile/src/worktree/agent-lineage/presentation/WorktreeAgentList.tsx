@@ -31,6 +31,8 @@ type Props = {
   onAgentLongPress?: () => void
   /** The desktop's "Full list" agent activity layout: every row, no summary. */
   fullList?: boolean
+  /** Orca fork: the sessions are all the row shows, so they read larger. */
+  prominent?: boolean
 }
 
 // A parent's direct children: its sub-agent rows, then its spawned lineage agents.
@@ -50,7 +52,8 @@ export function WorktreeAgentList({
   isReadOnly = false,
   onAgentPress,
   onAgentLongPress,
-  fullList = false
+  fullList = false,
+  prominent = false
 }: Props) {
   // Only lists that draw agent times tick, so the rest of the host list skips the 30 s clock.
   const now = useSharedNow(30_000)
@@ -82,6 +85,7 @@ export function WorktreeAgentList({
       isReadOnly={isReadOnly}
       onPress={onAgentPress}
       onLongPress={onAgentLongPress}
+      prominent={prominent}
     />
   )
 
@@ -128,6 +132,7 @@ export function WorktreeAgentList({
           isReadOnly={isReadOnly}
           onPress={onAgentPress}
           onLongPress={onAgentLongPress}
+          prominent={prominent}
           trailing={
             children.length > 0 ? (
               <WorktreeAgentChildToggle
@@ -162,7 +167,7 @@ export function WorktreeAgentList({
   }
 
   return (
-    <View style={styles.list}>
+    <View style={prominent ? undefined : styles.list}>
       {usesSummary ? (
         <WorktreeAgentSummary
           agents={summaryAgents}

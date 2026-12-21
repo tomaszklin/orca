@@ -36,6 +36,8 @@ type Props = {
   onPress?: (paneKey: string) => void
   onLongPress?: () => void
   trailing?: ReactNode
+  /** Orca fork: the row is all its workspace shows under a project, so it reads larger. */
+  prominent?: boolean
 }
 
 // Match compact desktop DashboardAgentRow: state→identity→message/prompt→age.
@@ -48,7 +50,8 @@ function WorktreeAgentRowComponent({
   isReadOnly,
   onPress,
   onLongPress,
-  trailing
+  trailing,
+  prominent = false
 }: Props) {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
@@ -75,14 +78,24 @@ function WorktreeAgentRowComponent({
         : formatTimeAgo(timeAt, now, t)
 
   const content = (
-    <View style={[styles.row, { paddingLeft: depth * AGENT_ROW_INDENT_PER_DEPTH }]}>
+    <View
+      style={[
+        styles.row,
+        prominent && styles.rowProminent,
+        { paddingLeft: depth * AGENT_ROW_INDENT_PER_DEPTH }
+      ]}
+    >
       <AgentStateDot state={dotState} />
       {/* Use desktop-style agent identity logo instead of two-letter code. */}
       {!childRow && agent.agentType ? (
-        <MobileAgentIcon agentId={agent.agentType} size={13} />
+        <MobileAgentIcon agentId={agent.agentType} size={prominent ? 15 : 13} />
       ) : null}
       <Text
-        style={[styles.label, unvisited && styles.labelUnvisited]}
+        style={[
+          styles.label,
+          prominent && styles.labelProminent,
+          unvisited && styles.labelUnvisited
+        ]}
         numberOfLines={1}
         accessibilityLabel={
           !childText && forkedLead
@@ -113,7 +126,7 @@ function WorktreeAgentRowComponent({
         />
       ) : null}
       {trailing}
-      <Text style={styles.time}>{ts}</Text>
+      <Text style={[styles.time, prominent && styles.timeProminent]}>{ts}</Text>
     </View>
   )
   return onPress ? (
@@ -156,5 +169,17 @@ const stylesSheet = themedStyleSheet((colors) => ({
   time: {
     fontSize: 10,
     color: colors.textMuted
+  },
+  // Orca fork: a session row standing alone under its project.
+  rowProminent: {
+    minHeight: 30,
+    marginTop: 0
+  },
+  labelProminent: {
+    fontSize: 14,
+    color: colors.textSecondary
+  },
+  timeProminent: {
+    fontSize: 12
   }
 }))
