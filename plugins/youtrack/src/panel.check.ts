@@ -24,6 +24,7 @@ const issue = (id: string, summary: string, state: string, assignee: string | nu
   ],
   resolved: false,
   updated: Date.now(),
+  personal: false,
   url: `https://example.youtrack.cloud/issue/${id}`
 })
 const page = {
@@ -48,7 +49,8 @@ const page = {
       epic: { id: 'DEMO-2', summary: 'Tutorial' }
     },
     {
-      ...issue('DIVX-15', 'Adjust jump height', 'Open', 'Demo User'),
+      ...issue('DEMOX-15', 'Adjust jump height', 'Open', 'Demo User'),
+      personal: true,
       parents: [{ id: 'DEMO-12', summary: 'Dash ability with a cooldown' }],
       epic: { id: 'DEMO-1', summary: 'Player' }
     }

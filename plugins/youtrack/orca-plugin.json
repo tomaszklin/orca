@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "youtrack",
   "name": "YouTrack",
-  "version": "0.2.40",
+  "version": "0.2.41",
   "description": "YouTrack issues in Orca: list them by YouTrack query and start an agent on one in the workspace you have open.",
   "engines": {
     "orca": ">=1.4.309"
@@ -32,6 +32,24 @@
         "default": "",
         "maxLength": 1024,
         "placeholder": "https://example.youtrack.cloud"
+      },
+      {
+        "key": "project",
+        "title": "Project ID",
+        "description": "Your team's project, such as DEMO. With the personal tasks project it shares epics, and its issues in To Verify count as done.",
+        "type": "string",
+        "default": "",
+        "maxLength": 64,
+        "placeholder": "DEMO"
+      },
+      {
+        "key": "personalProject",
+        "title": "Personal tasks project ID",
+        "description": "Project for your personal tasks, such as DEMOX. Its issues are marked in violet, count as done in To Verify, and can be deleted from the panel.",
+        "type": "string",
+        "default": "",
+        "maxLength": 64,
+        "placeholder": "DEMOX"
       },
       {
         "key": "agent",

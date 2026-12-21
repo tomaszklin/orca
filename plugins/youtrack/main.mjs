@@ -38,8 +38,15 @@ export function siteUrl(input) {
   return `${url.origin}${path}`
 }
 
+// Project keys from settings; every request reads connection() first, so they are fresh.
+let projects = { team: '', personal: '' }
+
 async function connection() {
   const settings = await orca.settings.get()
+  projects = {
+    team: `${settings.project ?? ''}`.trim(),
+    personal: `${settings.personalProject ?? ''}`.trim()
+  }
   const token = (await orca.secrets.get('token')) ?? ''
   let site = null
   try {
@@ -105,9 +112,19 @@ function valueName(value) {
   return value?.fullName ?? value?.name ?? value?.login ?? null
 }
 
+function keyOf(id) {
+  return (typeof id === 'string' && /^([\p{L}\p{N}_-]+)-\d+$/u.exec(id)?.[1]) || null
+}
+
+function isPersonal(id) {
+  return Boolean(projects.personal) && keyOf(id) === projects.personal
+}
+
 function awaitingVerification(id, state) {
+  const key = keyOf(id)
   return (
-    (id.startsWith('DIV-') || id.startsWith('DIVX-')) &&
+    Boolean(key) &&
+    (key === projects.team || key === projects.personal) &&
     /^to\s+ver[yi]f(?:y|ie)$/i.test(state?.trim() ?? '')
   )
 }
@@ -229,6 +246,7 @@ function toIssue(site, issue) {
       awaitingVerification(issue.idReadable, stateName) ||
       (states.length > 0 && states.every((field) => field.value?.isResolved === true)),
     updated: issue.updated ?? null,
+    personal: isPersonal(issue.idReadable),
     url: `${site}/issue/${issue.idReadable}`
   }
 }
@@ -251,8 +269,8 @@ function choices(field) {
     .map((v) => ({ value: v.id, label: events ? v.presentation : v.name, color: fieldColor(v) }))
 }
 
-function isDivx(issue) {
-  return issue.project?.shortName === 'DIVX' && /^DIVX-\d+$/.test(issue.idReadable)
+function deletable(issue) {
+  return isPersonal(issue.idReadable) && issue.project?.shortName === projects.personal
 }
 
 function toDetail(site, issue) {
@@ -260,7 +278,7 @@ function toDetail(site, issue) {
   const description = `${issue.description ?? ''}`.trim()
   return {
     ...toIssue(site, issue),
-    deleteId: isDivx(issue) ? issue.id : null,
+    deleteId: deletable(issue) ? issue.id : null,
     options: {
       state: choices(editableField(fields, 'state')),
       priority: choices(editableField(fields, 'priority'))
@@ -307,8 +325,8 @@ async function updateField({ id, key, value, previous }, { signal }) {
 
 async function deleteIssue({ id, deleteId, updated }, { signal }) {
   const { site, token } = await requireConnection()
-  if (!/^DIVX-\d+$/.test(id) || !deleteId) {
-    throw fail('Only DIVX issues can be deleted.', 'invalid_params')
+  if (!isPersonal(id) || !deleteId) {
+    throw fail('Only issues from your personal tasks project can be deleted.', 'invalid_params')
   }
   const path = `issues/${encodeURIComponent(id)}`
   const current = await yt(
@@ -319,7 +337,7 @@ async function deleteIssue({ id, deleteId, updated }, { signal }) {
     signal
   )
   if (
-    !isDivx(current) ||
+    !deletable(current) ||
     current.idReadable !== id ||
     current.id !== deleteId ||
     current.updated !== updated
@@ -414,7 +432,7 @@ async function issue({ id }, { signal }) {
 }
 
 function projectKey(id) {
-  const project = typeof id === 'string' && /^([\p{L}\p{N}_-]+)-\d+$/u.exec(id)?.[1]
+  const project = keyOf(id)
   if (!project) {
     throw fail('Invalid YouTrack issue ID.', 'invalid_params')
   }
@@ -423,7 +441,8 @@ function projectKey(id) {
 
 function epicProjects(id) {
   const project = projectKey(id)
-  return ['DIV', 'DIVX'].includes(project) ? ['DIV', 'DIVX'] : [project]
+  const shared = [projects.team, projects.personal]
+  return shared.every(Boolean) && shared.includes(project) ? shared : [project]
 }
 
 async function epics({ id }, { signal }) {

@@ -26,6 +26,7 @@ export type Issue = IssueRef & {
   }[]
   resolved: boolean
   updated: number | null
+  personal: boolean
   url: string
 }
 

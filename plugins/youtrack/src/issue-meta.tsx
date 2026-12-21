@@ -17,7 +17,7 @@ function swatch(color: string | null) {
 }
 
 export function issueLabelStyle(issue: Issue): 'violet' | 'neutral' {
-  return issue.id.startsWith('DIVX-') ? 'violet' : 'neutral'
+  return issue.personal ? 'violet' : 'neutral'
 }
 
 export function IssueTitle({ issue }: { issue: Issue }) {
