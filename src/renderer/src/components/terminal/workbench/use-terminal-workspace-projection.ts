@@ -61,12 +61,15 @@ export function useTerminalWorkspaceProjection(controller: TerminalWorkspaceStor
   )
   const titlebarTabsTarget = useTitlebarTabsTarget()
 
+  // Why not only on switch: a folder workspace's last close or a restart can drop its group, leaving no strip or launcher.
+  const activeWorktreeLacksGroup =
+    activeWorktreeId !== null && !groupsByWorktree[activeWorktreeId]?.length
   useEffect(() => {
-    if (!activeWorktreeId) {
+    if (!activeWorktreeId || !activeWorktreeLacksGroup) {
       return
     }
     ensureWorktreeRootGroup(activeWorktreeId)
-  }, [activeWorktreeId, ensureWorktreeRootGroup])
+  }, [activeWorktreeId, activeWorktreeLacksGroup, ensureWorktreeRootGroup])
 
   const worktreeFiles = useWorktreeFiles(openFiles, renderedActiveWorktreeId)
   const worktreeBrowserTabs = activeWorktreeBrowserTabs ?? []
