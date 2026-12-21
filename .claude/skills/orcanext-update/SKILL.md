@@ -6,7 +6,7 @@ description: Update OrcaNext (the user's own Orca, branch orcanext of their fork
 # Update OrcaNext from upstream
 
 Repo `D:\Projects\OrcaNext` on the office computer and `E:\Projects\OrcaNext` at home ("Dom", since 2026-12-18; read "Dom" at the end first), branch `orcanext`. The paths below are the office ones; at home use `E:` instead of `D:`. Remotes: `upstream` = stablyai/orca (fetches only `main`; release tags are fetched one by one), `origin` = the user's public fork github.com/tomaszklin/orca, configured to fetch and push only `orcanext`.
-The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself.
+The fork's other branches (`voice` = Orca Voice, `main`, release branches) are the user's other work: never push, sync, rename or touch them or the repo itself. Installers for other people go to the separate public repo `tomaszklin/OrcaNext` (step 5), never to the fork's releases (those are Orca Voice's).
 The user installs a new build themselves: Orca's update card ("Update Available") offers every published build, and its restart swaps the install. Never restart Orca yourself unless the user asks: it kills every agent session, this one included.
 
 ## 1. Preflight
@@ -74,6 +74,14 @@ pnpm build:unpack
 ```
 
 It stamps the build (`resources/orcanext-build.json`) and points `%LOCALAPPDATA%\OrcaNext\latest-build.json` at it. The running Orca (`src/main/updater/lifecycle/updater-orcanext-builds.ts`) reads that at start, every 10 minutes and on Check for Updates, and shows the update card for a build newer than its own. Update, then the restart, runs `install-and-restart.ps1 -Now` in a scheduled task: it waits up to 30 s for Orca to quit, kills what is left in the install folder, moves `%LOCALAPPDATA%\Programs\orca` to `orca.prev`, copies the build in, rolls back on failure, relaunches Orca and reinstalls the plugins. Log: `%LOCALAPPDATA%\OrcaNext-update.log`. Don't rebuild `dist/` after publishing until the user has installed it: the install copies what is there then. If the offered build (`latest-build.json`'s `path`) is still waiting and you need a newer one, build `orcanext` in the other worktree (`D:\Projects\OrcaNext-build2`, `git worktree add --detach D:/Projects/OrcaNext-build2 orcanext`, then `pnpm install` and `pnpm -C mobile install`) and publish from there; next time alternate back.
+
+Then release it for other people (user's decision 2026-12-21; every published build, also without an upstream merge), run in background, takes a few minutes:
+
+```powershell
+& .claude/skills/orcanext-update/publish-release.ps1 -Build D:\Projects\OrcaNext-build\dist\win-unpacked
+```
+
+It packs that same `win-unpacked` (stamped by `publish-build.ps1`) into an unsigned NSIS installer and creates the release `v<version>-next.<build time>` with asset `orcanext-windows-setup.exe` on the public repo github.com/tomaszklin/OrcaNext (downloads only, its README links `releases/latest`). It skips a tag that already exists. At home too: the build has no plugins in it.
 
 Tell the user in a few sentences: which release came in and how many upstream commits, the notable ones, conflicts resolved, build version, and that Orca's update card offers it (within 10 minutes, or at once from Check for Updates).
 
