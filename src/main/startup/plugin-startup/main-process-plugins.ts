@@ -28,7 +28,6 @@ import type { DesktopCore } from '../../core-desktop/desktop-core'
 import type { Store } from '../../persistence/loading-store/store'
 import { isWorkspaceBoardAvailable } from '../../../shared/settings/workspace-board-availability'
 import { PluginStatusBarState } from '../../plugins/status-bar/plugin-status-bar-state'
-import type { PluginWorkspaceDecoration } from '../../../shared/plugins/contributions/plugin-status-bar-state'
 import { createDesktopPluginAppearance } from '../../plugins/appearance/desktop-plugin-appearance'
 import {
   createPluginEditorTypographySource,
@@ -44,6 +43,10 @@ import {
   getRequiredTeamPlugins
 } from '../../plugins/installation/plugin-team-install-policy'
 import { isPluginSystemEffectivelyEnabled } from './idle-plugin-inventory'
+import {
+  livePluginChordCommands,
+  setPluginChordCommands
+} from '../../plugins/commands/plugin-chord-claims'
 import {
   createOfficialMarketplaceSeedRequester,
   createPluginAutoUpdateStartupController,
@@ -157,12 +160,16 @@ export async function initializeMainProcessPlugins(
       hostEntryPath: resolvePluginHostEntryPath(app.getAppPath(), app.isPackaged),
       getDesktopFrameServices: getPluginDesktopFrameServices,
       statusBar: new PluginStatusBarState(),
-      workspaceDecorations: new PluginStatusBarState<PluginWorkspaceDecoration>(),
+      workspaceDecorations: new PluginStatusBarState(),
       appearance,
       editorTypography: createPluginEditorTypographySource(store),
       bundledPluginRoot
     })
     const pluginService = core.pluginService
+    setPluginChordCommands(() => {
+      const service = core.pluginService
+      return service ? livePluginChordCommands(service.contentPacks.commands.list(), service) : []
+    })
     const pluginAutoUpdater = new LazyPluginAutoUpdater({
       core,
       store,

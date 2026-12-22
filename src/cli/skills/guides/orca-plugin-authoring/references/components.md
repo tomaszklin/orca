@@ -16,16 +16,16 @@ Everything a components panel (`"ui": "components"`) imports comes from `orca`. 
 
 ## Components
 
-- `Stack` (children: any): `gap?: Gap; align?: Align`
+- `Stack` (children: any): `gap?: Gap; align?: Align; onReorder?: (from: number, to: number) => void; transferTargets?: readonly string[]; onTransfer?: (itemKey: string, rootKey: string, beforeKey?: string) => void`
 - `Row` (children: any): `gap?: Gap; align?: Align; justify?: 'start' | 'center' | 'end' | 'between'; wrap?: boolean`
-- `Text` (children: text, Text, Link, Code, Badge, RelativeTime): `tone?: Tone; muted?: boolean; size?: Size; weight?: 'regular' | 'medium' | 'semibold'; truncate?: boolean`
+- `Text` (children: text, Text, Link, Code, Badge, RelativeTime): `dotColor?: string; tone?: Tone; muted?: boolean; size?: Size; weight?: 'regular' | 'medium' | 'semibold'; truncate?: boolean`
 - `Heading` (children: text, Text, Link, Code, Badge, RelativeTime): `level?: 1 | 2 | 3`
 - `Button` (children: text): `variant?: Variant; tone?: Tone; size?: Size; icon?: IconName; tooltip?: string; disabled?: boolean; onPress?: Press; svg?: string; muted?: boolean; menu?: readonly { value: string; label: string; svg?: string }[]; onSelect?: (value: string) => void`
 - `IconButton` (children: none): `icon: IconName; label: string; tooltip?: string; variant?: Variant; tone?: Tone; size?: Size; disabled?: boolean; onPress?: Press`
-- `Badge` (children: text): `tone?: Tone`
+- `Badge` (children: text): `tone?: Tone; labelStyle?: 'neutral' | 'violet'`
 - `Card` (children: any): `title?: string; description?: string`
 - `List` (children: ListItem only): `label?: string`
-- `ListItem` (children: any): `title?: string; description?: string; icon?: IconName; current?: boolean; disabled?: boolean; onPress?: Press`
+- `ListItem` (children: any): `accentBar?: boolean; barColor?: string; badge?: string; labelStyle?: BadgeProps['labelStyle']; onBadgePress?: Press; emphasized?: boolean; title?: string; description?: string; icon?: IconName; current?: boolean; disabled?: boolean; onPress?: Press`
 - `Input` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; type?: 'text' | 'search' | 'password'; maxLength?: number; invalid?: boolean; disabled?: boolean; onChange?: (value: string) => void; onSubmit?: (value: string) => void`
 - `Switch` (children: none): `label: string; checked?: boolean; defaultChecked?: boolean; disabled?: boolean; onChange?: (checked: boolean) => void`
 - `Select` (children: none): `label: string; labelHidden?: boolean; value?: string; defaultValue?: string; placeholder?: string; options: readonly { value: string; label: string; disabled?: boolean; icon?: IconName; state?: 'working' | 'waiting' | 'ready' | 'hold' | 'closed' | 'dropped' }[]; disabled?: boolean; onChange?: (value: string) => void; appearance?: 'field' | 'badge'; tone?: Tone; iconOnly?: boolean`
@@ -54,7 +54,7 @@ Everything a components panel (`"ui": "components"`) imports comes from `orca`. 
 - `Callout` (children: any): `tone?: Tone; title?: string; icon?: IconName`
 - `Skeleton` (children: none): `shape?: 'text' | 'block' | 'circle'; lines?: number; label?: string`
 - `RelativeTime` (children: none): `at: number; format?: RelativeTimeFormat; tone?: Tone; muted?: boolean`
-- `Box` (children: any): `direction?: 'row' | 'column'; gap?: Gap; padding?: Gap; paddingX?: Gap; paddingY?: Gap; margin?: Gap; align?: Align; justify?: 'start' | 'center' | 'end' | 'between'; wrap?: boolean; grow?: boolean; shrink?: boolean; width?: BoxLength; height?: BoxLength; minWidth?: BoxLength; minHeight?: BoxLength; maxWidth?: BoxLength; maxHeight?: BoxLength; columns?: 1 | 2 | 3 | 4 | 5 | 6; scroll?: 'x' | 'y' | 'both'; border?: boolean | Tone; radius?: 'none' | 'sm' | 'md' | 'lg' | 'full'; background?: 'none' | 'muted' | 'card' | Tone`
+- `Box` (children: any): `direction?: 'row' | 'column'; gap?: Gap; padding?: Gap; paddingX?: Gap; paddingY?: Gap; margin?: Gap; align?: Align; justify?: 'start' | 'center' | 'end' | 'between'; wrap?: boolean; grow?: boolean; shrink?: boolean; width?: BoxLength; height?: BoxLength; resizeTop?: string; minWidth?: BoxLength; minHeight?: BoxLength; maxWidth?: BoxLength; maxHeight?: BoxLength; columns?: 1 | 2 | 3 | 4 | 5 | 6; scroll?: 'x' | 'y' | 'both'; border?: boolean | Tone; radius?: 'none' | 'sm' | 'md' | 'lg' | 'full'; background?: 'none' | 'muted' | 'card' | Tone`
 
 ## Runtime
 
