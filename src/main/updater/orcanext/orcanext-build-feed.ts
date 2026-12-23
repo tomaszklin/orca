@@ -1,9 +1,10 @@
 import { runProcess } from '@orca/process-host'
 import { app, net } from 'electron'
 import { createWriteStream, watch } from 'node:fs'
-import { access, mkdir, readFile, rename, rm } from 'node:fs/promises'
+import { access, mkdir, readFile, rename } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
+import { rm } from '../../filesystem/asar-transparent-fs'
 import { compareVersions } from '../releases/updater-fallback'
 
 /**
